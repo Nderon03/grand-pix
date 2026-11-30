@@ -162,3 +162,26 @@ export function buildWeekendCard(w: WeekendDef): QuestionDef[] {
     ...sections.flatMap((s) => (s === 'sprint_qualifying' || s === 'qualifying' ? qualifyingSection(w, s) : raceSection(w, s))),
   ];
 }
+
+/**
+ * Pre-season picks. Each one is made once and can't be changed, so calling it early (before
+ * testing has shown anything) earns up to ×1.5. They lock at the first race of the season and
+ * settle at the end of it.
+ */
+export function buildSeasonQuestions(drivers: Driver[], teams: Team[]): QuestionDef[] {
+  const s = (def: Omit<QuestionDef, 'section' | 'pushable' | 'adminConfirmOnly' | 'minSources'>): QuestionDef => ({
+    section: 'race', pushable: false, adminConfirmOnly: false, minSources: 2, ...def,
+  });
+  return [
+    s({ key: 'wdc', kind: 'season_wdc', prompt: "Drivers' Champion", options: driverOptions(drivers, 50) }),
+    s({
+      key: 'wcc', kind: 'season_wcc', prompt: "Constructors' Champion",
+      options: [...teams].sort((a, b) => a.name.localeCompare(b.name)).map((t) => ({ key: t.id, label: t.name, points: 40, pushPenalty: pen(0) })),
+    }),
+    s({
+      key: 'winners', kind: 'season_winners', prompt: 'How many different race winners?',
+      options: [band('1_3', '1 – 3', 30), band('4_5', '4 – 5', 20), band('6_7', '6 – 7', 25), band('8', '8 or more', 40)],
+    }),
+    s({ key: 'first_win', kind: 'season_first_win', prompt: 'Will someone win their first Grand Prix?', options: yesNo(20, 0.4) }),
+  ];
+}

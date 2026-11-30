@@ -49,3 +49,15 @@ describe('Weekend Card', () => {
     expect(yes.pushPenalty).toBeGreaterThan(no.pushPenalty);
   });
 });
+
+describe('season picks', () => {
+  it("WDC, WCC and two more; no Push Lap on any of them", () => {
+    const { buildSeasonQuestions } = require('../templates');
+    const { drivers, teams } = require('./fixtures');
+    const qs = buildSeasonQuestions(drivers, teams);
+    expect(qs.map((q: { key: string }) => q.key)).toEqual(['wdc', 'wcc', 'winners', 'first_win']);
+    expect(qs.every((q: { pushable: boolean }) => !q.pushable)).toBe(true);
+    expect(qs[0].options).toHaveLength(22);
+    expect(qs[1].options).toHaveLength(11);
+  });
+});

@@ -71,7 +71,12 @@ export type QuestionKind =
   | 'top_ten'
   // weekend
   | 'grand_chelem'
-  | 'sprint_winner_wins_race';
+  | 'sprint_winner_wins_race'
+  // pre-season (made once, can't be changed)
+  | 'season_wdc'
+  | 'season_wcc'
+  | 'season_winners'
+  | 'season_first_win';
 
 export interface QuestionDef {
   key: string;
