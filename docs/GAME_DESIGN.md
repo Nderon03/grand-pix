@@ -14,7 +14,7 @@ Status: design draft, before development. Every number here can be tuned.
 | The app | **GRAND PIX** | *Pix* = picks, *Prix* = Grand Prix |
 | Logo / intro | **GRAND P(R)IX** | The R sits in faded brackets. On the intro it gets knocked out and the word closes up to GRAND PIX |
 | The moment picks lock | **Parc Fermé** | In F1, parc fermé is when the cars are locked and can't be changed. Same idea |
-| Your one boosted pick (BOOKED IT's "Lock") | **Push Lap** | You go all in: double points, but crashing out on a safe pick costs points |
+| Your boosted pick (BOOKED IT's "Lock"), one per section | **Push Lap** | You go all in: double points, but crashing out on a safe pick costs points |
 | A long shot that lands (BOOKED IT's "Blinder") | **Send It** | "Only 1 of 9 of you sent it" |
 | Daily trivia mode (BOOKED IT's DEEP CUT) | **OUTSIDE LINE** | The brave move round the outside where nobody else goes. The rarer your correct answer, the more it scores |
 | Share card | **Receipt** | Same as BOOKED IT: "CALLED IT — only 1 of 9 picked this" |
@@ -52,7 +52,14 @@ gives you a reason to open the app every day.
    | Sprint | Sprint | Sprint start |
    | Sprint | Qualifying | Qualifying start |
    | Sprint | Race | Race start |
-   | Any | Weekend questions | The first locked section |
+   | Any | Weekend questions | Together with the first section (they're part of it) |
+
+   So a normal weekend has **2 sections** and a sprint weekend has **4**. Sprint Qualifying and
+   the Sprint each get their own section, only on sprint weekends.
+
+   Because the race section stays open until lights out, you can make or change your race picks
+   **after qualifying**, once you know the grid. The app nudges you when qualifying ends:
+   "The grid's set. Check your race picks."
 
    The lock animation is the five red start lights coming on one by one and then going out.
    Then the reveal shows: "6 of 8 of you have Verstappen on pole."
@@ -70,8 +77,10 @@ gives you a reason to open the app every day.
   - If 75% or more picked it: ×1 to ×1.25. Half: ×1.67. One in four: ×2.5. 10% or fewer: ×3.
   - In groups of fewer than 3 people the global share is used. The global league always uses
     the global share.
-- **Push Lap.** One per Weekend Card, on any question. You can move it until the section it's on
-  goes into Parc Fermé.
+- **Push Lap.** **One per section**: one for Qualifying and one for the Race, plus one each for
+  Sprint Qualifying and the Sprint on sprint weekends. Each goes on a question in its own section
+  and can be moved until that section goes into Parc Fermé. The first section's Push Lap can also
+  go on a weekend question.
   - Right → `2 + 2 × max(0, 0.5 − share)`, so ×2 rising to ×3 for rare picks.
   - Wrong → `−max(5, penalty)`. The penalty is set per option, so safe picks cost a lot and long
     shots cost little. Example: "Pole sitter wins the race? Yes" is a safe pick, and a wrong
@@ -92,7 +101,7 @@ using a **fixed list of options**. Never free text. Questions that name a driver
 **type-a-name picker** (start typing, matching drivers come up). The list is the weekend's
 entry list, ordered alphabetically so it never hints at the "obvious" answer.
 
-### 4.1 Qualifying (and Sprint Qualifying, same set, smaller)
+### 4.1 Qualifying (Sprint Qualifying is its own section with a smaller version of this set)
 | Question | Options | Base | Settles from |
 |---|---|---|---|
 | Who takes pole? | Each driver | 15 | Qualifying classification |
@@ -103,7 +112,7 @@ entry list, ordered alphabetically so it never hints at the "obvious" answer.
 | Biggest name knocked out in Q1 | Asked as "Which of these is out in Q1?" from 4–5 named drivers, plus "None of them" | 20 | Classification (16+) |
 | Teammate battle: who qualifies ahead? | The two drivers | 10 | Classification order |
 
-### 4.2 Race (and Sprint, a smaller set)
+### 4.2 Race (the Sprint is its own section with a smaller version of this set)
 | Question | Options | Base | Settles from |
 |---|---|---|---|
 | Winner | Each driver | 10 | Final classification |
@@ -209,6 +218,8 @@ answer the reader found and the evidence side by side, so it's one tap.
   race and weekend questions come from fixed templates. Teammate battles rotate through the grid.
   "Will X reach Q3?"-style questions pick drivers close to the cut-off (using recent results).
 - **Reminders**: "Parc Fermé in 1 hour — 3 picks to go" (only if you haven't confirmed).
+- **Grid's set**: when qualifying (or Sprint Qualifying) is settled, a spoiler-free nudge to check
+  the next section's picks.
 - **Settling** runs every 15 minutes, with a health check like BOOKED IT's `doctor.sql`.
 
 ## 9. OUTSIDE LINE (daily trivia, from DEEP CUT)
@@ -320,14 +331,12 @@ Bahrain Grand Prix (12–14 March 2027), which is also the first sprint of the y
 ## 15. Decisions made
 - App: **GRAND PIX**. Logo: **GRAND P(R)IX**. Trivia mode: **OUTSIDE LINE**.
 - One Weekend Card per race weekend. Each section locks at its own session start.
-- One Push Lap per Weekend Card.
+- Sections: Qualifying and Race. Sprint weekends add Sprint Qualifying and Sprint as their own
+  sections (4 in total).
+- One Push Lap per section, so race picks can wait until the grid is known.
 - Results settle from timing data (OpenF1 + Jolpica), with a 3-hour cool-down and rescoring for
   official changes within 7 days.
+- No practice-session questions.
 
 ## 16. Open questions
-1. Is one Push Lap per weekend right, or should it be one per section (qualifying and race)?
-2. Should Sprint Qualifying get its own section, or just "Sprint pole?" inside the Sprint section
-   (shorter card)?
-3. Results within 7 days rescore: is that the right window, or should results freeze sooner?
-4. Do we want any questions about practice sessions? (Current answer: no. They aren't meaningful
-   enough.)
+1. Check OpenF1 and Jolpica field names and terms of use before building the results reader.
