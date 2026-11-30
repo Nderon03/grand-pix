@@ -55,9 +55,12 @@ export default function Me() {
 
       <Row gap={2}>
         {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–']] as const).map(([label, v]) => (
-          <View key={label} style={{ flex: 1, backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(3), alignItems: 'center' }}>
-            <Text style={{ fontFamily: font.displayHeavy, fontSize: 26, color: c.text }}>{v}</Text>
-            <Label style={{ fontSize: 10 }}>{label}</Label>
+          <View key={label} style={{ flex: 1, backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+            <View style={{ height: 3, backgroundColor: label === 'Points' ? c.primary : label === 'Hit rate' ? c.good : c.gold }} />
+            <View style={{ padding: space(3), gap: 2 }}>
+              <Label style={{ fontSize: 10 }}>{label}</Label>
+              <Text style={{ fontFamily: font.mono, fontSize: 24, color: c.text }}>{v}</Text>
+            </View>
           </View>
         ))}
       </Row>

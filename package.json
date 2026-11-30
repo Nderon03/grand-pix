@@ -16,11 +16,12 @@
     "functions:check": "tsc -p supabase/functions/tsconfig.json",
     "preview": "expo export --platform web && node scripts/preview-server.mjs dist 8081",
     "demo": "EXPO_PUBLIC_DEMO=1 expo start --web",
-    "build:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo"
+    "build:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo",
+    "bank:sql": "tsx scripts/outside-line-sql.ts"
   },
   "dependencies": {
-    "@expo-google-fonts/barlow-condensed": "0.4.1",
-    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/titillium-web": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.118.0",
@@ -56,6 +57,7 @@
     "babel-preset-expo": "^58.0.23",
     "jest": "^30.5.2",
     "pg": "^8.23.1",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   }
 }

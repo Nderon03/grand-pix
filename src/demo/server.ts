@@ -4,6 +4,7 @@
  * lock, season picks final). Only what the app actually asks for is implemented.
  */
 import { ME, db, newId } from './store';
+import { olEntities, olRpc } from './outsideline';
 
 type Row = Record<string, unknown>;
 interface Builder { url: URL; method: string; headers: Headers; body?: unknown }
@@ -53,6 +54,7 @@ export async function demoQuery(b: Builder): Promise<unknown> {
   const table = b.url.pathname.split('/').pop()!;
   const params = b.url.searchParams;
   const single = (b.headers.get('Accept') ?? '').includes('pgrst.object');
+  if (table === 'ol_entities') return olEntities();
   if (b.method === 'GET' || b.method === 'HEAD') {
     const rows = embed(table, params.get('select') ?? '*', filterRows(table, params));
     if (single) return rows[0] ?? fail('not found');
@@ -78,6 +80,7 @@ export async function demoQuery(b: Builder): Promise<unknown> {
 
 export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 150));
+  if (fn.startsWith('ol_')) return olRpc(fn, a);
   switch (fn) {
     case 'submit_pick': {
       const q = db.questions.find((x) => x.id === a.p_question)!;

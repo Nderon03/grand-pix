@@ -4,8 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed';
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { useFonts, TitilliumWeb_400Regular, TitilliumWeb_600SemiBold, TitilliumWeb_700Bold, TitilliumWeb_700Bold_Italic, TitilliumWeb_900Black } from '@expo-google-fonts/titillium-web';
+import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { H1, Loading, P, Screen } from '@/components/ui';
 import { BackButton } from '@/components/BackButton';
@@ -92,7 +92,7 @@ function Gate() {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [loaded] = useFonts({ TitilliumWeb_400Regular, TitilliumWeb_600SemiBold, TitilliumWeb_700Bold, TitilliumWeb_700Bold_Italic, TitilliumWeb_900Black, JetBrainsMono_500Medium, JetBrainsMono_700Bold });
   if (!loaded) return <Loading />;
   return (
     <SafeAreaProvider>

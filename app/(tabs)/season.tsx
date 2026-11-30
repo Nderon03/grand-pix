@@ -7,7 +7,7 @@ import { Card, Chip, Disclaimer, Empty, ErrorText, Label, LoadError, Loading, P,
 import { DriverPicker } from '@/components/DriverPicker';
 import { LightsCelebration } from '@/components/StartLights';
 import { useConfirm } from '@/components/Confirm';
-import { StandingRow } from '@/components/StandingRow';
+import { TimingTower } from '@/components/Broadcast';
 import { countdown, earlyBonus, when } from '@/lib/format';
 import type { SeasonOption, SeasonPick, SeasonQuestion } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
@@ -169,7 +169,7 @@ function Standings({ seasonId, league }: { seasonId: string; league: string }) {
     <View style={{ gap: space(3) }}>
       <SectionHeader title="Championship" />
       {rows.length === 0 ? <P muted style={{ fontSize: 13.5 }}>The table fills in after the first qualifying session is scored.</P> : null}
-      {rows.length ? <Card style={{ padding: 0, gap: 0 }}>{rows.slice(0, 25).map((r, i) => <StandingRow key={r.user_id} r={r} pos={i + 1} me={r.user_id === userId} />)}</Card> : null}
+      {rows.length ? <TimingTower rows={rows} me={userId} /> : null}
     </View>
   );
 }

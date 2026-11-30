@@ -14,4 +14,5 @@ trap 'run "$PG_BIN/pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null; rm -rf "
 export DATABASE_URL="postgres://postgres@127.0.0.1:$PORT/postgres"
 psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f tests/db/supabase-stub.sql
 for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$f"; done
+psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f supabase/outside_line_bank.sql
 npx jest --selectProjects db --runInBand "$@"

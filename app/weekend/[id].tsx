@@ -7,15 +7,16 @@ import {
   useAllPicks, useClearPick, useConfirmPicks, useEntries, useGroup, useMyConfirmations, useMyGroups, useMyPicks, useQuestions,
   useReveal, useReveals, useSplit, useSubmitPick, useWeekend, useWeekendScores,
 } from '@/lib/data';
-import { Button, Card, Chip, Disclaimer, Display, Empty, ErrorText, H2, Label, LoadError, Loading, P, Pill, ProgressBar, Row, Screen, Strong } from '@/components/ui';
+import { Button, Card, Chequer, Chip, Disclaimer, Display, Empty, ErrorText, H2, Label, LoadError, Loading, Mono, P, Pill, ProgressBar, Row, Screen, Strong, Tag } from '@/components/ui';
 import { LightsCelebration, LightsOut } from '@/components/StartLights';
 import { Receipt } from '@/components/Receipt';
 import { DriverPicker } from '@/components/DriverPicker';
+import { DriverTag, LapBar, PointsBadge, SessionClock } from '@/components/Broadcast';
 import { countdown, when } from '@/lib/format';
-import { STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, sectionProgress, shielded } from '@/lib/weekend';
+import { SECTION_SHORT, STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, sectionProgress, sectorState, shielded } from '@/lib/weekend';
 import type { Breakdown, OptionRow, PickRow, QuestionRow, ScoreRow, SessionRow, Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
-import { c, font, radius, sectionColor, space } from '@/theme/tokens';
+import { c, driverCode, font, radius, sectionColor, space, teamColor } from '@/theme/tokens';
 
 const native = Platform.OS !== 'web';
 const buzz = (strong = false) => {
@@ -53,10 +54,16 @@ export default function WeekendScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: '' }} />
-      <View style={{ gap: space(2) }}>
-        <Label color={c.primary}>Round {w.round}{w.sprint ? ' · Sprint weekend' : ''}</Label>
+      <View style={{ gap: space(2.5) }}>
+        <Row gap={2}>
+          <Tag label={`R${String(w.round).padStart(2, '0')}`} color={c.primary} />
+          {w.sprint ? <Tag label="Sprint weekend" color={sectionColor.sprint} solid={false} /> : null}
+        </Row>
         <Display>{w.name}</Display>
-        {race ? <P muted style={{ fontSize: 13.5 }}>Race · {when(race.scheduled_start)}</P> : null}
+        <Row gap={3}>
+          <Chequer width={72} cell={5} />
+          {race ? <Mono size={12} color={c.faint}>RACE · {when(race.scheduled_start).toUpperCase()}</Mono> : null}
+        </Row>
       </View>
 
       <SectionTabs weekend={w} questions={qs} picks={picks} current={session?.id} now={now} onChange={(sid) => { buzz(); setSectionId(sid); }} />
@@ -67,35 +74,19 @@ export default function WeekendScreen() {
   );
 }
 
-/** One tab per section: Sprint Qualifying · Sprint · Qualifying · Race, each with its state. */
+/** The weekend as one lap: each section is a sector, coloured like sector times. Tap to open it. */
 function SectionTabs({ weekend, questions, picks, current, now, onChange }: { weekend: Weekend; questions: QuestionRow[]; picks: PickRow[]; current?: string; now: number; onChange: (id: string) => void }) {
   const confirmed = useMyConfirmations(weekend.id, weekend.sessions.map((s) => s.id));
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
-      {weekend.sessions.filter((s) => !s.cancelled).map((s) => {
-        const on = s.id === current;
-        const locked = Date.parse(s.locks_at) <= now;
+    <LapBar
+      current={current}
+      onSelect={onChange}
+      sectors={weekend.sessions.filter((s) => !s.cancelled).map((s) => {
+        const st = sectorState(s, questions, picks, confirmed.data ?? new Set(), now);
         const p = sectionProgress(questions, picks, s.id);
-        const icon = s.status === 'settled' ? 'flag' : locked ? 'lock-closed' : confirmed.data?.has(s.id) ? 'checkmark-done' : p.done ? 'checkmark' : null;
-        return (
-          <Pressable
-            key={s.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`${sectionLabel(s.kind)}${locked ? ', locked' : ''}`}
-            onPress={() => onChange(s.id)}
-            style={{ paddingHorizontal: space(3.5), paddingVertical: space(2.5), borderRadius: radius.md, borderWidth: 1, borderColor: on ? sectionColor[s.kind] : c.border, backgroundColor: on ? c.surfaceAlt : c.surface, gap: 2, minWidth: 92 }}
-          >
-            <View style={{ height: 3, borderRadius: 2, backgroundColor: sectionColor[s.kind], opacity: on ? 1 : 0.5, marginBottom: 4 }} />
-            <Row gap={1.5}>
-              <Text style={{ fontFamily: font.display, fontSize: 16, color: on ? c.text : c.muted, textTransform: 'uppercase' }}>{sectionLabel(s.kind)}</Text>
-              {icon ? <Ionicons name={icon} size={13} color={s.status === 'settled' ? c.text : icon === 'lock-closed' ? c.muted : c.good} /> : null}
-            </Row>
-            <Text style={{ fontFamily: font.body, fontSize: 11.5, color: c.faint }}>{s.status === 'settled' ? 'Results in' : locked ? 'Parc Fermé' : `${p.made}/${p.needed} · ${countdown(s.locks_at, now)}`}</Text>
-          </Pressable>
-        );
+        return { id: s.id, label: sectionLabel(s.kind), short: SECTION_SHORT[s.kind], state: st, sub: st === 'settled' ? 'RESULTS' : st === 'locked' ? 'PARC FERMÉ' : `${p.made}/${p.needed} · ${countdown(s.locks_at, now).toUpperCase()}` };
       })}
-    </ScrollView>
+    />
   );
 }
 
@@ -152,11 +143,11 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
     <View style={{ gap: space(4) }}>
       {!locked ? (
         <View style={{ gap: space(2) }}>
+          <SessionClock target={session.locks_at} label={sectionLabel(session.kind)} color={color} />
           <Row style={{ flexWrap: 'wrap' }}>
-            <Pill label={`Parc Fermé in ${countdown(session.locks_at, now)}`} icon="time-outline" color={color} />
-            {progress.needed ? <Pill label={progress.push ? 'Push Lap set' : 'Push Lap unused'} icon="flash" color={progress.push ? c.push : c.faint} /> : null}
+            {progress.needed ? <Pill label={progress.push ? 'Push Lap set' : 'Push Lap unused'} icon="flash" color={progress.push ? c.push : c.faint} solid={!!progress.push} /> : null}
+            <Mono size={11.5} color={c.faint}>LIGHTS OUT {when(session.scheduled_start).toUpperCase()}</Mono>
           </Row>
-          <P muted style={{ fontSize: 13 }}>{sectionLabel(session.kind)} starts {when(session.scheduled_start)}. Picks close the moment it does.</P>
           {progress.needed ? (
             <View style={{ gap: space(1.5) }}>
               <ProgressBar value={progress.made / progress.needed} color={progress.done ? c.good : color} />
@@ -456,7 +447,8 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
       who: groupPicks.filter((p) => p.option_id === o.id).map((p) => names.get(p.user_id)).filter(Boolean) as string[],
     };
   };
-  const teamOf = (o: OptionRow) => entries.data?.get(o.key);
+  const teamOf = (o: OptionRow) => entries.data?.get(o.key)?.team;
+  const teamIdOf = (o: OptionRow) => entries.data?.get(o.key)?.teamId;
   const yesNo = q.options.length === 2 && q.options.some((o) => o.key === 'yes');
   const duel = q.options.length === 2 && !yesNo;
 
@@ -469,13 +461,13 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
           {q.multi_correct && q.kind !== 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>Pick one. Right if they’re out — more than one can be.</P> : null}
         </View>
         {isPush ? <Pill label="Push Lap" icon="flash" color={c.push} solid /> : null}
-        {results && breakdown.length ? <Points value={points} /> : null}
+        {results && breakdown.length ? <PointsBadge points={points} sendIt={breakdown.some((b) => b.correct && b.share <= 0.25)} /> : null}
       </Row>
       {voided ? <P muted style={{ fontSize: 13 }}>Void — {q.void_reason ?? 'it didn’t happen'}. No points either way{isPush ? '; your Push Lap is refunded' : ''}.</P> : null}
       {results && breakdown.some((b) => b.void) && !voided ? <P muted style={{ fontSize: 13 }}>Your driver didn’t take part, so this pick doesn’t count{isPush ? ' and your Push Lap is refunded' : ''}.</P> : null}
 
       {q.kind === 'podium' ? (
-        <PodiumPicker q={q} picks={picks} locked={locked} results={results} teamOf={teamOf} state={state} onChoose={choose} onClear={(slot) => clear.mutate({ questionId: q.id, slot })} />
+        <PodiumPicker q={q} picks={picks} locked={locked} results={results} teamOf={teamOf} teamIdOf={teamIdOf} state={state} onChoose={choose} onClear={(slot) => clear.mutate({ questionId: q.id, slot })} />
       ) : yesNo || duel ? (
         <Row gap={2} style={{ alignItems: 'stretch' }}>
           {q.options.map((o, i) => (
@@ -486,11 +478,11 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
           ))}
         </Row>
       ) : isDriverList(q) && !locked && !pick ? (
-        <DriverPicker options={q.options} teamOf={teamOf} busy={busy} onChoose={(o) => choose(o)} />
+        <DriverPicker options={q.options} teamOf={teamOf} teamIdOf={teamIdOf} busy={busy} onChoose={(o) => choose(o)} />
       ) : isDriverList(q) && !locked && pick ? (
-        <ChosenDriver label={pickedOption?.label ?? ''} sub={pickedOption ? teamOf(pickedOption) : undefined} points={pickedOption?.points} onChange={() => clear.mutate({ questionId: q.id, slot: 1 })} />
+        <ChosenDriver label={pickedOption?.label ?? ''} teamId={pickedOption ? teamIdOf(pickedOption) : undefined} sub={pickedOption ? teamOf(pickedOption) : undefined} points={pickedOption?.points} onChange={() => clear.mutate({ questionId: q.id, slot: 1 })} />
       ) : isDriverList(q) ? (
-        <LockedDriverList q={q} state={state} showSplit={total > 0} picks={picks} />
+        <LockedDriverList q={q} state={state} showSplit={total > 0} picks={picks} teamIdOf={teamIdOf} />
       ) : (
         <View style={{ gap: space(2) }}>
           {q.options.map((o) => <OptionRowView key={o.id} o={o} {...state(o)} locked={locked} showSplit={locked && total > 0} onPress={() => choose(o)} />)}
@@ -532,16 +524,12 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
   );
 }
 
-function ChosenDriver({ label, sub, points, onChange }: { label: string; sub?: string; points?: number; onChange: () => void }) {
+function ChosenDriver({ label, teamId, sub, points, onChange }: { label: string; teamId?: string; sub?: string; points?: number; onChange: () => void }) {
   return (
     <Row style={{ justifyContent: 'space-between', backgroundColor: c.primarySoft, borderRadius: radius.md, borderWidth: 2, borderColor: c.primary, paddingHorizontal: space(3), paddingVertical: space(3) }} gap={2}>
-      <Row gap={2} style={{ flex: 1 }}>
-        <Ionicons name="checkmark-circle" size={18} color={c.primary} />
-        <View style={{ flex: 1 }}>
-          <Strong numberOfLines={1}>{label}</Strong>
-          <P muted style={{ fontSize: 12 }}>{[sub, points ? `+${points}` : null].filter(Boolean).join(' · ')}</P>
-        </View>
-      </Row>
+      <View style={{ flex: 1 }}>
+        <DriverTag name={label} teamId={teamId} team={[sub, points ? `+${points}` : null].filter(Boolean).join(' · ')} size="lg" />
+      </View>
       <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button" accessibilityLabel="Change this pick">
         <P style={{ fontSize: 13, color: c.muted, textDecorationLine: 'underline' }}>Change</P>
       </Pressable>
@@ -550,8 +538,8 @@ function ChosenDriver({ label, sub, points, onChange }: { label: string; sub?: s
 }
 
 /** P1 · P2 · P3: tap a step, type a driver. Picking a driver already on the podium moves them. */
-function PodiumPicker({ q, picks, locked, results, teamOf, state, onChoose, onClear }: {
-  q: QuestionRow; picks: PickRow[]; locked: boolean; results: boolean; teamOf: (o: OptionRow) => string | undefined;
+function PodiumPicker({ q, picks, locked, results, teamOf, teamIdOf, state, onChoose, onClear }: {
+  q: QuestionRow; picks: PickRow[]; locked: boolean; results: boolean; teamOf: (o: OptionRow) => string | undefined; teamIdOf: (o: OptionRow) => string | undefined;
   state: (o: OptionRow) => OptState; onChoose: (o: OptionRow, slot: number) => void; onClear: (slot: number) => void;
 }) {
   const firstEmpty = [1, 2, 3].find((s) => !picks.some((p) => p.slot === s)) ?? 1;
@@ -570,7 +558,11 @@ function PodiumPicker({ q, picks, locked, results, teamOf, state, onChoose, onCl
           const on = !locked && slot === s;
           return (
             <Pressable key={s} accessibilityRole="button" accessibilityLabel={`P${s}${o ? `: ${o.label}` : ', empty'}`} onPress={() => (locked ? null : setSlot(s))} style={{ flex: 1, gap: 4 }}>
-              <Text numberOfLines={1} style={{ fontFamily: font.bodySemi, fontSize: 13, color: o ? c.text : c.faint, textAlign: 'center' }}>{o?.label ?? (on ? 'Pick…' : '—')}</Text>
+              <View style={{ alignItems: 'center' }}>
+                <Mono size={16} color={o ? c.text : c.faint}>{o ? driverCode(o.label) : on ? '···' : '—'}</Mono>
+                <Text numberOfLines={1} style={{ fontFamily: font.body, fontSize: 11, color: c.faint }}>{o?.label ?? ' '}</Text>
+              </View>
+              {o ? <View style={{ height: 3, backgroundColor: teamColor(teamIdOf(o)) }} /> : null}
               <View style={{ height: heights[s - 1], borderTopLeftRadius: radius.sm, borderTopRightRadius: radius.sm, borderWidth: on ? 2 : 1, borderColor: right ? c.good : onPodium ? c.gold : on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontFamily: font.displayHeavy, fontSize: 24, color: medal[s - 1] }}>P{s}</Text>
                 {right ? <Ionicons name="checkmark-circle" size={14} color={c.good} /> : null}
@@ -587,24 +579,24 @@ function PodiumPicker({ q, picks, locked, results, teamOf, state, onChoose, onCl
       {!locked ? (
         <View style={{ gap: space(1.5) }}>
           <Label>Choose P{slot}</Label>
-          <DriverPicker key={slot} options={q.options} teamOf={teamOf} busy={false} onChoose={(o) => onChoose(o, slot)} />
+          <DriverPicker key={slot} options={q.options} teamOf={teamOf} teamIdOf={teamIdOf} busy={false} onChoose={(o) => onChoose(o, slot)} />
         </View>
       ) : results ? (
         <P muted style={{ fontSize: 13 }}>Podium: {q.correct_option_ids.map((id, i) => `P${i + 1} ${q.options.find((o) => o.id === id)?.label ?? ''}`).join(' · ')}</P>
       ) : (
-        <LockedDriverList q={q} state={state} showSplit picks={picks} />
+        <LockedDriverList q={q} state={state} showSplit picks={picks} teamIdOf={teamIdOf} />
       )}
     </View>
   );
 }
 
 /** After Parc Fermé: the drivers people actually picked, most-picked first, with the split. */
-function LockedDriverList({ q, state, showSplit, picks }: { q: QuestionRow; state: (o: OptionRow) => OptState; showSplit: boolean; picks: PickRow[] }) {
+function LockedDriverList({ q, state, showSplit, picks, teamIdOf }: { q: QuestionRow; state: (o: OptionRow) => OptState; showSplit: boolean; picks: PickRow[]; teamIdOf: (o: OptionRow) => string | undefined }) {
   const rows = q.options.map((o) => ({ o, s: state(o) })).filter((r) => r.s.pct > 0 || r.s.chosen || r.s.right).sort((a, b) => Number(b.s.right) - Number(a.s.right) || b.s.pct - a.s.pct);
   if (!rows.length) return <P muted style={{ fontSize: 13 }}>{picks.length ? 'Your pick is locked in.' : 'You didn’t pick this one.'}</P>;
   return (
     <View style={{ gap: space(2) }}>
-      {rows.slice(0, 8).map(({ o, s }) => <OptionRowView key={o.id} o={o} {...s} locked showSplit={showSplit} compact onPress={() => {}} />)}
+      {rows.slice(0, 8).map(({ o, s }) => <OptionRowView key={o.id} o={o} {...s} teamId={teamIdOf(o) ?? null} locked showSplit={showSplit} compact onPress={() => {}} />)}
     </View>
   );
 }
@@ -622,10 +614,10 @@ function BigTile({ o, sub, chosen, right, pct, who, locked, showSplit, onPress }
       {showSplit ? <View style={{ position: 'absolute', left: 0, bottom: 0, right: 0, height: `${pct}%`, backgroundColor: right ? c.goodSoft : chosen ? c.primarySoft : 'rgba(240,241,245,0.06)' }} /> : null}
       <Row style={{ justifyContent: 'space-between' }}>
         <Ionicons name={right || chosen ? 'checkmark-circle' : 'radio-button-off'} size={18} color={right ? c.good : chosen ? c.primary : c.faint} />
-        <P muted style={{ fontSize: 12.5 }}>{showSplit ? `${pct}%` : `+${o.points}`}</P>
+        <Mono size={12.5} color={c.muted}>{showSplit ? `${pct}%` : `+${o.points}`}</Mono>
       </Row>
       <View>
-        <Text numberOfLines={2} style={{ fontFamily: font.display, fontSize: 21, lineHeight: 23, color: c.text, textTransform: 'uppercase' }}>{o.label}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: font.displayHeavy, fontSize: 26, lineHeight: 28, color: c.text, textTransform: 'uppercase' }}>{o.label}</Text>
         {sub ? <P muted numberOfLines={1} style={{ fontSize: 12 }}>{sub}</P> : null}
         {who.length ? <P muted numberOfLines={1} style={{ fontSize: 12 }}>{who.join(', ')}</P> : null}
       </View>
@@ -633,7 +625,7 @@ function BigTile({ o, sub, chosen, right, pct, who, locked, showSplit, onPress }
   );
 }
 
-function OptionRowView({ o, chosen, right, pct, who, locked, showSplit, compact, onPress }: OptState & { o: OptionRow; locked: boolean; showSplit: boolean; compact?: boolean; onPress: () => void }) {
+function OptionRowView({ o, chosen, right, pct, who, locked, showSplit, compact, teamId, onPress }: OptState & { o: OptionRow; locked: boolean; showSplit: boolean; compact?: boolean; teamId?: string | null; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -646,20 +638,16 @@ function OptionRowView({ o, chosen, right, pct, who, locked, showSplit, compact,
         <Row gap={2.5} style={{ flex: 1 }}>
           <Ionicons name={right || chosen ? 'checkmark-circle' : 'radio-button-off'} size={18} color={right ? c.good : chosen ? c.primary : c.faint} />
           <View style={{ flex: 1 }}>
-            <P numberOfLines={1} style={compact ? { fontSize: 14 } : undefined}>{o.label}</P>
+            {teamId !== undefined ? <DriverTag name={o.label} teamId={teamId ?? undefined} size="sm" /> : <P numberOfLines={1} style={compact ? { fontSize: 14 } : undefined}>{o.label}</P>}
             {who.length ? <P muted numberOfLines={2} style={{ fontSize: 12 }}>{who.join(', ')}</P> : null}
           </View>
         </Row>
-        <P muted style={{ fontSize: 12.5 }}>{showSplit ? `${pct}%` : `+${o.points}`}</P>
+        <Mono size={12.5} color={c.muted}>{showSplit ? `${pct}%` : `+${o.points}`}</Mono>
       </Row>
     </Pressable>
   );
 }
 
-function Points({ value }: { value: number }) {
-  const color = value > 0 ? c.good : value < 0 ? c.bad : c.muted;
-  return <Text style={{ fontFamily: font.displayHeavy, fontSize: 20, color }}>{value > 0 ? `+${value}` : value}</Text>;
-}
 
 /** Your result for the section; after the race, the shareable weekend recap. */
 function SectionResult({ score, all, session, weekend, questions, everythingRevealed }: { score: ScoreRow; all: ScoreRow[]; session: SessionRow; weekend: Weekend; questions: QuestionRow[]; everythingRevealed: boolean }) {

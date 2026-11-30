@@ -53,14 +53,14 @@ export function useQuestions(weekendId: string | undefined) {
   });
 }
 
-/** driver id → team name, for the driver picker ("Driver · Team"). */
+/** driver id → team, for the driver picker (team colour bar + name). */
 export function useEntries(weekendId: string | undefined) {
   return useQuery({
     queryKey: ['entries', weekendId],
     enabled: !!weekendId,
     queryFn: async () => {
-      const rows = await q<{ driver_id: string; teams: { name: string } | null }[]>(supabase.from('weekend_entries').select('driver_id, teams(name)').eq('weekend_id', weekendId!));
-      return new Map(rows.map((r) => [r.driver_id, r.teams?.name ?? '']));
+      const rows = await q<{ driver_id: string; team_id: string; teams: { name: string } | null }[]>(supabase.from('weekend_entries').select('driver_id, team_id, teams(name)').eq('weekend_id', weekendId!));
+      return new Map(rows.map((r) => [r.driver_id, { team: r.teams?.name ?? '', teamId: r.team_id }]));
     },
   });
 }

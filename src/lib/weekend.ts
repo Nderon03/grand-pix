@@ -54,3 +54,52 @@ export const STEP_LABEL: Record<string, string> = {
 export function isDriverList(q: QuestionRow): boolean {
   return q.options.filter((o) => !['nobody', 'none'].includes(o.key)).length >= 8;
 }
+
+export type SectorState = 'push' | 'confirmed' | 'started' | 'empty' | 'locked' | 'settled';
+
+/** How a section shows on the lap bar: purple = confirmed with a Push Lap, green = confirmed… */
+export function sectorState(session: SessionRow, questions: QuestionRow[], picks: PickRow[], confirmed: Set<string>, now: number): SectorState {
+  if (session.status === 'settled') return 'settled';
+  if (Date.parse(session.locks_at) <= now) return 'locked';
+  const p = sectionProgress(questions, picks, session.id);
+  if (confirmed.has(session.id)) return p.push ? 'push' : 'confirmed';
+  return p.made > 0 ? 'started' : 'empty';
+}
+
+export const SECTION_SHORT: Record<Section, string> = { sprint_qualifying: 'SQ', sprint: 'SPR', qualifying: 'Q', race: 'R' };
+
+export interface RCMessage { time: string; text: string; tone?: 'info' | 'caution' | 'good' | 'push' }
+const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+/**
+ * Race Control messages for the home screen — status only, never a result, so they're safe with
+ * Spoiler Shield on. Most urgent first.
+ */
+export function raceControlMessages(input: {
+  weekend?: Weekend; questions: QuestionRow[]; picks: PickRow[]; confirmed: Set<string>; friendsReady: number; groupName?: string;
+  seasonOpen?: { locksAt: string; left: number }; resultsIn: number; now: number;
+}): RCMessage[] {
+  const { weekend, now } = input;
+  const out: RCMessage[] = [];
+  const t = hhmm(now);
+  if (weekend) {
+    const next = nextLock(weekend, now);
+    if (next) {
+      const p = sectionProgress(input.questions, input.picks, next.id);
+      const hours = (Date.parse(next.locks_at) - now) / 3_600_000;
+      const name = sectionLabel(next.kind).toUpperCase();
+      if (!input.confirmed.has(next.id) && hours < 3) out.push({ time: t, text: `${name}: PARC FERMÉ IN ${Math.max(1, Math.round(hours * 60))} MIN — ${p.needed - p.made} PICKS TO GO`, tone: 'caution' });
+      else if (!p.made) out.push({ time: t, text: `${name} CARD IS OPEN`, tone: 'info' });
+      else if (!input.confirmed.has(next.id)) out.push({ time: t, text: `${name}: ${p.made}/${p.needed} PICKED — CONFIRM TO GO GREEN`, tone: 'caution' });
+      else out.push({ time: t, text: `${name}: PICKS CONFIRMED${p.push ? ' · PUSH LAP SET' : ''}`, tone: p.push ? 'push' : 'good' });
+      if (gridIsSet(weekend, next, now)) out.push({ time: t, text: `THE GRID IS SET — ${name} PICKS OPEN UNTIL LIGHTS OUT`, tone: 'info' });
+    }
+  }
+  if (input.friendsReady > 0 && input.groupName) out.push({ time: t, text: `${input.friendsReady} IN ${input.groupName.toUpperCase()} ON THE GRID`, tone: 'info' });
+  if (input.seasonOpen && input.seasonOpen.left > 0) {
+    const days = Math.max(0, Math.round((Date.parse(input.seasonOpen.locksAt) - now) / 86_400_000));
+    out.push({ time: t, text: `SEASON PICKS CLOSE IN ${days ? `${days} DAYS` : 'UNDER A DAY'} — ${input.seasonOpen.left} LEFT`, tone: 'caution' });
+  }
+  if (input.resultsIn > 0) out.push({ time: t, text: `RESULTS CONFIRMED FOR ${input.resultsIn} SESSION${input.resultsIn > 1 ? 'S' : ''} — TAP TO REVEAL`, tone: 'good' });
+  return out;
+}

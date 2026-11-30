@@ -41,3 +41,22 @@ describe('weekend helpers', () => {
     expect(shielded(s, false, new Set())).toBe(false);
   });
 });
+
+describe('lap bar and race control', () => {
+  const { sectorState, raceControlMessages } = require('../weekend');
+  const w = weekend([session('quali', 'qualifying', 2), session('race', 'race', 28)]);
+  const qs = [q('pole', 'quali'), q('win', 'race')];
+  it('colours sectors like sector times', () => {
+    expect(sectorState(w.sessions[0], qs, [], new Set(), T)).toBe('empty');
+    expect(sectorState(w.sessions[0], qs, [p('pole', 'quali')], new Set(), T)).toBe('started');
+    expect(sectorState(w.sessions[0], qs, [p('pole', 'quali')], new Set(['quali']), T)).toBe('confirmed');
+    expect(sectorState(w.sessions[0], qs, [p('pole', 'quali', 1, true)], new Set(['quali']), T)).toBe('push');
+    expect(sectorState(w.sessions[0], qs, [], new Set(), T + 3 * 3_600_000)).toBe('locked');
+  });
+  it('race control warns when Parc Fermé is close, and never says a result', () => {
+    const msgs = raceControlMessages({ weekend: w, questions: qs, picks: [], confirmed: new Set(), friendsReady: 2, groupName: 'Pit Wall', resultsIn: 1, now: T + 1.5 * 3_600_000 });
+    expect(msgs[0]).toMatchObject({ tone: 'caution' });
+    expect(msgs[0].text).toMatch(/QUALIFYING: PARC FERMÉ IN 30 MIN — 1 PICKS TO GO/);
+    expect(msgs.map((m: { text: string }) => m.text).join(' ')).toMatch(/2 IN PIT WALL ON THE GRID.*TAP TO REVEAL/);
+  });
+});

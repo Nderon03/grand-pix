@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { P, Row, Strong } from './ui';
-import { c, font, radius, space } from '@/theme/tokens';
+import { Mono, P, Row } from './ui';
+import { DriverTag } from './Broadcast';
+import { c, driverCode, font, radius, space, teamColor } from '@/theme/tokens';
 
 export interface Choice { id: string; key: string; label: string; points: number }
 
 /** Type a name: matching drivers come up (alphabetical, never by who's favourite). Or browse all. */
-export function DriverPicker<O extends Choice>({ options, teamOf, busy, onChoose }: { options: O[]; teamOf: (o: O) => string | undefined; busy: boolean; onChoose: (o: O) => void }) {
+export function DriverPicker<O extends Choice>({ options, teamOf, teamIdOf, busy, onChoose }: { options: O[]; teamOf: (o: O) => string | undefined; teamIdOf?: (o: O) => string | undefined; busy: boolean; onChoose: (o: O) => void }) {
   const [text, setText] = useState('');
   const [browse, setBrowse] = useState(false);
   const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -34,8 +35,8 @@ export function DriverPicker<O extends Choice>({ options, teamOf, busy, onChoose
         <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
           {hits.map((o, i) => (
             <Pressable key={o.id} onPress={() => onChoose(o)} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space(3.5), paddingVertical: space(3), backgroundColor: pressed ? c.raised : c.surface, borderTopWidth: i ? 1 : 0, borderTopColor: c.border })}>
-              <View><Strong>{o.label}</Strong>{teamOf(o) ? <P muted style={{ fontSize: 12 }}>{teamOf(o)}</P> : null}</View>
-              <P muted style={{ fontSize: 12.5 }}>+{o.points}</P>
+              <View style={{ flex: 1 }}><DriverTag name={o.label} teamId={teamIdOf?.(o)} team={teamOf(o)} /></View>
+              <Mono size={12.5} color={c.muted}>+{o.points}</Mono>
             </Pressable>
           ))}
         </View>
@@ -53,8 +54,9 @@ export function DriverPicker<O extends Choice>({ options, teamOf, busy, onChoose
       {browse ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {named.map((o) => (
-            <Pressable key={o.id} onPress={() => onChoose(o)} style={({ pressed }) => ({ paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surfaceAlt })}>
-              <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: c.text }}>{o.label}</Text>
+            <Pressable key={o.id} accessibilityLabel={o.label} onPress={() => onChoose(o)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.raised : c.surfaceAlt })}>
+              {teamIdOf ? <View style={{ width: 3, height: 16, backgroundColor: teamColor(teamIdOf(o)) }} /> : null}
+              {teamIdOf ? <Mono size={13}>{driverCode(o.label)}</Mono> : <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: c.text }}>{o.label}</Text>}
             </Pressable>
           ))}
         </View>

@@ -7,7 +7,7 @@ import { useCurrentSeason, useGroup, useReveals, useStandings, useWeekends } fro
 import { rpc } from '@/lib/api';
 import { shareInvite } from '@/lib/invite';
 import { Avatar, Button, Card, Empty, ErrorText, Input, Label, LoadError, Loading, P, Pill, Row, Screen, SectionHeader, Segmented, Strong } from '@/components/ui';
-import { StandingRow } from '@/components/StandingRow';
+import { TimingTower } from '@/components/Broadcast';
 import { useConfirm } from '@/components/Confirm';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
@@ -55,7 +55,7 @@ export default function GroupScreen() {
         ) : rows.length === 0 ? (
           <Empty icon="podium-outline" title="No results yet" body={range === 'weekend' ? 'Standings show up once a weekend’s results are in (and you’ve revealed them).' : 'The table fills in after the first qualifying session is scored.'} />
         ) : (
-          <Card style={{ padding: 0, gap: 0 }}>{rows.map((r, i) => <StandingRow key={r.user_id} r={r} pos={i + 1} me={r.user_id === userId} />)}</Card>
+          <TimingTower rows={rows} me={userId} />
         )}
       </View>
 
