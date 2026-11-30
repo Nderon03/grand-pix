@@ -14,7 +14,9 @@
     "test:unit": "jest --selectProjects unit",
     "test:db": "./scripts/test-db.sh",
     "functions:check": "tsc -p supabase/functions/tsconfig.json",
-    "preview": "expo export --platform web && node scripts/preview-server.mjs dist 8081"
+    "preview": "expo export --platform web && node scripts/preview-server.mjs dist 8081",
+    "demo": "EXPO_PUBLIC_DEMO=1 expo start --web",
+    "build:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo"
   },
   "dependencies": {
     "@expo-google-fonts/barlow-condensed": "0.4.1",

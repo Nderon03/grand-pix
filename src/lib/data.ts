@@ -1,0 +1,318 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from './supabase';
+import { q, rpc } from './api';
+import type { Group, PickRow, Profile, QuestionRow, ScoreRow, Season, SeasonPick, SeasonQuestion, Weekend } from './types';
+import { standings, type SeasonScoreRow } from './standings';
+import { useAuth } from '@/providers/AuthProvider';
+
+// ── Seasons and weekends ──────────────────────────────────────────────────────────────────────
+export function useSeasons() {
+  return useQuery({ queryKey: ['seasons'], queryFn: () => q<Season[]>(supabase.from('seasons').select('*').order('year')) });
+}
+
+/** The season that's on now (or the next one, between seasons). */
+export function useCurrentSeason() {
+  const seasons = useSeasons();
+  const now = Date.now();
+  const list = seasons.data ?? [];
+  const current = list.find((s) => Date.parse(s.ends_at) > now) ?? list[list.length - 1];
+  return { ...seasons, data: current };
+}
+
+const bySession = (w: Weekend): Weekend => ({ ...w, sessions: [...(w.sessions ?? [])].sort((a, b) => Date.parse(a.scheduled_start) - Date.parse(b.scheduled_start)) });
+
+export function useWeekends(seasonId: string | undefined) {
+  return useQuery({
+    queryKey: ['weekends', seasonId],
+    enabled: !!seasonId,
+    // admins can read drafts too — player screens never show them
+    queryFn: async () => (await q<Weekend[]>(supabase.from('weekends').select('*, sessions(*)').eq('season_id', seasonId!).order('round')))
+      .filter((w) => w.status !== 'draft' && !w.cancelled)
+      .map(bySession),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useWeekend(id: string | undefined) {
+  return useQuery({
+    queryKey: ['weekend', id],
+    enabled: !!id,
+    queryFn: async () => bySession(await q<Weekend>(supabase.from('weekends').select('*, sessions(*)').eq('id', id!).single())),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useQuestions(weekendId: string | undefined) {
+  return useQuery({
+    queryKey: ['questions', weekendId],
+    enabled: !!weekendId,
+    queryFn: async () => {
+      const rows = await q<QuestionRow[]>(supabase.from('questions').select('*, options(*)').eq('weekend_id', weekendId!).order('sort'));
+      return rows.map((r) => ({ ...r, options: [...r.options].sort((a, b) => a.sort - b.sort) }));
+    },
+  });
+}
+
+/** driver id → team name, for the driver picker ("Driver · Team"). */
+export function useEntries(weekendId: string | undefined) {
+  return useQuery({
+    queryKey: ['entries', weekendId],
+    enabled: !!weekendId,
+    queryFn: async () => {
+      const rows = await q<{ driver_id: string; teams: { name: string } | null }[]>(supabase.from('weekend_entries').select('driver_id, teams(name)').eq('weekend_id', weekendId!));
+      return new Map(rows.map((r) => [r.driver_id, r.teams?.name ?? '']));
+    },
+  });
+}
+
+// ── Picks ─────────────────────────────────────────────────────────────────────────────────────
+export function useMyPicks(weekendId: string | undefined) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['picks', weekendId, userId],
+    enabled: !!weekendId && !!userId,
+    queryFn: () => q<PickRow[]>(supabase.from('picks').select('*').eq('weekend_id', weekendId!).eq('user_id', userId!)),
+  });
+}
+
+/** Everyone's picks — the database only returns those for sections already in Parc Fermé. */
+export function useAllPicks(weekendId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['allPicks', weekendId],
+    enabled: !!weekendId && enabled,
+    queryFn: () => q<PickRow[]>(supabase.from('picks').select('*').eq('weekend_id', weekendId!)),
+  });
+}
+
+export interface PickInput { questionId: string; optionId: string; isPush: boolean; slot: number; sessionId: string }
+
+/** Picks show instantly (with a tick) and stay that way; the server's answer replaces them a moment later. */
+export function useSubmitPick(weekendId: string) {
+  const qc = useQueryClient();
+  const { userId } = useAuth();
+  return useMutation({
+    mutationFn: (v: PickInput) => rpc('submit_pick', { p_question: v.questionId, p_option: v.optionId, p_push: v.isPush, p_slot: v.slot }),
+    onMutate: async (v) => {
+      const key = ['picks', weekendId, userId];
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<PickRow[]>(key);
+      qc.setQueryData<PickRow[]>(key, (old = []) => {
+        const rest = old
+          .filter((p) => !(p.question_id === v.questionId && (p.slot === v.slot || p.option_id === v.optionId)))
+          .map((p) => (v.isPush && p.session_id === v.sessionId ? { ...p, is_push: false } : p));
+        return [...rest, { user_id: userId!, weekend_id: weekendId, session_id: v.sessionId, question_id: v.questionId, slot: v.slot, option_id: v.optionId, is_push: v.isPush, picked_at: new Date().toISOString() }];
+      });
+      return { before, key };
+    },
+    onError: (_e, _v, ctx) => { if (ctx) qc.setQueryData(ctx.key, ctx.before); },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['picks', weekendId] });
+      qc.invalidateQueries({ queryKey: ['confirmed', weekendId] });
+    },
+  });
+}
+
+export function useClearPick(weekendId: string) {
+  const qc = useQueryClient();
+  const { userId } = useAuth();
+  return useMutation({
+    mutationFn: (v: { questionId: string; slot: number | null }) => rpc('clear_pick', { p_question: v.questionId, p_slot: v.slot }),
+    onMutate: async (v) => {
+      const key = ['picks', weekendId, userId];
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<PickRow[]>(key);
+      qc.setQueryData<PickRow[]>(key, (old = []) => old.filter((p) => !(p.question_id === v.questionId && (v.slot === null || p.slot === v.slot))));
+      return { before, key };
+    },
+    onError: (_e, _v, ctx) => { if (ctx) qc.setQueryData(ctx.key, ctx.before); },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['picks', weekendId] });
+      qc.invalidateQueries({ queryKey: ['confirmed', weekendId] });
+    },
+  });
+}
+
+/** The sections of this weekend you've confirmed. */
+export function useMyConfirmations(weekendId: string | undefined, sessionIds: string[]) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['confirmed', weekendId, userId],
+    enabled: !!weekendId && !!userId && sessionIds.length > 0,
+    queryFn: async () => new Set((await q<{ session_id: string }[]>(supabase.from('pick_confirmations').select('session_id').eq('user_id', userId!).in('session_id', sessionIds))).map((r) => r.session_id)),
+  });
+}
+
+export function useConfirmPicks(weekendId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => rpc('confirm_picks', { p_session: sessionId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['confirmed', weekendId] });
+      qc.invalidateQueries({ queryKey: ['progress'] });
+    },
+  });
+}
+
+/** The reveal for one section: how a group (or everyone) split. */
+export function useSplit(sessionId: string | undefined, league: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['split', sessionId, league],
+    enabled: !!sessionId && enabled,
+    queryFn: () => rpc<{ question_id: string; option_id: string; picks: number }[]>('pick_split', { p_session: sessionId, p_group: league === 'global' ? null : league }),
+  });
+}
+
+// ── Spoiler Shield (per session: watch qualifying live, the race on delay) ─────────────────────
+export function useReveals() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['reveals', userId],
+    enabled: !!userId,
+    queryFn: async () => new Set((await q<{ session_id: string }[]>(supabase.from('reveals').select('session_id').eq('user_id', userId!))).map((r) => r.session_id)),
+  });
+}
+
+export function useReveal() {
+  const qc = useQueryClient();
+  const { userId } = useAuth();
+  return useMutation({
+    mutationFn: (sessionId: string) => q(supabase.from('reveals').upsert({ user_id: userId!, session_id: sessionId })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['reveals'] }),
+  });
+}
+
+// ── Groups and leaderboards ───────────────────────────────────────────────────────────────────
+export interface MyGroup extends Group { members: number; isHost: boolean }
+
+export function useMyGroups() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['groups', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const ms = await q<{ group_id: string; role: string; groups: Group }[]>(supabase.from('memberships').select('group_id, role, groups(*)').eq('user_id', userId!).is('left_at', null));
+      const ids = ms.map((m) => m.group_id);
+      const counts = ids.length ? await q<{ group_id: string }[]>(supabase.from('memberships').select('group_id').in('group_id', ids).is('left_at', null)) : [];
+      return ms.map((m) => ({ ...m.groups, isHost: m.role === 'owner', members: counts.filter((x) => x.group_id === m.group_id).length })) as MyGroup[];
+    },
+  });
+}
+
+export function useGroup(id: string | undefined) {
+  return useQuery({
+    queryKey: ['group', id],
+    enabled: !!id && id !== 'global',
+    queryFn: async () => {
+      const group = await q<Group>(supabase.from('groups').select('*').eq('id', id!).single());
+      const members = await q<{ user_id: string; role: string; joined_at: string; profiles: Pick<Profile, 'id' | 'display_name' | 'username'> }[]>(
+        supabase.from('memberships').select('user_id, role, joined_at, profiles(id, display_name, username)').eq('group_id', id!).is('left_at', null),
+      );
+      return { group, members };
+    },
+  });
+}
+
+/** Who in a group has picked / confirmed a section (counts only — never what they picked). */
+export function useGroupProgress(groupId: string | undefined, sessionId: string | undefined) {
+  return useQuery({
+    queryKey: ['progress', groupId, sessionId],
+    enabled: !!groupId && !!sessionId,
+    queryFn: () => rpc<{ user_id: string; picks: number; has_push: boolean; confirmed: boolean }[]>('group_pick_progress', { p_group: groupId, p_session: sessionId }),
+  });
+}
+
+/** Score rows for one weekend in a league (your per-question breakdown lives here). */
+export function useWeekendScores(weekendId: string | undefined, league: string, enabled = true) {
+  return useQuery({
+    queryKey: ['scores', weekendId, league],
+    enabled: !!weekendId && enabled,
+    queryFn: () => {
+      const base = supabase.from('scores').select('*').eq('weekend_id', weekendId!);
+      return q<ScoreRow[]>(league === 'global' ? base.is('group_id', null) : base.eq('group_id', league));
+    },
+  });
+}
+
+/** All your global score rows (for your profile stats). */
+export function useMyScores() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['my-scores', userId],
+    enabled: !!userId,
+    queryFn: () => q<ScoreRow[]>(supabase.from('scores').select('*').eq('user_id', userId!).is('group_id', null)),
+  });
+}
+
+// ── Season picks ──────────────────────────────────────────────────────────────────────────────
+export function useSeasonQuestions(seasonId: string | undefined) {
+  return useQuery({
+    queryKey: ['season-questions', seasonId],
+    enabled: !!seasonId,
+    queryFn: async () => (await q<SeasonQuestion[]>(supabase.from('season_questions').select('*, options:season_options(*)').eq('season_id', seasonId!).order('sort')))
+      .map((r) => ({ ...r, options: [...r.options].sort((a, b) => a.sort - b.sort) })),
+  });
+}
+
+export function useMySeasonPicks(seasonId: string | undefined) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['season-picks', seasonId, userId],
+    enabled: !!seasonId && !!userId,
+    queryFn: () => q<SeasonPick[]>(supabase.from('season_picks').select('*').eq('season_id', seasonId!).eq('user_id', userId!)),
+  });
+}
+
+export function useSubmitSeasonPick(seasonId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { questionId: string; optionId: string }) => rpc('submit_season_pick', { p_question: v.questionId, p_option: v.optionId }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['season-picks', seasonId] }),
+  });
+}
+
+export function useSeasonSplit(questionId: string | undefined, league: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['season-split', questionId, league],
+    enabled: !!questionId && enabled,
+    queryFn: () => rpc<{ option_id: string; picks: number }[]>('season_pick_split', { p_question: questionId, p_group: league === 'global' ? null : league }),
+  });
+}
+
+/**
+ * The table for a league (a group, or everyone): the season, or one weekend. Worked out on the
+ * device so Spoiler Shield can leave out sessions you haven't revealed.
+ */
+export function useStandings(seasonId: string | undefined, weekendId: string | null, league: string) {
+  const { profile } = useAuth();
+  const weekends = useWeekends(seasonId);
+  const reveals = useReveals();
+  const ids = weekendId ? [weekendId] : (weekends.data ?? []).map((w) => w.id);
+  const rows = useQuery({
+    queryKey: ['league-scores', league, ids.join(',')],
+    enabled: ids.length > 0,
+    queryFn: async () => {
+      const base = supabase.from('scores').select('*').in('weekend_id', ids);
+      return q<ScoreRow[]>(league === 'global' ? base.is('group_id', null) : base.eq('group_id', league));
+    },
+  });
+  const seasonRows = useQuery({
+    queryKey: ['season-scores', seasonId, league],
+    enabled: !!seasonId && !weekendId,
+    queryFn: async () => {
+      const base = supabase.from('season_scores').select('user_id, points, correct, bold_correct, first_pick_at').eq('season_id', seasonId!);
+      return q<SeasonScoreRow[]>(league === 'global' ? base.is('group_id', null) : base.eq('group_id', league));
+    },
+  });
+  const userIds = [...new Set([...(rows.data ?? []), ...(seasonRows.data ?? [])].map((r) => r.user_id))];
+  const names = useQuery({
+    queryKey: ['names', userIds.sort().join(',')],
+    enabled: userIds.length > 0,
+    queryFn: async () => new Map((await q<Pick<Profile, 'id' | 'display_name' | 'username'>[]>(supabase.from('profiles').select('id, display_name, username').in('id', userIds))).map((p) => [p.id, p])),
+  });
+  const spoilerFree = profile?.spoiler_free !== false;
+  const hidden = new Set(
+    spoilerFree ? (weekends.data ?? []).flatMap((w) => w.sessions).filter((s) => s.status === 'settled' && !reveals.data?.has(s.id)).map((s) => s.id) : [],
+  );
+  const data = standings(rows.data ?? [], hidden, names.data ?? new Map(), seasonRows.data ?? []);
+  return { data, hiddenSessions: hidden.size, isLoading: rows.isLoading || weekends.isLoading, isError: rows.isError, error: rows.error };
+}

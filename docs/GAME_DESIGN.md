@@ -141,6 +141,9 @@ These open early and pay more for calling them early (the BOOKED IT Rumble rule)
 earlier score up to ×1.5. You can change your pick, but changing it resets the early bonus.
 - **Drivers' champion** and **Constructors' champion**: opens at pre-season testing, settles at
   the final race (or the moment it's mathematically decided).
+- **Season picks are made once and can't be changed.** That makes an early call a real
+  commitment, which is what the early bonus pays for. Picking one is the only place the app asks
+  "are you sure?" (an in-app dialog), then plays the lights: five reds, then green, "LOCKED IN".
 - **Number of different race winners** this season: 1–3 · 4–5 · 6–7 · 8+.
 - **A first-time race winner this season?** (Yes / No)
 - **Top-scoring rookie.**
@@ -274,7 +277,9 @@ nice-to-haves.
     result (behind Spoiler Shield) and today's OUTSIDE LINE.
 - **Animations.**
   - The intro: GRAND P(R)IX → the R is knocked out → GRAND PIX.
-  - Parc Fermé: the five red lights come on and go out.
+  - Confirm picks: the five red lights come on one by one, then all turn **green** ("Picks
+    confirmed"), with a button straight on to the next section.
+  - Parc Fermé: the five red lights come on and go out ("Lights out").
   - "Picks confirmed" moment, celebrations for a Send It or a Perfect Card, the OUTSIDE LINE car.
   - All of them respect "Reduce motion".
 - **Confirmations, in the right places only.**

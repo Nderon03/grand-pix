@@ -1,0 +1,704 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  useAllPicks, useClearPick, useConfirmPicks, useEntries, useGroup, useMyConfirmations, useMyGroups, useMyPicks, useQuestions,
+  useReveal, useReveals, useSplit, useSubmitPick, useWeekend, useWeekendScores,
+} from '@/lib/data';
+import { Button, Card, Chip, Disclaimer, Display, Empty, ErrorText, H2, Label, LoadError, Loading, P, Pill, ProgressBar, Row, Screen, Strong } from '@/components/ui';
+import { LightsCelebration, LightsOut } from '@/components/StartLights';
+import { Receipt } from '@/components/Receipt';
+import { DriverPicker } from '@/components/DriverPicker';
+import { countdown, when } from '@/lib/format';
+import { STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, sectionProgress, shielded } from '@/lib/weekend';
+import type { Breakdown, OptionRow, PickRow, QuestionRow, ScoreRow, SessionRow, Weekend } from '@/lib/types';
+import { useAuth } from '@/providers/AuthProvider';
+import { c, font, radius, sectionColor, space } from '@/theme/tokens';
+
+const native = Platform.OS !== 'web';
+const buzz = (strong = false) => {
+  if (Platform.OS !== 'web') (strong ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium) : Haptics.selectionAsync()).catch(() => {});
+};
+
+export default function WeekendScreen() {
+  const { id, section: sectionParam } = useLocalSearchParams<{ id: string; section?: string }>();
+  const weekend = useWeekend(id);
+  const questions = useQuestions(id);
+  const mine = useMyPicks(id);
+  const [now, setNow] = useState(Date.now());
+  const [sectionId, setSectionId] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const w = weekend.data;
+  useEffect(() => {
+    if (!w || sectionId) return;
+    const fromLink = w.sessions.find((s) => s.kind === sectionParam);
+    setSectionId((fromLink ?? defaultSection(w, Date.now()))?.id ?? null);
+  }, [w, sectionId, sectionParam]);
+
+  if (weekend.isLoading || questions.isLoading) return <Loading />;
+  if (weekend.isError || questions.isError) return <LoadError error={weekend.error ?? questions.error} onRetry={() => { weekend.refetch(); questions.refetch(); }} />;
+  if (!w) return <Screen><Empty title="Weekend not found" icon="help-circle-outline" /></Screen>;
+
+  const session = w.sessions.find((s) => s.id === sectionId) ?? w.sessions[0];
+  const picks = mine.data ?? [];
+  const qs = questions.data ?? [];
+  const race = w.sessions.find((s) => s.kind === 'race');
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: '' }} />
+      <View style={{ gap: space(2) }}>
+        <Label color={c.primary}>Round {w.round}{w.sprint ? ' · Sprint weekend' : ''}</Label>
+        <Display>{w.name}</Display>
+        {race ? <P muted style={{ fontSize: 13.5 }}>Race · {when(race.scheduled_start)}</P> : null}
+      </View>
+
+      <SectionTabs weekend={w} questions={qs} picks={picks} current={session?.id} now={now} onChange={(sid) => { buzz(); setSectionId(sid); }} />
+
+      {session ? <SectionView key={session.id} weekend={w} session={session} questions={qs} picks={picks} now={now} onSelect={setSectionId} /> : null}
+      <Disclaimer />
+    </Screen>
+  );
+}
+
+/** One tab per section: Sprint Qualifying · Sprint · Qualifying · Race, each with its state. */
+function SectionTabs({ weekend, questions, picks, current, now, onChange }: { weekend: Weekend; questions: QuestionRow[]; picks: PickRow[]; current?: string; now: number; onChange: (id: string) => void }) {
+  const confirmed = useMyConfirmations(weekend.id, weekend.sessions.map((s) => s.id));
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+      {weekend.sessions.filter((s) => !s.cancelled).map((s) => {
+        const on = s.id === current;
+        const locked = Date.parse(s.locks_at) <= now;
+        const p = sectionProgress(questions, picks, s.id);
+        const icon = s.status === 'settled' ? 'flag' : locked ? 'lock-closed' : confirmed.data?.has(s.id) ? 'checkmark-done' : p.done ? 'checkmark' : null;
+        return (
+          <Pressable
+            key={s.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${sectionLabel(s.kind)}${locked ? ', locked' : ''}`}
+            onPress={() => onChange(s.id)}
+            style={{ paddingHorizontal: space(3.5), paddingVertical: space(2.5), borderRadius: radius.md, borderWidth: 1, borderColor: on ? sectionColor[s.kind] : c.border, backgroundColor: on ? c.surfaceAlt : c.surface, gap: 2, minWidth: 92 }}
+          >
+            <View style={{ height: 3, borderRadius: 2, backgroundColor: sectionColor[s.kind], opacity: on ? 1 : 0.5, marginBottom: 4 }} />
+            <Row gap={1.5}>
+              <Text style={{ fontFamily: font.display, fontSize: 16, color: on ? c.text : c.muted, textTransform: 'uppercase' }}>{sectionLabel(s.kind)}</Text>
+              {icon ? <Ionicons name={icon} size={13} color={s.status === 'settled' ? c.text : icon === 'lock-closed' ? c.muted : c.good} /> : null}
+            </Row>
+            <Text style={{ fontFamily: font.body, fontSize: 11.5, color: c.faint }}>{s.status === 'settled' ? 'Results in' : locked ? 'Parc Fermé' : `${p.made}/${p.needed} · ${countdown(s.locks_at, now)}`}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function SectionView({ weekend, session, questions, picks, now, onSelect }: { weekend: Weekend; session: SessionRow; questions: QuestionRow[]; picks: PickRow[]; now: number; onSelect: (sessionId: string) => void }) {
+  const { profile, userId } = useAuth();
+  const groups = useMyGroups();
+  const reveals = useReveals();
+  const reveal = useReveal();
+  const [league, setLeague] = useState<string>('global');
+  const [showHelp, setShowHelp] = useState(false);
+  useEffect(() => {
+    if (groups.data?.length && league === 'global') setLeague(groups.data[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups.data?.length]);
+
+  const locked = Date.parse(session.locks_at) <= now;
+  const settled = session.status === 'settled';
+  const hidden = shielded(session, profile?.spoiler_free !== false, reveals.data ?? new Set());
+  const mine = questions.filter((q) => q.session_id === session.id);
+  const weekendQs = mine.filter((q) => q.is_weekend);
+  const sessionQs = mine.filter((q) => !q.is_weekend);
+  const progress = sectionProgress(questions, picks, session.id);
+  const allPicks = useAllPicks(weekend.id, locked);
+  const split = useSplit(session.id, league, locked);
+  const scores = useWeekendScores(weekend.id, league, settled && !hidden);
+  const groupInfo = useGroup(league !== 'global' ? league : undefined);
+  const names = new Map((groupInfo.data?.members ?? []).map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone']));
+  const myScore = (scores.data ?? []).find((r) => r.user_id === userId && r.session_id === session.id);
+  // weekend questions are scored with the race, so their points live on the race's score row
+  const raceSession = weekend.sessions.find((s) => s.kind === 'race');
+  const raceScore = (scores.data ?? []).find((r) => r.user_id === userId && r.session_id === raceSession?.id);
+  const breakdownFor = (q: QuestionRow): Breakdown[] => [...(myScore?.breakdown ?? []), ...(q.is_weekend ? raceScore?.breakdown ?? [] : [])].filter((b) => b.questionId === q.id);
+  const myPicks = picks.filter((p) => p.session_id === session.id);
+  const color = sectionColor[session.kind];
+
+  const block = (q: QuestionRow, onPicked?: () => void) => (
+    <QuestionBlock
+      key={q.id}
+      weekendId={weekend.id}
+      q={q}
+      picks={myPicks.filter((p) => p.question_id === q.id)}
+      pushHere={myPicks.find((p) => p.is_push)?.question_id}
+      locked={locked}
+      results={(settled || (q.is_weekend && raceSession?.status === 'settled')) && !hidden && q.status !== 'open'}
+      split={split.data?.filter((x) => x.question_id === q.id)}
+      groupPicks={league !== 'global' ? (allPicks.data ?? []).filter((p) => p.question_id === q.id && names.has(p.user_id)) : []}
+      names={names}
+      breakdown={breakdownFor(q)}
+      onPicked={onPicked}
+    />
+  );
+
+  return (
+    <View style={{ gap: space(4) }}>
+      {!locked ? (
+        <View style={{ gap: space(2) }}>
+          <Row style={{ flexWrap: 'wrap' }}>
+            <Pill label={`Parc Fermé in ${countdown(session.locks_at, now)}`} icon="time-outline" color={color} />
+            {progress.needed ? <Pill label={progress.push ? 'Push Lap set' : 'Push Lap unused'} icon="flash" color={progress.push ? c.push : c.faint} /> : null}
+          </Row>
+          <P muted style={{ fontSize: 13 }}>{sectionLabel(session.kind)} starts {when(session.scheduled_start)}. Picks close the moment it does.</P>
+          {progress.needed ? (
+            <View style={{ gap: space(1.5) }}>
+              <ProgressBar value={progress.made / progress.needed} color={progress.done ? c.good : color} />
+              <Row style={{ justifyContent: 'space-between' }}>
+                <P muted style={{ fontSize: 13 }}>{progress.made} of {progress.needed} picked</P>
+                <Pressable onPress={() => setShowHelp((v) => !v)} accessibilityRole="button" hitSlop={8}>
+                  <Row gap={1}><Ionicons name="help-circle-outline" size={15} color={c.muted} /><P muted style={{ fontSize: 13 }}>How points work</P></Row>
+                </Pressable>
+              </Row>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {showHelp ? <HowItWorks /> : null}
+
+      {gridIsSet(weekend, session, now) ? (
+        <Card tone="gold" style={{ padding: space(3.5), gap: space(1) }}>
+          <Row gap={2}><Ionicons name="grid-outline" size={16} color={c.gold} /><Strong>The grid’s set</Strong></Row>
+          <P muted style={{ fontSize: 13.5 }}>{session.kind === 'sprint' ? 'Sprint Qualifying' : 'Qualifying'} is done. Your {sectionLabel(session.kind)} picks stay open until lights out — change anything you like.</P>
+        </Card>
+      ) : null}
+
+      {locked && !settled ? <LightsOut caption="Picks are locked. Results are checked against the timing data a few hours after the session." /> : null}
+
+      {locked && (groups.data?.length ?? 0) > 0 && !hidden ? (
+        <Row style={{ flexWrap: 'wrap' }}>
+          {groups.data!.map((g) => <Chip key={g.id} label={g.name} icon="people" active={league === g.id} onPress={() => setLeague(g.id)} />)}
+          <Chip label="Everyone" icon="globe-outline" active={league === 'global'} onPress={() => setLeague('global')} />
+        </Row>
+      ) : null}
+
+      {hidden ? (
+        <Card style={{ alignItems: 'center', paddingVertical: space(8), gap: space(3) }}>
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="eye-off" size={26} color={c.primary} />
+          </View>
+          <H2 style={{ textAlign: 'center' }}>{sectionLabel(session.kind)} results are in</H2>
+          <P muted style={{ textAlign: 'center', maxWidth: 320 }}>Spoiler Shield is on — nothing is shown until you tap. Watch it first if you haven’t.</P>
+          <Button title="Reveal results" icon="eye-outline" onPress={() => reveal.mutate(session.id)} loading={reveal.isPending} />
+        </Card>
+      ) : null}
+
+      {settled && !hidden && myScore ? (
+        <SectionResult
+          score={myScore}
+          all={scores.data ?? []}
+          session={session}
+          weekend={weekend}
+          questions={mine}
+          // the weekend recap totals every section — only once you've seen them all
+          everythingRevealed={weekend.sessions.every((s) => !shielded(s, profile?.spoiler_free !== false, reveals.data ?? new Set()))}
+        />
+      ) : null}
+
+      {mine.length === 0 ? <Empty icon="hourglass-outline" title="Questions coming soon" body="This section fills in automatically before the weekend. You’ll get a notification when it’s ready." /> : null}
+
+      {!hidden ? (
+        <>
+          {weekendQs.length ? (
+            <View style={{ gap: space(2) }}>
+              <Label color={c.gold}>Weekend questions · scored after the race</Label>
+              {!locked ? <Stepper questions={weekendQs} picks={myPicks} render={block} /> : <Card style={{ padding: 0, gap: 0 }}>{weekendQs.map((q) => block(q))}</Card>}
+            </View>
+          ) : null}
+          {sessionQs.length ? (
+            <View style={{ gap: space(2) }}>
+              {weekendQs.length ? <Label color={color}>{sectionLabel(session.kind)}</Label> : null}
+              {!locked ? <Stepper questions={sessionQs} picks={myPicks} render={block} /> : <Card style={{ padding: 0, gap: 0 }}>{sessionQs.map((q) => block(q))}</Card>}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {!locked && progress.needed ? <ConfirmBar weekend={weekend} session={session} left={progress.needed - progress.made} onNext={onSelect} /> : null}
+    </View>
+  );
+}
+
+/** The end of a section: Confirm picks → five reds … GREEN → back home or on to the next section. */
+function ConfirmBar({ weekend, session, left, onNext }: { weekend: Weekend; session: SessionRow; left: number; onNext: (sessionId: string) => void }) {
+  const confirmed = useMyConfirmations(weekend.id, weekend.sessions.map((s) => s.id));
+  const confirm = useConfirmPicks(weekend.id);
+  const [party, setParty] = useState(false);
+  const next = weekend.sessions.find((s) => Date.parse(s.scheduled_start) > Date.parse(session.scheduled_start) && !s.cancelled && !confirmed.data?.has(s.id));
+  if (left > 0) {
+    return (
+      <Card style={{ alignItems: 'center', gap: space(1), paddingVertical: space(4) }}>
+        <Strong>{left} {left === 1 ? 'pick' : 'picks'} to go</Strong>
+        <P muted style={{ fontSize: 13 }}>Make every pick, then confirm this section.</P>
+      </Card>
+    );
+  }
+  return (
+    <>
+      {confirmed.data?.has(session.id) ? (
+        <Card tone="good" style={{ gap: space(2), alignItems: 'center', paddingVertical: space(4) }}>
+          <Row gap={2}><Ionicons name="checkmark-done-circle" size={20} color={c.good} /><Strong>{sectionLabel(session.kind)} picks confirmed</Strong></Row>
+          <P muted style={{ fontSize: 13, textAlign: 'center' }}>You can still change anything until Parc Fermé.</P>
+        </Card>
+      ) : (
+        <View style={{ gap: space(2) }}>
+          <Button title={`Confirm ${sectionLabel(session.kind)} picks`} variant="good" icon="checkmark-done" onPress={() => confirm.mutate(session.id, { onSuccess: () => setParty(true) })} loading={confirm.isPending} />
+          <ErrorText error={confirm.error} />
+        </View>
+      )}
+      <LightsCelebration
+        visible={party}
+        title="Picks confirmed"
+        body={`${sectionLabel(session.kind)} · ${weekend.name}. We’ll tell you when the results are in — never what they are.`}
+        primary={next
+          ? { label: `On to ${sectionLabel(next.kind)}`, onPress: () => { setParty(false); onNext(next.id); } }
+          : { label: 'Back to home', onPress: () => { setParty(false); router.replace('/'); } }}
+        secondary={next ? { label: 'Back to home', onPress: () => { setParty(false); router.replace('/'); } } : { label: 'Keep looking at my card', onPress: () => setParty(false) }}
+      />
+    </>
+  );
+}
+
+function HowItWorks() {
+  const rows: [React.ComponentProps<typeof Ionicons>['name'], string, string, string][] = [
+    ['hand-left-outline', c.primary, 'Pick', 'One tap saves. Nobody sees your picks until this section goes into Parc Fermé.'],
+    ['trending-up-outline', c.primary, 'Bold Call', 'The fewer people who made your pick, the more it’s worth when it lands: ×1 if everyone had it, ×2.5 at 1 in 4, up to ×3. That’s a Send It.'],
+    ['flash', c.push, 'Push Lap', 'One per section: ×2 if right, up to ×3 if hardly anyone else made that pick. A wrong Push costs points — more on a safe pick, as little as 5 on a long shot.'],
+    ['podium-outline', c.gold, 'Podium', 'Points for every driver you put on the podium, plus a bonus for the exact order.'],
+  ];
+  return (
+    <Card style={{ gap: space(3.5) }}>
+      {rows.map(([icon, color, title, body]) => (
+        <Row key={title} gap={3} style={{ alignItems: 'flex-start' }}>
+          <Ionicons name={icon} size={18} color={color} style={{ marginTop: 2 }} />
+          <View style={{ flex: 1 }}>
+            <Strong>{title}</Strong>
+            <P muted style={{ fontSize: 14 }}>{body}</P>
+          </View>
+        </Row>
+      ))}
+    </Card>
+  );
+}
+
+/**
+ * One section = one compact card. Its questions sit behind small tabs; pick an answer and it slides
+ * on to the next one you haven't answered. When everything's picked the card folds into a
+ * one-line-per-pick summary (tap to change). No endless scrolling.
+ */
+function Stepper({ questions, picks, render }: { questions: QuestionRow[]; picks: PickRow[]; render: (q: QuestionRow, onPicked: () => void) => React.ReactNode }) {
+  const live = questions.filter((q) => q.status !== 'void');
+  const answered = (q: QuestionRow) => picks.filter((p) => p.question_id === q.id).length >= q.picks_allowed;
+  const firstOpen = Math.max(0, live.findIndex((q) => !answered(q)));
+  const allPicked = live.length > 0 && live.every(answered);
+  const [step, setStep] = useState(firstOpen);
+  const [editing, setEditing] = useState(!allPicked);
+  const x = useRef(new Animated.Value(0)).current;
+  const fade = useRef(new Animated.Value(1)).current;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touched = useRef(false);
+  const tabs = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tabX = useRef<number[]>([]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => { tabs.current?.scrollTo({ x: Math.max(0, (tabX.current[step] ?? 0) - 24), animated: true }); }, [step]);
+  // picks arrive after the first render: start on the first unanswered question (until you tap around)
+  useEffect(() => {
+    if (touched.current) return;
+    setStep(firstOpen);
+    setEditing(!allPicked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picks.length]);
+
+  const go = (to: number) => {
+    touched.current = true;
+    if (to === step || to < 0 || to >= live.length) return;
+    x.setValue((to > step ? 1 : -1) * 36);
+    fade.setValue(0);
+    setStep(to);
+    Animated.parallel([
+      Animated.timing(x, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: native }),
+    ]).start();
+  };
+  const onPicked = (index: number) => () => {
+    touched.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const after = live.findIndex((q, i) => i > index && !answered(q));
+      const any = live.findIndex((q, i) => i !== index && !answered(q));
+      const next = after >= 0 ? after : any;
+      if (next >= 0) go(next);
+      else setEditing(false);
+    }, 420);
+  };
+
+  if (!editing && allPicked) {
+    return (
+      <Card onPress={() => { touched.current = true; setEditing(true); setStep(0); }} style={{ gap: space(2), padding: space(4) }}>
+        {live.map((q) => {
+          const mine = picks.filter((p) => p.question_id === q.id).sort((a, b) => a.slot - b.slot);
+          const label = mine.map((p) => q.options.find((o) => o.id === p.option_id)?.label ?? '').join(' · ');
+          return (
+            <Row key={q.id} gap={2}>
+              <Ionicons name="checkmark-circle" size={16} color={c.good} />
+              <P muted style={{ fontSize: 13, width: 96 }} numberOfLines={1}>{STEP_LABEL[q.kind] ?? 'Pick'}</P>
+              <Strong style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>{label}</Strong>
+              {mine.some((p) => p.is_push) ? <Ionicons name="flash" size={14} color={c.push} /> : null}
+            </Row>
+          );
+        })}
+        <P faint style={{ fontSize: 12, textAlign: 'right' }}>Tap to change</P>
+      </Card>
+    );
+  }
+
+  const q = live[Math.min(step, live.length - 1)];
+  if (!q) return null;
+  return (
+    <Card style={{ gap: 0, padding: 0, overflow: 'hidden' }}>
+      <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: space(4), paddingTop: space(3.5) }}>
+        {live.map((qq, i) => {
+          const done = answered(qq);
+          const on = i === step;
+          return (
+            <Pressable
+              key={qq.id}
+              onLayout={(e) => { tabX.current[i] = e.nativeEvent.layout.x; }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => go(i)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : 'transparent' }}
+            >
+              {done ? <Ionicons name="checkmark" size={12} color={on ? c.text : c.good} /> : <Text style={{ fontFamily: font.bodySemi, fontSize: 11, color: c.faint }}>{i + 1}</Text>}
+              <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: on ? c.text : done ? c.muted : c.faint }}>{STEP_LABEL[qq.kind] ?? `Q${i + 1}`}</Text>
+              {picks.some((p) => p.question_id === qq.id && p.is_push) ? <Ionicons name="flash" size={11} color={c.push} /> : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Animated.View style={{ opacity: fade, transform: [{ translateX: x }] }}>{render(q, onPicked(step))}</Animated.View>
+      <Row style={{ justifyContent: 'space-between', paddingHorizontal: space(4), paddingBottom: space(3) }}>
+        <Pressable onPress={() => go(step - 1)} disabled={step === 0} hitSlop={8} style={{ opacity: step === 0 ? 0.3 : 1 }}>
+          <Row gap={1}><Ionicons name="chevron-back" size={14} color={c.muted} /><P muted style={{ fontSize: 12.5 }}>Back</P></Row>
+        </Pressable>
+        <P faint style={{ fontSize: 12 }}>{step + 1} of {live.length}</P>
+        {allPicked ? (
+          <Pressable onPress={() => { touched.current = true; setEditing(false); }} hitSlop={8}><Row gap={1}><P style={{ fontSize: 12.5, color: c.good }}>Done</P><Ionicons name="checkmark" size={14} color={c.good} /></Row></Pressable>
+        ) : (
+          <Pressable onPress={() => go(step + 1)} disabled={step >= live.length - 1} hitSlop={8} style={{ opacity: step >= live.length - 1 ? 0.3 : 1 }}>
+            <Row gap={1}><P muted style={{ fontSize: 12.5 }}>Skip</P><Ionicons name="chevron-forward" size={14} color={c.muted} /></Row>
+          </Pressable>
+        )}
+      </Row>
+    </Card>
+  );
+}
+
+interface BlockProps {
+  weekendId: string;
+  q: QuestionRow;
+  picks: PickRow[];
+  pushHere?: string;
+  locked: boolean;
+  results: boolean;
+  split?: { option_id: string; picks: number }[];
+  groupPicks: PickRow[];
+  names: Map<string, string>;
+  breakdown: Breakdown[];
+  onPicked?: () => void;
+}
+
+function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, groupPicks, names, breakdown, onPicked }: BlockProps) {
+  const submit = useSubmitPick(weekendId);
+  const clear = useClearPick(weekendId);
+  const entries = useEntries(weekendId);
+  const pick = picks[0];
+  const isPush = picks.some((p) => p.is_push);
+  const voided = results && q.status === 'void';
+  const total = (split ?? []).reduce((a, b) => a + Number(b.picks), 0);
+  const points = breakdown.reduce((n, b) => n + b.points, 0) + (results && q.ordered && breakdown.length === q.picks_allowed && breakdown.every((b) => q.correct_option_ids[(b.slot ?? 0) - 1] === b.optionId) ? q.order_bonus : 0);
+  const pickedOption = q.options.find((o) => o.id === pick?.option_id);
+  const busy = submit.isPending || clear.isPending;
+
+  function choose(o: OptionRow, slot = 1) {
+    if (locked) return;
+    buzz();
+    const current = picks.find((p) => p.slot === slot);
+    if (current?.option_id === o.id && q.picks_allowed === 1) { clear.mutate({ questionId: q.id, slot }); return; }
+    submit.mutate({ questionId: q.id, optionId: o.id, isPush: q.picks_allowed === 1 && isPush, slot, sessionId: q.session_id });
+    const filled = new Set([...picks.filter((p) => p.option_id !== o.id).map((p) => p.slot), slot]);
+    if (filled.size >= q.picks_allowed) onPicked?.();
+  }
+
+  const state = (o: OptionRow): OptState => {
+    const count = Number(split?.find((x) => x.option_id === o.id)?.picks ?? 0);
+    return {
+      chosen: picks.some((p) => p.option_id === o.id),
+      right: results && q.correct_option_ids.includes(o.id),
+      pct: total ? Math.round((count / total) * 100) : 0,
+      who: groupPicks.filter((p) => p.option_id === o.id).map((p) => names.get(p.user_id)).filter(Boolean) as string[],
+    };
+  };
+  const teamOf = (o: OptionRow) => entries.data?.get(o.key);
+  const yesNo = q.options.length === 2 && q.options.some((o) => o.key === 'yes');
+  const duel = q.options.length === 2 && !yesNo;
+
+  return (
+    <View style={{ padding: space(4), gap: space(3), opacity: voided ? 0.55 : 1, borderTopWidth: 0 }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }} gap={3}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Strong style={{ fontSize: 15.5 }}>{q.prompt}</Strong>
+          {q.kind === 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>+{q.options[0]?.points} per driver on the podium · +{q.order_bonus} for the exact order</P> : null}
+          {q.multi_correct && q.kind !== 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>Pick one. Right if they’re out — more than one can be.</P> : null}
+        </View>
+        {isPush ? <Pill label="Push Lap" icon="flash" color={c.push} solid /> : null}
+        {results && breakdown.length ? <Points value={points} /> : null}
+      </Row>
+      {voided ? <P muted style={{ fontSize: 13 }}>Void — {q.void_reason ?? 'it didn’t happen'}. No points either way{isPush ? '; your Push Lap is refunded' : ''}.</P> : null}
+      {results && breakdown.some((b) => b.void) && !voided ? <P muted style={{ fontSize: 13 }}>Your driver didn’t take part, so this pick doesn’t count{isPush ? ' and your Push Lap is refunded' : ''}.</P> : null}
+
+      {q.kind === 'podium' ? (
+        <PodiumPicker q={q} picks={picks} locked={locked} results={results} teamOf={teamOf} state={state} onChoose={choose} onClear={(slot) => clear.mutate({ questionId: q.id, slot })} />
+      ) : yesNo || duel ? (
+        <Row gap={2} style={{ alignItems: 'stretch' }}>
+          {q.options.map((o, i) => (
+            <React.Fragment key={o.id}>
+              {duel && i === 1 ? <View style={{ justifyContent: 'center' }}><Text style={{ fontFamily: font.displayHeavy, color: c.faint, fontSize: 14 }}>VS</Text></View> : null}
+              <BigTile o={o} sub={duel ? teamOf(o) : undefined} {...state(o)} locked={locked} showSplit={locked && total > 0} onPress={() => choose(o)} />
+            </React.Fragment>
+          ))}
+        </Row>
+      ) : isDriverList(q) && !locked && !pick ? (
+        <DriverPicker options={q.options} teamOf={teamOf} busy={busy} onChoose={(o) => choose(o)} />
+      ) : isDriverList(q) && !locked && pick ? (
+        <ChosenDriver label={pickedOption?.label ?? ''} sub={pickedOption ? teamOf(pickedOption) : undefined} points={pickedOption?.points} onChange={() => clear.mutate({ questionId: q.id, slot: 1 })} />
+      ) : isDriverList(q) ? (
+        <LockedDriverList q={q} state={state} showSplit={total > 0} picks={picks} />
+      ) : (
+        <View style={{ gap: space(2) }}>
+          {q.options.map((o) => <OptionRowView key={o.id} o={o} {...state(o)} locked={locked} showSplit={locked && total > 0} onPress={() => choose(o)} />)}
+        </View>
+      )}
+
+      {!locked && pick && q.pushable ? (
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }} gap={2}>
+          <Row gap={1.5}>
+            <Ionicons name={busy ? 'ellipsis-horizontal-circle' : 'checkmark-circle'} size={16} color={busy ? c.muted : c.good} />
+            <P style={{ fontSize: 13, color: busy ? c.muted : c.good }}>{busy ? 'Saving…' : isPush ? `Push Lap · ×2–3, −${Math.max(5, pickedOption?.push_penalty ?? 5)} if wrong` : 'Pick saved'}</P>
+          </Row>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isPush ? 'Take your Push Lap off this pick' : 'Put your Push Lap on this pick'}
+            hitSlop={8}
+            onPress={() => { buzz(true); submit.mutate({ questionId: q.id, optionId: pick.option_id, isPush: !isPush, slot: 1, sessionId: q.session_id }); }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: isPush ? c.push : c.borderStrong, backgroundColor: isPush ? c.pushSoft : 'transparent', opacity: pressed ? 0.7 : 1 })}
+          >
+            <Ionicons name="flash" size={12} color={isPush ? c.push : c.muted} />
+            <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: isPush ? c.push : c.muted }}>{isPush ? 'Pushing' : pushHere ? 'Move Push Lap here' : 'Push Lap'}</Text>
+          </Pressable>
+        </Row>
+      ) : !locked && pick ? (
+        <Row gap={1.5}>
+          <Ionicons name={busy ? 'ellipsis-horizontal-circle' : 'checkmark-circle'} size={16} color={busy ? c.muted : c.good} />
+          <P style={{ fontSize: 13, color: busy ? c.muted : c.good }}>{busy ? 'Saving…' : q.picks_allowed > 1 ? `${picks.length} of ${q.picks_allowed} saved` : 'Pick saved'}</P>
+        </Row>
+      ) : null}
+      {results && breakdown.some((b) => b.correct && b.share <= 0.25) ? (
+        <Row gap={1.5}>
+          <Ionicons name="flash" size={14} color={c.push} />
+          <P style={{ color: c.push, fontSize: 13 }}>Send It — only {Math.max(1, Math.round(Math.min(...breakdown.filter((b) => b.correct).map((b) => b.share)) * 100))}% picked this.</P>
+        </Row>
+      ) : null}
+      {q.admin_confirm_only && !locked ? <P faint style={{ fontSize: 12 }}>Announced by F1 after the race; confirmed by hand.</P> : null}
+      <ErrorText error={submit.error ?? clear.error} />
+    </View>
+  );
+}
+
+function ChosenDriver({ label, sub, points, onChange }: { label: string; sub?: string; points?: number; onChange: () => void }) {
+  return (
+    <Row style={{ justifyContent: 'space-between', backgroundColor: c.primarySoft, borderRadius: radius.md, borderWidth: 2, borderColor: c.primary, paddingHorizontal: space(3), paddingVertical: space(3) }} gap={2}>
+      <Row gap={2} style={{ flex: 1 }}>
+        <Ionicons name="checkmark-circle" size={18} color={c.primary} />
+        <View style={{ flex: 1 }}>
+          <Strong numberOfLines={1}>{label}</Strong>
+          <P muted style={{ fontSize: 12 }}>{[sub, points ? `+${points}` : null].filter(Boolean).join(' · ')}</P>
+        </View>
+      </Row>
+      <Pressable onPress={onChange} hitSlop={8} accessibilityRole="button" accessibilityLabel="Change this pick">
+        <P style={{ fontSize: 13, color: c.muted, textDecorationLine: 'underline' }}>Change</P>
+      </Pressable>
+    </Row>
+  );
+}
+
+/** P1 · P2 · P3: tap a step, type a driver. Picking a driver already on the podium moves them. */
+function PodiumPicker({ q, picks, locked, results, teamOf, state, onChoose, onClear }: {
+  q: QuestionRow; picks: PickRow[]; locked: boolean; results: boolean; teamOf: (o: OptionRow) => string | undefined;
+  state: (o: OptionRow) => OptState; onChoose: (o: OptionRow, slot: number) => void; onClear: (slot: number) => void;
+}) {
+  const firstEmpty = [1, 2, 3].find((s) => !picks.some((p) => p.slot === s)) ?? 1;
+  const [slot, setSlot] = useState(firstEmpty);
+  useEffect(() => { setSlot(firstEmpty); }, [firstEmpty]);
+  const medal = [c.gold, c.silver, c.bronze];
+  const heights = [72, 58, 48];
+  return (
+    <View style={{ gap: space(3) }}>
+      <Row gap={2} style={{ alignItems: 'flex-end' }}>
+        {[2, 1, 3].map((s) => {
+          const p = picks.find((x) => x.slot === s);
+          const o = q.options.find((x) => x.id === p?.option_id);
+          const right = results && !!o && q.correct_option_ids[s - 1] === o.id;
+          const onPodium = results && !!o && q.correct_option_ids.includes(o.id);
+          const on = !locked && slot === s;
+          return (
+            <Pressable key={s} accessibilityRole="button" accessibilityLabel={`P${s}${o ? `: ${o.label}` : ', empty'}`} onPress={() => (locked ? null : setSlot(s))} style={{ flex: 1, gap: 4 }}>
+              <Text numberOfLines={1} style={{ fontFamily: font.bodySemi, fontSize: 13, color: o ? c.text : c.faint, textAlign: 'center' }}>{o?.label ?? (on ? 'Pick…' : '—')}</Text>
+              <View style={{ height: heights[s - 1], borderTopLeftRadius: radius.sm, borderTopRightRadius: radius.sm, borderWidth: on ? 2 : 1, borderColor: right ? c.good : onPodium ? c.gold : on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: font.displayHeavy, fontSize: 24, color: medal[s - 1] }}>P{s}</Text>
+                {right ? <Ionicons name="checkmark-circle" size={14} color={c.good} /> : null}
+              </View>
+              {!locked && o ? (
+                <Pressable onPress={() => onClear(s)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Clear P${s}`}>
+                  <P faint style={{ fontSize: 11.5, textAlign: 'center' }}>clear</P>
+                </Pressable>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </Row>
+      {!locked ? (
+        <View style={{ gap: space(1.5) }}>
+          <Label>Choose P{slot}</Label>
+          <DriverPicker key={slot} options={q.options} teamOf={teamOf} busy={false} onChoose={(o) => onChoose(o, slot)} />
+        </View>
+      ) : results ? (
+        <P muted style={{ fontSize: 13 }}>Podium: {q.correct_option_ids.map((id, i) => `P${i + 1} ${q.options.find((o) => o.id === id)?.label ?? ''}`).join(' · ')}</P>
+      ) : (
+        <LockedDriverList q={q} state={state} showSplit picks={picks} />
+      )}
+    </View>
+  );
+}
+
+/** After Parc Fermé: the drivers people actually picked, most-picked first, with the split. */
+function LockedDriverList({ q, state, showSplit, picks }: { q: QuestionRow; state: (o: OptionRow) => OptState; showSplit: boolean; picks: PickRow[] }) {
+  const rows = q.options.map((o) => ({ o, s: state(o) })).filter((r) => r.s.pct > 0 || r.s.chosen || r.s.right).sort((a, b) => Number(b.s.right) - Number(a.s.right) || b.s.pct - a.s.pct);
+  if (!rows.length) return <P muted style={{ fontSize: 13 }}>{picks.length ? 'Your pick is locked in.' : 'You didn’t pick this one.'}</P>;
+  return (
+    <View style={{ gap: space(2) }}>
+      {rows.slice(0, 8).map(({ o, s }) => <OptionRowView key={o.id} o={o} {...s} locked showSplit={showSplit} compact onPress={() => {}} />)}
+    </View>
+  );
+}
+
+interface OptState { chosen: boolean; right: boolean; pct: number; who: string[] }
+
+function BigTile({ o, sub, chosen, right, pct, who, locked, showSplit, onPress }: OptState & { o: OptionRow; sub?: string; locked: boolean; showSplit: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: chosen, disabled: locked }}
+      onPress={onPress}
+      style={({ pressed }) => [{ flex: 1, minHeight: 84, borderRadius: radius.md, borderWidth: chosen || right ? 2 : 1, borderColor: right ? c.good : chosen ? c.primary : c.border, backgroundColor: chosen && !locked ? c.primarySoft : c.surfaceAlt, padding: space(3), justifyContent: 'space-between', overflow: 'hidden' }, pressed && !locked && { opacity: 0.85 }]}
+    >
+      {showSplit ? <View style={{ position: 'absolute', left: 0, bottom: 0, right: 0, height: `${pct}%`, backgroundColor: right ? c.goodSoft : chosen ? c.primarySoft : 'rgba(240,241,245,0.06)' }} /> : null}
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Ionicons name={right || chosen ? 'checkmark-circle' : 'radio-button-off'} size={18} color={right ? c.good : chosen ? c.primary : c.faint} />
+        <P muted style={{ fontSize: 12.5 }}>{showSplit ? `${pct}%` : `+${o.points}`}</P>
+      </Row>
+      <View>
+        <Text numberOfLines={2} style={{ fontFamily: font.display, fontSize: 21, lineHeight: 23, color: c.text, textTransform: 'uppercase' }}>{o.label}</Text>
+        {sub ? <P muted numberOfLines={1} style={{ fontSize: 12 }}>{sub}</P> : null}
+        {who.length ? <P muted numberOfLines={1} style={{ fontSize: 12 }}>{who.join(', ')}</P> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+function OptionRowView({ o, chosen, right, pct, who, locked, showSplit, compact, onPress }: OptState & { o: OptionRow; locked: boolean; showSplit: boolean; compact?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: chosen, disabled: locked }}
+      onPress={onPress}
+      style={({ pressed }) => [{ borderRadius: radius.md, borderWidth: chosen || right ? 2 : 1, borderColor: right ? c.good : chosen ? c.primary : c.border, backgroundColor: chosen && !locked ? c.primarySoft : c.surfaceAlt, overflow: 'hidden' }, pressed && !locked && { opacity: 0.85 }]}
+    >
+      {showSplit ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: right ? c.goodSoft : chosen ? c.primarySoft : 'rgba(240,241,245,0.06)' }} /> : null}
+      <Row style={{ paddingHorizontal: space(3), paddingVertical: compact ? space(2.25) : space(3), justifyContent: 'space-between' }}>
+        <Row gap={2.5} style={{ flex: 1 }}>
+          <Ionicons name={right || chosen ? 'checkmark-circle' : 'radio-button-off'} size={18} color={right ? c.good : chosen ? c.primary : c.faint} />
+          <View style={{ flex: 1 }}>
+            <P numberOfLines={1} style={compact ? { fontSize: 14 } : undefined}>{o.label}</P>
+            {who.length ? <P muted numberOfLines={2} style={{ fontSize: 12 }}>{who.join(', ')}</P> : null}
+          </View>
+        </Row>
+        <P muted style={{ fontSize: 12.5 }}>{showSplit ? `${pct}%` : `+${o.points}`}</P>
+      </Row>
+    </Pressable>
+  );
+}
+
+function Points({ value }: { value: number }) {
+  const color = value > 0 ? c.good : value < 0 ? c.bad : c.muted;
+  return <Text style={{ fontFamily: font.displayHeavy, fontSize: 20, color }}>{value > 0 ? `+${value}` : value}</Text>;
+}
+
+/** Your result for the section; after the race, the shareable weekend recap. */
+function SectionResult({ score, all, session, weekend, questions, everythingRevealed }: { score: ScoreRow; all: ScoreRow[]; session: SessionRow; weekend: Weekend; questions: QuestionRow[]; everythingRevealed: boolean }) {
+  const rows = all.filter((r) => r.session_id === session.id).sort((a, b) => b.points - a.points);
+  const rank = rows.findIndex((r) => r.user_id === score.user_id) + 1;
+  const live = score.breakdown.filter((b) => !b.void);
+  const best = useMemo(() => [...live].filter((b) => b.correct).sort((a, b) => a.share - b.share || b.points - a.points)[0], [live]);
+  const q = best && questions.find((x) => x.id === best.questionId);
+  const o = q?.options.find((x) => x.id === best.optionId);
+  if (session.kind !== 'race' || !everythingRevealed) {
+    return (
+      <Card tone={score.points > 0 ? 'good' : undefined} style={{ gap: space(1.5) }}>
+        <Label color={c.good}>{sectionLabel(session.kind)} result</Label>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={{ fontFamily: font.displayHeavy, fontSize: 34, color: c.text }}>{score.points > 0 ? '+' : ''}{score.points} pts</Text>
+          <P muted>#{rank} of {rows.length}</P>
+        </Row>
+        <P muted style={{ fontSize: 13 }}>{score.correct} of {live.length} right{score.bold_correct ? ` · ${score.bold_correct} Send It${score.bold_correct > 1 ? 's' : ''}` : ''}</P>
+      </Card>
+    );
+  }
+  // the race closes the weekend: total up every section for the recap
+  const mine = all.filter((r) => r.user_id === score.user_id);
+  const total = mine.reduce((n, r) => n + r.points, 0);
+  const perUser = new Map<string, number>();
+  for (const r of all) perUser.set(r.user_id, (perUser.get(r.user_id) ?? 0) + r.points);
+  const ranked = [...perUser.entries()].sort((a, b) => b[1] - a[1]);
+  const allLive = mine.flatMap((r) => r.breakdown.filter((b) => !b.void));
+  return (
+    <Receipt
+      showTitle={weekend.name}
+      total={total}
+      rank={ranked.findIndex(([u]) => u === score.user_id) + 1}
+      of={ranked.length}
+      correct={allLive.filter((b) => b.correct).length}
+      picks={allLive.length}
+      perfect={allLive.length >= 5 && allLive.every((b) => b.correct)}
+      exactPodium={score.exact_podiums > 0}
+      best={q && o ? { prompt: q.prompt, answer: o.label, share: best!.share, points: best!.points } : null}
+    />
+  );
+}

@@ -1,0 +1,59 @@
+import { supabase } from './supabase';
+import { isDemo } from './env';
+import { demoQuery, demoRpc } from '@/demo/server';
+
+const FRIENDLY: Record<string, string> = {
+  parc_ferme: 'Parc Fermé — picks for this section are closed.',
+  picks_not_open: 'These picks aren’t open yet.',
+  invalid_code: 'That invite code does not exist.',
+  not_pushable: 'Your Push Lap can’t go on this question.',
+  invalid_slot: 'Pick P1, P2 or P3.',
+  too_many_groups: 'You’re in the maximum number of groups.',
+  group_full: 'That group is full.',
+  not_signed_in: 'Please sign in again.',
+  picks_incomplete: 'Answer every question in this section first, then confirm.',
+  season_pick_final: 'Season picks are final — that one’s already locked in.',
+  question_not_found: 'That question has gone — pull down to refresh.',
+  host_only: 'Only the group’s host can do that.',
+};
+
+export class AppError extends Error {
+  constructor(public code: string, message: string) {
+    super(message);
+  }
+}
+
+export function toAppError(e: unknown): AppError {
+  const err = e as { message?: string; code?: string };
+  const msg = err?.message ?? 'Something went wrong';
+  const key = Object.keys(FRIENDLY).find((k) => msg.includes(k));
+  return new AppError(key ?? err?.code ?? 'error', key ? FRIENDLY[key] : msg);
+}
+
+export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  if (isDemo) {
+    try { return (await demoRpc(fn, args ?? {})) as T; } catch (e) { throw toAppError(e); }
+  }
+  const { data, error } = await supabase.rpc(fn, args ?? {});
+  if (error) throw toAppError(error);
+  return data as T;
+}
+
+export async function q<T = unknown>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  if (isDemo) {
+    try { return (await demoQuery(p as never)) as T; } catch (e) { throw toAppError(e); }
+  }
+  const { data, error } = await p;
+  if (error) throw toAppError(error);
+  return data as T;
+}
+
+export async function invoke<T = unknown>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const payload = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+    throw new AppError(payload?.error?.code ?? 'error', payload?.error?.message ?? error.message);
+  }
+  return data as T;
+}

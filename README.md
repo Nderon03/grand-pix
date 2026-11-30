@@ -11,7 +11,48 @@ group's picks are revealed. Results are read from timing data and scored automat
 > Formula 1, the FIA or any team. It is free to play, with no betting and no prizes. Driver, team
 > and race names are used only as plain text to describe real events.
 
-Status: design stage. The full game design is in [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
+Status: game engine, database and app screens built; results Autopilot and OUTSIDE LINE next.
+The full game design is in [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
+
+## Try it without a backend (demo mode)
+
+```bash
+npm install
+npm run demo        # opens the web app on made-up data, nothing leaves the device
+```
+
+Demo mode (`EXPO_PUBLIC_DEMO=1`) runs the whole app on an in-memory copy of the database
+(`src/demo/`): a finished weekend scored by the real engine, this weekend's sprint card, season
+picks and a group of friends. Drivers and teams are made up. A real build never turns it on.
+
+## Run it for real
+
+```bash
+cp .env.example .env    # your Supabase URL + anon key
+npm run web             # or: npm run ios / npm run android
+```
+
+Supabase: apply `supabase/migrations/*.sql` in order, set the Site URL and redirect URLs under
+Authentication → URL Configuration, and make yourself admin:
+`update profiles set is_admin = true where id = '<your user id>';`
+
+## How the app is laid out
+
+```
+app/
+  (tabs)/index.tsx      Weekends: the next weekend as a poster, season-picks nudge, results
+  (tabs)/season.tsx     Season picks (WDC, WCC… made once, final) and the championship table
+  (tabs)/groups.tsx     groups: create, join by code, everyone
+  (tabs)/me.tsx         stats, badges, Spoiler Shield, sign out
+  weekend/[id].tsx      the Weekend Card: a tab per section, sliding questions, podium P1–P3,
+                        Push Lap, Confirm → start lights red → green, Parc Fermé lights out,
+                        reveal + splits, results, the shareable weekend recap
+  group/[id].tsx        standings (last weekend / season), invite, host tools
+src/components/StartLights.tsx   the gantry, "Picks confirmed" and "Lights out"
+src/components/Logo.tsx          the chequered-X mark and the GRAND P(R)IX intro
+src/lib/standings.ts             league tables, worked out on the device so Spoiler Shield
+                                 can leave out sessions you haven't revealed
+```
 
 Built the same way as BOOKED IT: Expo + React Native Web + TypeScript, Supabase, Netlify.
 
