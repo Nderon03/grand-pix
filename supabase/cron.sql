@@ -1,0 +1,33 @@
+-- Run ONCE in the Supabase SQL editor, after deploying the function (npm run functions:deploy).
+--
+-- 1) Store your service-role key in the encrypted Vault (Project Settings → API Keys → service_role
+--    / secret key). Replace the placeholder, run this line once, then delete it from the editor.
+select vault.create_secret('PASTE_SERVICE_ROLE_KEY_HERE', 'grand_pix_service_key');
+
+-- 2) Your project URL (Project Settings → API). Replace <PROJECT_REF>.
+select vault.create_secret('https://<PROJECT_REF>.supabase.co', 'grand_pix_url');
+
+-- 3) Run the Autopilot every 15 minutes.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+select cron.unschedule(jobname) from cron.job where jobname = 'grand-pix-autopilot';
+
+select cron.schedule(
+  'grand-pix-autopilot',
+  '*/15 * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'grand_pix_url') || '/functions/v1/autopilot',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'grand_pix_service_key')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 120000
+  );
+  $$
+);
+
+-- Check it's running:  select * from cron.job_run_details order by start_time desc limit 5;
+-- And what it did:     select ran_at, ok, log from autopilot_runs order by ran_at desc limit 5;

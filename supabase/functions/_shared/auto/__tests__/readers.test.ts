@@ -1,0 +1,106 @@
+import { parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, statusOf, timeMs, distinctWinners } from '../jolpica';
+import { driverMap, sessionData, sectionOf } from '../openf1';
+import { answerFor } from '../../game/rules';
+import { buildWeekendCard } from '../../game/templates';
+import { weekend } from '../../game/__tests__/fixtures';
+
+// Shapes as the Ergast-compatible API returns them (trimmed).
+const schedule = { MRData: { RaceTable: { Races: [
+  { season: '2027', round: '1', raceName: 'Bahrain Grand Prix', Circuit: { circuitName: 'Bahrain International Circuit' }, date: '2027-03-14', time: '15:00:00Z',
+    Qualifying: { date: '2027-03-13', time: '16:00:00Z' }, Sprint: { date: '2027-03-13', time: '11:00:00Z' }, SprintQualifying: { date: '2027-03-12', time: '15:30:00Z' }, FirstPractice: { date: '2027-03-12', time: '11:30:00Z' } },
+  { season: '2027', round: '2', raceName: 'Saudi Arabian Grand Prix', Circuit: { circuitName: 'Jeddah Corniche Circuit' }, date: '2027-03-21', time: '17:00:00Z',
+    Qualifying: { date: '2027-03-20', time: '17:00:00Z' } },
+] } } };
+
+describe('Jolpica', () => {
+  it('reads the calendar: sessions in order, practice ignored, sprint weekends spotted', () => {
+    const [r1, r2] = parseSchedule(schedule);
+    expect(r1).toMatchObject({ round: 1, name: 'Bahrain Grand Prix', sprint: true });
+    expect(r1.sessions.map((s) => s.kind)).toEqual(['sprint_qualifying', 'sprint', 'qualifying', 'race']);
+    expect(r1.sessions[3]).toMatchObject({ start: '2027-03-14T15:00:00.000Z', end: '2027-03-14T17:00:00.000Z' });
+    expect(r2.sprint).toBe(false);
+    expect(r2.sessions.map((s) => s.kind)).toEqual(['qualifying', 'race']);
+  });
+
+  it('times and statuses', () => {
+    expect(timeMs('1:32.456')).toBe(92_456);
+    expect(timeMs('59.9')).toBe(59_900);
+    expect(timeMs('')).toBeNull();
+    expect(statusOf({ positionText: '3', status: 'Finished' })).toBe('finished');
+    expect(statusOf({ positionText: '12', status: '+1 Lap' })).toBe('finished');
+    expect(statusOf({ positionText: 'R', status: 'Engine' })).toBe('dnf');
+    expect(statusOf({ positionText: 'D', status: 'Disqualified' })).toBe('dsq');
+    expect(statusOf({ positionText: 'W', status: 'Did not start' })).toBe('dns');
+  });
+
+  it('race results feed the rules: winner, grid, fastest lap, retirements', () => {
+    const json = { MRData: { RaceTable: { Races: [{ Results: [
+      { position: '1', positionText: '1', Driver: { driverId: 'd2' }, grid: '3', laps: '57', status: 'Finished', FastestLap: { rank: '2', Time: { time: '1:33.100' } } },
+      { position: '2', positionText: '2', Driver: { driverId: 'd1' }, grid: '1', laps: '57', status: 'Finished', FastestLap: { rank: '1', Time: { time: '1:32.900' } } },
+      { position: '3', positionText: 'R', Driver: { driverId: 'd3' }, grid: '2', laps: '12', status: 'Gearbox' },
+    ] }] } } };
+    const rows = parseRaceResults(json)!;
+    expect(rows[2]).toMatchObject({ status: 'dnf', retiredLap: 13 });
+    const card = buildWeekendCard(weekend());
+    const q = (k: string) => card.find((x) => x.kind === k && x.section === 'race')!;
+    const data = { race: { classification: rows } };
+    expect(answerFor(q('winner'), data)).toEqual(['d2']);
+    expect(answerFor(q('winner_grid'), data)).toEqual(['p2_3']);
+    expect(answerFor(q('fastest_lap'), data)).toEqual(['d1']);
+    expect(answerFor(q('first_retirement'), data)).toEqual(['d3']);
+    expect(answerFor(q('safety_car'), data)).toBeNull(); // this source has no race control: the other one answers
+  });
+
+  it('qualifying, teams, drivers, champions, winners', () => {
+    const qj = { MRData: { RaceTable: { Races: [{ QualifyingResults: [{ position: '1', Driver: { driverId: 'd1' }, Q1: '1:31.0', Q2: '1:30.5', Q3: '1:30.000' }, { position: '2', Driver: { driverId: 'd2' }, Q3: '1:30.120' }] }] } } };
+    expect(parseQualifying(qj)![0]).toMatchObject({ driverId: 'd1', q3Ms: 90_000 });
+    expect(parseQualifying({})).toBeNull();
+    expect(parseConstructors({ MRData: { ConstructorTable: { Constructors: [{ constructorId: 'red_bull', name: 'Red Bull' }] } } })).toEqual([{ id: 'red_bull', name: 'Red Bull' }]);
+    expect(parseDrivers({ MRData: { DriverTable: { Drivers: [{ driverId: 'max_verstappen', givenName: 'Max', familyName: 'Verstappen', permanentNumber: '1', code: 'VER' }] } } }, { id: 'red_bull', name: 'Red Bull' }))
+      .toEqual([{ id: 'max_verstappen', name: 'Max Verstappen', number: 1, code: 'VER', teamId: 'red_bull', team: 'Red Bull' }]);
+    expect(parseChampion({ MRData: { StandingsTable: { StandingsLists: [{ DriverStandings: [{ position: '1', Driver: { driverId: 'x' } }] }] } } }, 'driver')).toBe('x');
+    expect(distinctWinners({ MRData: { RaceTable: { Races: [{ Results: [{ Driver: { driverId: 'a' } }] }, { Results: [{ Driver: { driverId: 'a' } }] }, { Results: [{ Driver: { driverId: 'b' } }] }] } } })).toEqual(['a', 'b']);
+  });
+});
+
+describe('OpenF1', () => {
+  const entries = [{ id: 'd1', name: 'Alex Moreau', number: 4 }, { id: 'd2', name: 'Kai Lindqvist', number: 16 }, { id: 'd3', name: 'Mateo Ruiz', number: 81 }];
+  const drivers = driverMap([{ driver_number: 4, last_name: 'Moreau' }, { driver_number: 16 }, { driver_number: 99, last_name: 'Ruiz' }], entries);
+
+  it('maps cars to drivers by number, then by surname', () => {
+    expect(drivers.get(4)).toBe('d1');
+    expect(drivers.get(16)).toBe('d2');
+    expect(drivers.get(99)).toBe('d3'); // a new number, matched by surname
+    expect(sectionOf('Sprint Shootout')).toBe('sprint_qualifying');
+    expect(sectionOf('Practice 2')).toBeNull();
+  });
+
+  it('race: grid, fastest lap with its time, retirement lap and time, race control and tyres', () => {
+    const data = sessionData('race', {
+      drivers,
+      results: [{ driver_number: 16, position: 1 }, { driver_number: 4, position: 2 }, { driver_number: 99, position: 3, dnf: true, number_of_laps: 9 }],
+      grid: [{ driver_number: 4, position: 1 }, { driver_number: 16, position: 2 }],
+      laps: [
+        { driver_number: 4, lap_number: 5, lap_duration: 92.5, date_start: '2027-03-14T15:10:00Z' },
+        { driver_number: 16, lap_number: 7, lap_duration: 92.5, date_start: '2027-03-14T15:13:00Z' },
+        { driver_number: 99, lap_number: 9, lap_duration: 95, date_start: '2027-03-14T15:16:00Z' },
+      ],
+      raceControl: [{ date: '2027-03-14T15:20:00Z', category: 'SafetyCar', message: 'SAFETY CAR DEPLOYED' }],
+      stints: [{ driver_number: 4, compound: 'INTERMEDIATE', lap_start: 1, lap_end: 3 }],
+    });
+    const rows = data.classification!;
+    expect(rows.find((r) => r.driverId === 'd3')).toMatchObject({ status: 'dnf', retiredLap: 10, grid: 0 });
+    const card = buildWeekendCard(weekend());
+    const q = (k: string) => card.find((x) => x.kind === k && x.section === 'race')!;
+    expect(answerFor(q('fastest_lap'), { race: data })).toEqual(['d1']); // same time, set first
+    expect(answerFor(q('safety_car'), { race: data })).toEqual(['yes']);
+    expect(answerFor(q('wet_tyres'), { race: data })).toEqual(['yes']);
+    expect(answerFor(q('pole_wins'), { race: data })).toEqual(['no']);
+  });
+
+  it('qualifying durations become Q1/Q2/Q3; an unknown car means "can’t tell"', () => {
+    const q = sessionData('qualifying', { drivers, results: [{ driver_number: 4, position: 1, duration: [91.2, 90.4, 89.9] }] });
+    expect(q.classification![0]).toMatchObject({ q3Ms: 89_900 });
+    expect(sessionData('race', { drivers, results: [{ driver_number: 77, position: 1 }] }).classification).toBeNull();
+  });
+});

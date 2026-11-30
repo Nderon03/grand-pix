@@ -1,0 +1,372 @@
+// Server-side I/O for the autopilot Edge Function (Deno). Every decision is made by the pure,
+// tested code in ./game and ./auto; this file only fetches, reads and writes.
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { JOLPICA, distinctWinners, parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
+import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
+import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
+import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
+import { reportsFromSource, settleSection, type StoredQuestion } from './game/settle.ts';
+import { scoreCard } from './game/scoring.ts';
+import type { ResultReport } from './game/consensus.ts';
+import type { WeekendData } from './game/rules.ts';
+import { SECTION_LABEL, type QuestionDef, type Section } from './game/types.ts';
+
+export const UA = 'GrandPixBot/0.1 (+fan prediction game; reads published timing data)';
+const NIL = '00000000-0000-0000-0000-000000000000';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Db = SupabaseClient<any, any, any>;
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export async function fetchJson(url: string, timeoutMs = 20_000): Promise<Row> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return await res.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+const list = async (url: string) => (await fetchJson(url)) as unknown as Row[];
+
+/** Run a step at most once (notifications, admin alerts). */
+export async function once(db: Db, key: string): Promise<boolean> {
+  const { error } = await db.from('notification_log').insert({ key });
+  return !error;
+}
+
+/** Expo push, in batches. Notifications never contain results. */
+export async function push(tokens: string[], msg: { title: string; body: string }, data: Record<string, string> = {}) {
+  const valid = [...new Set(tokens.filter((t) => t?.startsWith('ExponentPushToken')))];
+  for (let i = 0; i < valid.length; i += 100) {
+    await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(valid.slice(i, i + 100).map((to) => ({ to, sound: 'default', ...msg, data }))),
+    }).catch(() => {});
+  }
+}
+
+async function tokensFor(db: Db, userIds: string[] | null): Promise<string[]> {
+  let q = db.from('profiles').select('id, push_token').not('push_token', 'is', null);
+  if (userIds) q = q.in('id', userIds.length ? userIds : [NIL]);
+  const { data } = await q;
+  return (data ?? []).map((p) => p.push_token as string);
+}
+
+export async function notifyAdminsOnce(db: Db, key: string, title: string, body: string) {
+  if (!(await once(db, key))) return;
+  const { data } = await db.from('profiles').select('push_token').eq('is_admin', true).not('push_token', 'is', null);
+  await push((data ?? []).map((p) => p.push_token as string), { title, body });
+}
+
+// ── calendar and entry list ─────────────────────────────────────────────────────────────────
+export async function syncCalendar(db: Db, year: number, now: number, log: string[]): Promise<PlannedWeekend[]> {
+  const plan = parseSchedule(await fetchJson(`${JOLPICA}/${year}.json`));
+  if (!plan.length) { log.push(`calendar ${year}: not published yet`); return []; }
+  const first = plan[0].sessions[0].start;
+  const last = plan[plan.length - 1].sessions.at(-1)!.end;
+  const { data: season } = await db.from('seasons')
+    .upsert({ year, name: String(year), starts_at: first, ends_at: new Date(Date.parse(last) + 86_400_000).toISOString() }, { onConflict: 'year' })
+    .select('id').single();
+  for (const w of plan) {
+    const { data: wk } = await db.from('weekends')
+      .upsert({ season_id: season!.id, round: w.round, name: w.name, circuit: w.circuit, sprint: w.sprint, auto_key: `${year}-${w.round}` }, { onConflict: 'auto_key', ignoreDuplicates: false })
+      .select('id, status').single();
+    const { data: existing } = await db.from('sessions').select('*').eq('weekend_id', wk!.id);
+    for (const s of w.sessions) {
+      const cur = (existing ?? []).find((x) => x.kind === s.kind);
+      if (!cur) {
+        await db.from('sessions').insert({ weekend_id: wk!.id, kind: s.kind, scheduled_start: s.start, ends_at: s.end });
+      } else if (cur.scheduled_start !== s.start && Date.parse(cur.locks_at) > now && Date.parse(s.start) > now) {
+        // a timetable change published ahead of time (not a delay on the day): follow it
+        await db.from('sessions').update({ scheduled_start: s.start, ends_at: s.end }).eq('id', cur.id);
+        log.push(`R${w.round} ${s.kind}: moved to ${s.start}`);
+      }
+    }
+  }
+  log.push(`calendar ${year}: ${plan.length} rounds`);
+  return plan;
+}
+
+export async function fetchEntryList(year: number): Promise<EntryDriver[]> {
+  const teams = parseConstructors(await fetchJson(`${JOLPICA}/${year}/constructors.json`));
+  const out: EntryDriver[] = [];
+  for (const t of teams) out.push(...parseDrivers(await fetchJson(`${JOLPICA}/${year}/constructors/${t.id}/drivers.json`), t));
+  return out;
+}
+
+export async function syncEntries(db: Db, weekendId: string, entries: EntryDriver[]) {
+  if (!entries.length) return;
+  const teams = [...new Map(entries.map((e) => [e.teamId, { id: e.teamId, name: e.team }])).values()];
+  await db.from('teams').upsert(teams, { onConflict: 'id' });
+  await db.from('drivers').upsert(entries.map((e) => ({ id: e.id, name: e.name, number: e.number, code: e.code })), { onConflict: 'id' });
+  await db.from('weekend_entries').delete().eq('weekend_id', weekendId);
+  await db.from('weekend_entries').insert(entries.map((e) => ({ weekend_id: weekendId, driver_id: e.id, team_id: e.teamId })));
+}
+
+/** Average qualifying and race positions over the last three rounds (for the watch questions). */
+export async function recentForm(year: number, beforeRound: number): Promise<Map<string, Form>> {
+  const form = new Map<string, Form>();
+  for (let r = Math.max(1, beforeRound - 3); r < beforeRound; r++) {
+    const quali = parseQualifying(await fetchJson(`${JOLPICA}/${year}/${r}/qualifying.json`).catch(() => ({}))) ?? [];
+    const race = parseRaceResults(await fetchJson(`${JOLPICA}/${year}/${r}/results.json`).catch(() => ({}))) ?? [];
+    for (const x of quali) form.set(x.driverId, { quali: [...(form.get(x.driverId)?.quali ?? []), x.position], race: form.get(x.driverId)?.race ?? [] });
+    for (const x of race) form.set(x.driverId, { quali: form.get(x.driverId)?.quali ?? [], race: [...(form.get(x.driverId)?.race ?? []), x.position] });
+  }
+  return form;
+}
+
+// ── cards ─────────────────────────────────────────────────────────────────────────────────────
+export async function buildCardIfDue(db: Db, weekend: Row, entries: EntryDriver[], year: number, now: number, log: string[]) {
+  const { data: sessions } = await db.from('sessions').select('*').eq('weekend_id', weekend.id).order('scheduled_start');
+  if (!sessions?.length || !cardDue(sessions[0].scheduled_start, now)) return;
+  const { count } = await db.from('questions').select('id', { count: 'exact', head: true }).eq('weekend_id', weekend.id);
+  if (count) return;
+  await syncEntries(db, weekend.id, entries);
+  const form = await recentForm(year, weekend.round);
+  const watch = watchLists(entries.map((e) => ({ id: e.id, teamId: e.teamId })), form, weekend.round);
+  const defs = buildWeekendCard({
+    name: weekend.name, sprint: weekend.sprint, ...watch,
+    drivers: entries.map((e) => ({ id: e.id, name: e.name, teamId: e.teamId })),
+    teams: [...new Map(entries.map((e) => [e.teamId, { id: e.teamId, name: e.team }])).values()],
+  });
+  const sid = (k: Section) => sessions.find((s) => s.kind === k)?.id;
+  for (const [sort, def] of defs.entries()) {
+    if (!sid(def.section) || !sid(scoringSection(def))) continue;
+    const { data: q, error } = await db.from('questions').insert({
+      weekend_id: weekend.id, session_id: sid(def.section), scored_session_id: sid(scoringSection(def)), key: def.key, kind: def.kind, prompt: def.prompt, sort,
+      pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect,
+      picks_allowed: def.picks ?? 1, ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend,
+    }).select('id').single();
+    if (error) throw new Error(`card ${weekend.name}: ${error.message}`);
+    await db.from('options').insert(def.options.map((o, i) => ({ question_id: q!.id, key: o.key, label: o.label, points: o.points, push_penalty: o.pushPenalty, sort: i })));
+  }
+  await db.from('weekends').update({ status: 'published' }).eq('id', weekend.id);
+  log.push(`R${weekend.round} ${weekend.name}: card built (${defs.length} questions) and published`);
+  if (await once(db, `new-card:${weekend.id}`)) await push(await tokensFor(db, null), MESSAGES.newCard(weekend.name), { weekend: weekend.id });
+}
+
+export async function ensureSeasonPicks(db: Db, seasonId: string, year: number, entries: EntryDriver[], firstRaceStart: string, now: number, log: string[]) {
+  if (now >= Date.parse(firstRaceStart) || !entries.length) return;
+  const { count } = await db.from('season_questions').select('id', { count: 'exact', head: true }).eq('season_id', seasonId);
+  if (count) return;
+  const defs = buildSeasonQuestions(entries.map((e) => ({ id: e.id, name: e.name, teamId: e.teamId })), [...new Map(entries.map((e) => [e.teamId, { id: e.teamId, name: e.team }])).values()]);
+  for (const [sort, def] of defs.entries()) {
+    const { data: q } = await db.from('season_questions').insert({ season_id: seasonId, key: def.key, kind: def.kind, prompt: def.prompt, sort, opens_at: new Date(now).toISOString(), locks_at: firstRaceStart }).select('id').single();
+    await db.from('season_options').insert(def.options.map((o, i) => ({ question_id: q!.id, key: o.key, label: o.label, points: o.points, sort: i })));
+  }
+  log.push(`${year}: season picks opened`);
+  if (await once(db, `season-open:${seasonId}`)) await push(await tokensFor(db, null), MESSAGES.seasonOpen(year));
+}
+
+// ── reminders ─────────────────────────────────────────────────────────────────────────────────
+export async function remind(db: Db, weekend: Row, session: Row, now: number) {
+  if (!reminderDue(session.locks_at, now)) return;
+  const { data: qs } = await db.from('questions').select('id, picks_allowed').eq('session_id', session.id).eq('status', 'open');
+  const needed = (qs ?? []).reduce((n, q) => n + q.picks_allowed, 0);
+  if (!needed) return;
+  const [{ data: profiles }, { data: confirmed }, { data: picks }] = await Promise.all([
+    db.from('profiles').select('id, push_token').not('push_token', 'is', null),
+    db.from('pick_confirmations').select('user_id').eq('session_id', session.id),
+    db.from('picks').select('user_id').eq('session_id', session.id),
+  ]);
+  const done = new Set((confirmed ?? []).map((c) => c.user_id));
+  for (const p of profiles ?? []) {
+    if (done.has(p.id) || !(await once(db, `remind:${session.id}:${p.id}`))) continue;
+    const made = (picks ?? []).filter((x) => x.user_id === p.id).length;
+    await push([p.push_token], MESSAGES.reminder(SECTION_LABEL[session.kind as Section], Math.max(0, needed - made)), { weekend: weekend.id });
+  }
+}
+
+// ── results ───────────────────────────────────────────────────────────────────────────────────
+/** A stored question back to the engine's definition. */
+export function defFromRow(q: Row, options: Row[], sessions: Row[]): StoredQuestion {
+  const kindOf = (id: string) => sessions.find((s) => s.id === id)?.kind as Section;
+  const def: QuestionDef = {
+    key: q.key, section: kindOf(q.session_id), kind: q.kind, prompt: q.prompt, pushable: q.pushable, adminConfirmOnly: q.admin_confirm_only,
+    minSources: q.min_sources, multiCorrect: q.multi_correct, picks: q.picks_allowed, ordered: q.ordered, orderBonus: q.order_bonus,
+    about: q.about, weekend: q.is_weekend, scoredWith: q.scored_session_id !== q.session_id ? kindOf(q.scored_session_id) : undefined,
+    options: options.sort((a, b) => a.sort - b.sort).map((o) => ({ key: o.key, label: o.label, points: o.points, pushPenalty: o.push_penalty })),
+  };
+  return { id: q.id, def, optionIds: Object.fromEntries(options.map((o) => [o.key, o.id])), locksAt: sessions.find((s) => s.id === q.session_id)!.locks_at, voided: q.status === 'void' && q.resolved_by === 'card-change' };
+}
+
+/** Both sources' data for the sessions a settle needs (the race also needs qualifying and the sprint for weekend questions). */
+export async function weekendData(year: number, round: number, sessions: Row[], entries: EntryDriver[], kinds: Section[]): Promise<{ openf1: WeekendData; jolpica: WeekendData }> {
+  const openf1: WeekendData = {};
+  const jolpica: WeekendData = {};
+  for (const kind of kinds) {
+    const s = sessions.find((x) => x.kind === kind);
+    if (!s) continue;
+    if (s.cancelled) { openf1[kind] = { classification: null, cancelled: true }; jolpica[kind] = { classification: null, cancelled: true }; continue; }
+    // Jolpica
+    try {
+      if (kind === 'qualifying') jolpica[kind] = { classification: parseQualifying(await fetchJson(`${JOLPICA}/${year}/${round}/qualifying.json`)) };
+      if (kind === 'race') jolpica[kind] = { classification: parseRaceResults(await fetchJson(`${JOLPICA}/${year}/${round}/results.json`)) };
+      if (kind === 'sprint') jolpica[kind] = { classification: parseRaceResults(await fetchJson(`${JOLPICA}/${year}/${round}/sprint.json`), 'SprintResults') };
+      // Sprint Qualifying: not in the Ergast scheme — OpenF1 only, so its questions go to the admin queue with a suggestion
+    } catch { /* a source that's down simply says nothing this run */ }
+    // OpenF1
+    try {
+      let key = s.openf1_key as number | null;
+      if (!key) {
+        const found = (await list(`${OPENF1}/sessions?year=${year}`)).find((x) => sectionOf(String(x.session_name)) === kind && Math.abs(Date.parse(x.date_start) - Date.parse(s.scheduled_start)) < 6 * 3_600_000);
+        key = found ? Number(found.session_key) : null;
+      }
+      if (!key) continue;
+      const drivers = driverMap(await list(`${OPENF1}/drivers?session_key=${key}`), entries.map((e) => ({ id: e.id, name: e.name, number: e.number })));
+      const results = await list(`${OPENF1}/session_result?session_key=${key}`);
+      const race = kind === 'race' || kind === 'sprint';
+      openf1[kind] = sessionData(kind, {
+        drivers, results,
+        grid: race ? await list(`${OPENF1}/starting_grid?session_key=${key}`).catch(() => undefined) : undefined,
+        laps: race ? await list(`${OPENF1}/laps?session_key=${key}`).catch(() => undefined) : undefined,
+        raceControl: race ? await list(`${OPENF1}/race_control?session_key=${key}`).catch(() => undefined) : undefined,
+        stints: race ? await list(`${OPENF1}/stints?session_key=${key}`).catch(() => undefined) : undefined,
+      });
+      (s as Row).openf1_key = key;
+    } catch { /* same */ }
+  }
+  return { openf1, jolpica };
+}
+
+/** Collect, settle and publish one section. Returns what happened, for the log. */
+export async function settleSession(db: Db, weekend: Row, session: Row, year: number, now: number, opts: { force?: boolean; recheck?: boolean } = {}): Promise<string> {
+  const { data: sessions } = await db.from('sessions').select('*').eq('weekend_id', weekend.id);
+  const { data: qrows } = await db.from('questions').select('*').eq('scored_session_id', session.id);
+  if (!qrows?.length) return 'no questions';
+  const qids = qrows.map((q) => q.id);
+  const [{ data: orows }, { data: entryRows }] = await Promise.all([
+    db.from('options').select('*').in('question_id', qids),
+    db.from('weekend_entries').select('driver_id, team_id, drivers(name, number, code), teams(name)').eq('weekend_id', weekend.id),
+  ]);
+  const entries: EntryDriver[] = ((entryRows ?? []) as Row[]).map((e) => ({ id: e.driver_id, name: e.drivers?.name, number: e.drivers?.number ?? null, code: e.drivers?.code ?? null, teamId: e.team_id, team: e.teams?.name ?? '' }));
+  const teamOf = (id: string) => entries.find((e) => e.id === id)?.teamId;
+  const stored = qrows.map((q) => defFromRow(q, (orows ?? []).filter((o) => o.question_id === q.id), sessions ?? []));
+
+  const kinds = [...new Set<Section>([session.kind, ...(qrows.some((q) => q.is_weekend) ? (['qualifying', 'sprint', 'race'] as Section[]) : [])])];
+  const { openf1, jolpica } = await weekendData(year, weekend.round, sessions ?? [], entries, kinds);
+  if (session.openf1_key === null && (sessions ?? []).find((s) => s.id === session.id)?.openf1_key) {
+    await db.from('sessions').update({ openf1_key: (sessions ?? []).find((s) => s.id === session.id)!.openf1_key }).eq('id', session.id);
+  }
+  const at = new Date(now).toISOString();
+  const fresh = [...reportsFromSource('openf1', stored, openf1, teamOf, at), ...reportsFromSource('jolpica', stored, jolpica, teamOf, at)]
+    // a source that has nothing for a session says nothing (rather than "can't tell")
+    .filter((r) => r.answer !== null || (r.source === 'openf1' ? openf1 : jolpica)[stored.find((s) => s.id === r.questionId)!.def.section]?.classification);
+  const { data: existing } = await db.from('result_reports').select('*').in('question_id', qids);
+  const toWrite = changedReports((existing ?? []).map((e) => ({ questionId: e.question_id, source: e.source, answer: e.answer, createdAt: e.created_at })), fresh);
+  if (toWrite.length) await db.from('result_reports').insert(toWrite.map((r) => ({ question_id: r.questionId, source: r.source, answer: r.answer })));
+  await db.from('sessions').update({ last_checked_at: at }).eq('id', session.id);
+  if (opts.recheck && !toWrite.length) return 'no change';
+
+  const reports: ResultReport[] = [...(existing ?? []).map((e) => ({ questionId: e.question_id, source: e.source, answer: e.answer, isAdmin: e.is_admin, createdAt: e.created_at })), ...toWrite];
+  const { data: picks } = await db.from('picks').select('user_id, question_id, option_id, is_push, slot, picked_at').in('question_id', qids);
+  const { data: members } = await db.from('memberships').select('group_id, user_id, joined_at, left_at');
+  const groupIds = [...new Set((members ?? []).map((m) => m.group_id))];
+  const out = settleSection({
+    questions: stored,
+    reports,
+    data: Object.keys(openf1).length ? { ...jolpica, ...openf1 } : jolpica,
+    entryList: entries.map((e) => e.id),
+    picks: (picks ?? []).map((p) => ({ userId: p.user_id, questionId: p.question_id, optionId: p.option_id, isPush: p.is_push, slot: p.slot, pickedAt: p.picked_at })),
+    groups: groupIds.map((g) => ({ groupId: g, members: (members ?? []).filter((m) => m.group_id === g).map((m) => ({ userId: m.user_id, joinedAt: m.joined_at, leftAt: m.left_at })) })),
+    endsAt: session.ends_at,
+    now: new Date(now),
+    force: opts.force,
+  });
+
+  // the admin queue: anything a source can't settle, and anything still waiting 6 hours on (e.g.
+  // Sprint Qualifying, which only one source covers) — with what the sources said, for one tap
+  const late = now > Date.parse(session.ends_at) + 6 * 3_600_000;
+  for (const o of out.outcomes) {
+    const manual = o.state === 'manual' || (o.state === 'waiting' && late);
+    const said = reports.filter((r) => r.questionId === o.id && !r.isAdmin && r.answer !== null).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]?.answer;
+    await db.from('questions').update({
+      needs_admin: manual,
+      needs_reason: manual ? (o.state === 'waiting' ? `${o.reason ?? 'Waiting'} after 6 hours` : o.reason ?? null) : null,
+      suggestion: manual ? (o.suggestion ?? said ?? null) : null,
+    }).eq('id', o.id);
+  }
+  await db.from('sessions').update({ settle_note: out.blocked }).eq('id', session.id);
+  if (!out.complete) {
+    if (out.outcomes.some((o) => o.state === 'manual' || (o.state === 'waiting' && late))) {
+      await notifyAdminsOnce(db, `queue:${session.id}`, 'Results need a look', `${weekend.name} · ${SECTION_LABEL[session.kind as Section]}: ${out.blocked}`);
+    }
+    return out.blocked ?? 'waiting';
+  }
+  const { error } = await db.rpc('apply_settlement', {
+    p_session: session.id,
+    p_questions: out.outcomes.map((o) => ({ id: o.id, status: o.state, correct_option_ids: o.correctOptionIds, void_option_ids: o.voidOptionIds, resolved_by: 'autopilot' })),
+    p_scores: out.scores.map((s) => ({ group_id: s.groupId ?? '', user_id: s.userId, points: s.points, correct: s.correct, bold_correct: s.boldCorrect, exact_podiums: s.exactPodiums, first_pick_at: s.firstPickAt, breakdown: s.picks })),
+    p_actor: null,
+  });
+  if (error) throw new Error(`apply_settlement: ${error.message}`);
+  const pickers = [...new Set((picks ?? []).map((p) => p.user_id))];
+  if (opts.recheck) {
+    if (await once(db, `corrected:${session.id}:${at.slice(0, 13)}`)) await push(await tokensFor(db, pickers), MESSAGES.corrected(weekend.name), { weekend: weekend.id });
+    return 'rescored after an official change';
+  }
+  if (await once(db, `results:${session.id}`)) await push(await tokensFor(db, pickers), MESSAGES.results(SECTION_LABEL[session.kind as Section], weekend.name), { weekend: weekend.id });
+  if (session.kind === 'qualifying' || session.kind === 'sprint_qualifying') {
+    const next = (sessions ?? []).find((s) => s.kind === (session.kind === 'qualifying' ? 'race' : 'sprint'));
+    if (next && Date.parse(next.locks_at) > now && (await once(db, `grid:${next.id}`))) await push(await tokensFor(db, null), MESSAGES.gridSet(SECTION_LABEL[next.kind as Section]), { weekend: weekend.id });
+  }
+  return `published (${out.scores.length} scores)`;
+}
+
+/** Every session that's due: first collection after it ends, then hourly re-checks for 7 days. */
+export async function results(db: Db, weekend: Row, year: number, now: number, log: string[]) {
+  const { data: sessions } = await db.from('sessions').select('*').eq('weekend_id', weekend.id).order('scheduled_start');
+  for (const s of sessions ?? []) {
+    if (s.cancelled) continue;
+    if (s.status === 'open' && collectDue(s.ends_at, now)) {
+      log.push(`R${weekend.round} ${s.kind}: ${await settleSession(db, weekend, s, year, now)}`);
+    } else if (s.status === 'settled' && recheckDue(s.ends_at, now, s.last_checked_at)) {
+      log.push(`R${weekend.round} ${s.kind} re-check: ${await settleSession(db, weekend, s, year, now, { recheck: true })}`);
+    }
+  }
+}
+
+// ── end of season ─────────────────────────────────────────────────────────────────────────────
+/** Once the last race is final (7 days after), settle the season picks from the final standings. */
+export async function settleSeason(db: Db, season: Row, year: number, lastRaceEnd: string, now: number, log: string[]) {
+  if (now < Date.parse(lastRaceEnd) + 7 * 86_400_000) return;
+  const { data: qs } = await db.from('season_questions').select('*, season_options(*)').eq('season_id', season.id).eq('status', 'open');
+  if (!qs?.length) return;
+  const wdc = parseChampion(await fetchJson(`${JOLPICA}/${year}/driverStandings.json`), 'driver');
+  const wcc = parseChampion(await fetchJson(`${JOLPICA}/${year}/constructorStandings.json`), 'constructor');
+  const winners = distinctWinners(await fetchJson(`${JOLPICA}/${year}/results/1.json?limit=100`));
+  let firstTime = false;
+  for (const w of winners) {
+    const wins = (await fetchJson(`${JOLPICA}/drivers/${w}/results/1.json?limit=1`))?.MRData?.RaceTable?.Races?.[0];
+    if (wins && Number(wins.season) === year) firstTime = true;
+  }
+  if (!wdc || !wcc || !winners.length) { log.push(`${year}: final standings not available yet`); return; }
+  const band = winners.length <= 3 ? '1_3' : winners.length <= 5 ? '4_5' : winners.length <= 7 ? '6_7' : '8';
+  const answer: Record<string, string> = { wdc, wcc, winners: band, first_win: firstTime ? 'yes' : 'no' };
+  const outcomes = qs.map((q) => {
+    const opt = q.season_options.find((o: Row) => o.key === answer[q.key]);
+    return { id: q.id, status: opt ? 'settled' : 'void', correct_option_ids: opt ? [opt.id] : [], resolved_by: 'autopilot' };
+  });
+  const { data: picks } = await db.from('season_picks').select('*').eq('season_id', season.id);
+  const { data: members } = await db.from('memberships').select('group_id, user_id, joined_at, left_at');
+  const scoring = qs.map((q, i) => ({
+    id: q.id, section: 'season', status: outcomes[i].status as 'settled' | 'void', correctOptionIds: outcomes[i].correct_option_ids,
+    options: q.season_options.map((o: Row) => ({ id: o.id, points: o.points, pushPenalty: 0 })), pushable: false, locksAt: q.locks_at, opensAt: q.opens_at, earlyBonus: true,
+  }));
+  const allPicks = (picks ?? []).map((p) => ({ userId: p.user_id, questionId: p.question_id, optionId: p.option_id, isPush: false, pickedAt: p.picked_at }));
+  const groupIds = [...new Set((members ?? []).map((m) => m.group_id))];
+  const scores = [
+    ...scoreCard({ questions: scoring, allPicks, members: null }).map((s) => ({ ...s, groupId: null })),
+    ...groupIds.flatMap((g) => scoreCard({ questions: scoring, allPicks, members: (members ?? []).filter((m) => m.group_id === g).map((m) => ({ userId: m.user_id, joinedAt: m.joined_at, leftAt: m.left_at })) }).map((s) => ({ ...s, groupId: g }))),
+  ];
+  const { error } = await db.rpc('apply_season_settlement', {
+    p_season: season.id, p_questions: outcomes,
+    p_scores: scores.map((s) => ({ group_id: s.groupId ?? '', user_id: s.userId, points: s.points, correct: s.correct, bold_correct: s.boldCorrect, first_pick_at: s.firstPickAt, breakdown: s.picks })),
+    p_actor: null,
+  });
+  if (error) throw new Error(`apply_season_settlement: ${error.message}`);
+  log.push(`${year}: season picks settled`);
+}

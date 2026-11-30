@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM"],
+    "skipLibCheck": true,
+    "types": [],
+    "paths": { "npm:@supabase/supabase-js@2": ["../../node_modules/@supabase/supabase-js"] },
+    "noImplicitAny": false
+  },
+  "files": ["deno-shim.d.ts", "autopilot/index.ts"]
+}

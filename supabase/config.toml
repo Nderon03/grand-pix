@@ -1,0 +1,11 @@
+project_id = "grand-pix"
+
+[auth]
+site_url = "http://localhost:8081"
+additional_redirect_urls = ["grandpix://"]
+
+[auth.email]
+enable_signup = true
+
+[functions.autopilot]
+verify_jwt = false   # checks the caller itself (service-role key from the scheduler, or an admin)
