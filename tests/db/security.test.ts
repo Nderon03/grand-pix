@@ -1,0 +1,41 @@
+import { as, card, db, errorOf, sql, user } from './helpers';
+
+beforeAll(() => db.connect());
+afterAll(() => db.end());
+
+describe('security', () => {
+  it('new players get a username from sign-up', async () => {
+    const u = await user('newbie', { username: 'Lights_Out', display_name: 'Sam' });
+    const { rows: [p] } = await sql('select username, display_name, name_set from profiles where id = $1', [u]);
+    expect(p).toMatchObject({ username: 'lights_out', display_name: 'Sam', name_set: true });
+    const { rows: [a] } = await as(null, () => sql(`select username_available('LIGHTS_OUT') as ok`));
+    expect(a.ok).toBe(false);
+  });
+
+  it("nobody can make themselves admin or write scores", async () => {
+    const u = await user('sneaky');
+    expect(await errorOf(as(u, () => sql('update profiles set is_admin = true where id = $1', [u])))).toMatch(/permission denied/);
+    const c = await card();
+    expect(await errorOf(as(u, () => sql(
+      `insert into scores (session_id, weekend_id, user_id, points, correct, bold_correct, first_pick_at) values ($1, $2, $3, 999, 1, 1, now())`,
+      [c.session.race, c.weekendId, u],
+    )))).toMatch(/permission denied/);
+    expect(await errorOf(as(u, () => sql(`select apply_settlement($1, '[]', '[]', null)`, [c.session.race])))).toMatch(/permission denied/);
+  });
+
+  it('draft weekends are hidden; signed-out visitors see nothing', async () => {
+    const u = await user('viewer');
+    const c = await card();
+    await sql(`update weekends set status = 'draft' where id = $1`, [c.weekendId]);
+    expect((await as(u, () => sql('select id from questions where weekend_id = $1', [c.weekendId]))).rows).toHaveLength(0);
+    expect(await errorOf(as(u, () => sql('select submit_pick($1, $2)', [c.q.r_winner, c.o['r_winner:d1']])))).toMatch(/question_not_found/);
+    expect(await errorOf(as(null, () => sql('select * from weekends')))).toMatch(/permission denied/);
+  });
+
+  it('only admins see result reports', async () => {
+    const u = await user('peek');
+    const c = await card();
+    await sql(`insert into result_reports (question_id, source, answer) values ($1, 'openf1', '"void"')`, [c.q.r_winner]);
+    expect((await as(u, () => sql('select * from result_reports'))).rows).toHaveLength(0);
+  });
+});

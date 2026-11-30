@@ -14,3 +14,18 @@ group's picks are revealed. Results are read from timing data and scored automat
 Status: design stage. The full game design is in [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 Built the same way as BOOKED IT: Expo + React Native Web + TypeScript, Supabase, Netlify.
+
+## Tests
+
+```bash
+npm run test:unit   # the game engine: rules, scoring, settling
+npm run test:db     # database rules against a throwaway local Postgres (needs Postgres 15+)
+```
+
+## Database
+
+One migration so far: [`supabase/migrations/20270101000001_init.sql`](supabase/migrations/20270101000001_init.sql).
+A weekend is split into sessions (sections). Each section locks at its own session's start
+(Parc Fermé), has its own Push Lap and its own "Confirm picks". Picks only go through
+`submit_pick()`, which checks the lock on the server clock; other players' picks stay hidden
+until that section locks; scores are only ever written by the settle function.

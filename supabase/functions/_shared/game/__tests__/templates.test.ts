@@ -1,4 +1,4 @@
-import { buildWeekendCard, yesNo } from '../templates';
+import { buildWeekendCard, scoringSection, yesNo } from '../templates';
 import { PUSH_MIN_PENALTY } from '../types';
 import { weekend } from './fixtures';
 
@@ -6,7 +6,10 @@ describe('Weekend Card', () => {
   it('a normal weekend has Qualifying and Race sections, weekend questions locking with Qualifying', () => {
     const card = buildWeekendCard(weekend(false));
     expect(new Set(card.map((q) => q.section))).toEqual(new Set(['qualifying', 'race']));
-    for (const q of card.filter((x) => x.weekend)) expect(q.section).toBe('qualifying');
+    for (const q of card.filter((x) => x.weekend)) {
+      expect(q.section).toBe('qualifying');
+      expect(scoringSection(q)).toBe('race'); // needs the race result
+    }
     expect(card.some((q) => q.kind === 'sprint_winner_wins_race')).toBe(false);
   });
 

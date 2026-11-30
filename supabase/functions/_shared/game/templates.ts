@@ -143,13 +143,16 @@ function raceSection(w: WeekendDef, section: Section): QuestionDef[] {
 
 function weekendQuestions(w: WeekendDef, first: Section): QuestionDef[] {
   const out = [
-    q({ key: 'w_chelem', section: first, kind: 'grand_chelem', weekend: true, prompt: 'Will one driver take pole, the win and fastest lap?', options: yesNo(15, 0.12), minSources: 1 }),
+    q({ key: 'w_chelem', section: first, scoredWith: 'race', kind: 'grand_chelem', weekend: true, prompt: 'Will one driver take pole, the win and fastest lap?', options: yesNo(15, 0.12), minSources: 1 }),
   ];
   if (w.sprint) {
-    out.push(q({ key: 'w_sprint_double', section: first, kind: 'sprint_winner_wins_race', weekend: true, prompt: 'Will the Sprint winner also win the race?', options: yesNo(10, 0.35) }));
+    out.push(q({ key: 'w_sprint_double', section: first, scoredWith: 'race', kind: 'sprint_winner_wins_race', weekend: true, prompt: 'Will the Sprint winner also win the race?', options: yesNo(10, 0.35) }));
   }
   return out;
 }
+
+/** The section a question is settled and scored with. */
+export const scoringSection = (q: QuestionDef): Section => q.scoredWith ?? q.section;
 
 /** Every question on the card, weekend questions first, then section by section in session order. */
 export function buildWeekendCard(w: WeekendDef): QuestionDef[] {

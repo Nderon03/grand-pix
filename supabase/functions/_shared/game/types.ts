@@ -96,6 +96,11 @@ export interface QuestionDef {
   about?: string[];
   /** part of the weekend set (shown first, locks with the first section) */
   weekend?: boolean;
+  /**
+   * The section it's settled and scored with, when that's not the one it locks with. Weekend
+   * questions lock with the first section but need the race result, so they're scored with the race.
+   */
+  scoredWith?: Section;
 }
 
 /** A wrong Push Lap always costs at least this much. */
