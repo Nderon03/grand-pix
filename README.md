@@ -11,7 +11,7 @@ group's picks are revealed. Results are read from timing data and scored automat
 > Formula 1, the FIA or any team. It is free to play, with no betting and no prizes. Driver, team
 > and race names are used only as plain text to describe real events.
 
-Status: game engine, database and app screens built; results Autopilot and OUTSIDE LINE next.
+Status: everything built — game engine, database, app, OUTSIDE LINE, Autopilot, admin. **To set it up, follow [`SETUP.md`](SETUP.md).**
 The full game design is in [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ## Try it without a backend (demo mode)

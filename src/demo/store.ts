@@ -36,7 +36,7 @@ export const db: Record<string, Row[]> = {
 
 const FRIENDS = [ME, ...['Priya', 'Tom', 'Zara', 'Marco', 'Lena'].map(() => id())];
 ['You', 'Priya', 'Tom', 'Zara', 'Marco', 'Lena'].forEach((name, i) => {
-  db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: false, spoiler_free: true, push_token: null, name_set: true });
+  db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: i === 0, spoiler_free: true, push_token: null, name_set: true });
 });
 const SEASON = id();
 db.seasons.push({ id: SEASON, year: 2027, name: '2027', starts_at: iso(NOW - 30 * 24 * H), ends_at: iso(NOW + 300 * 24 * H) });
@@ -138,6 +138,9 @@ function addWeekend(round: number, name: string, sprint: boolean, starts: Partia
     }
   }
   FRIENDS.slice(1, 3).forEach((u) => db.pick_confirmations.push({ user_id: u, session_id: r2.sessionIds.sprint, confirmed_at: iso(NOW - H) }));
+  // the admin queue: Sprint Qualifying is only covered by one source, so its pole waits for a tap
+  const sqPole = r2.stored.find((q) => q.def.key === 'sq_pole')!;
+  Object.assign(db.questions.find((q) => q.id === sqPole.id)!, { needs_admin: true, needs_reason: 'Only one source so far after 6 hours', suggestion: [sqPole.optionIds[D(1)]] });
 }
 
 // ── Round 3: next weekend, normal format ────────────────────────────────────────────────────
@@ -149,6 +152,8 @@ buildSeasonQuestions(DRIVERS, TEAMS).forEach((def, sort) => {
   db.season_questions.push({ id: qid, season_id: SEASON, key: def.key, kind: def.kind, prompt: def.prompt, sort, opens_at: iso(NOW - 20 * 24 * H), locks_at: iso(NOW + 50 * H), status: 'open', correct_option_ids: [] });
   def.options.forEach((o, i) => db.season_options.push({ id: id(), question_id: qid, key: o.key, label: o.label, points: o.points, sort: i }));
 });
+
+db.autopilot_runs = [{ ran_at: iso(NOW - 6 * 60_000), ok: true, log: ['calendar 2027: 24 rounds', 'R2 sprint_qualifying: 1 question not settled yet', 'R3 Alpine Valley Grand Prix: card due Monday'] }];
 
 export const demoSession = { access_token: 'demo', refresh_token: 'demo', expires_in: 3600, token_type: 'bearer', user: { id: ME, email: 'demo@grandpix.app' } };
 export { id as newId };

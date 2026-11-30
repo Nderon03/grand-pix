@@ -1,0 +1,148 @@
+/**
+ * Race control for the admin: the results queue (one tap with the sources' suggestion shown),
+ * "Settle now", the emergency Parc Fermé, and whether the Autopilot is running.
+ */
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '@/lib/supabase';
+import { invoke, q, rpc } from '@/lib/api';
+import { Button, Card, Empty, ErrorText, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader, Strong, Tag } from '@/components/ui';
+import { DriverPicker } from '@/components/DriverPicker';
+import { useConfirm } from '@/components/Confirm';
+import { useAuth } from '@/providers/AuthProvider';
+import { countdown, when } from '@/lib/format';
+import { sectionLabel } from '@/lib/weekend';
+import type { OptionRow, QuestionRow, SessionRow } from '@/lib/types';
+import { c, radius, sectionColor, space } from '@/theme/tokens';
+
+type Queued = QuestionRow & { needs_reason: string | null; suggestion: string[] | 'void' | null; weekends: { name: string; round: number }; sessions: SessionRow };
+
+export default function Admin() {
+  const { profile } = useAuth();
+  if (!profile?.is_admin) return <Screen><Empty icon="lock-closed-outline" title="Admins only" /></Screen>;
+  return (
+    <Screen>
+      <AutopilotHealth />
+      <Queue />
+      <UpcomingLocks />
+    </Screen>
+  );
+}
+
+function AutopilotHealth() {
+  const runs = useQuery({ queryKey: ['autopilot-runs'], queryFn: () => q<{ ran_at: string; ok: boolean; log: string[] }[]>(supabase.from('autopilot_runs').select('*').order('ran_at', { ascending: false }).limit(5)), refetchInterval: 60_000 });
+  const qc = useQueryClient();
+  const run = useMutation({ mutationFn: () => invoke<{ log: string[] }>('autopilot', {}), onSettled: () => qc.invalidateQueries() });
+  const last = runs.data?.[0];
+  const stale = !last || Date.now() - Date.parse(last.ran_at) > 40 * 60_000;
+  return (
+    <View style={{ gap: space(3) }}>
+      <SectionHeader title="Autopilot" action={<Tag label={stale ? 'Not running' : last!.ok ? 'Running' : 'Last run failed'} color={stale || !last!.ok ? c.bad : c.good} />} />
+      <Card style={{ gap: space(2) }}>
+        <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET — SET UP supabase/cron.sql'}</Mono>
+        {(run.data?.log ?? last?.log ?? []).slice(-6).map((l, i) => <Mono key={i} size={11.5} color={/FAILED/.test(l) ? c.bad : c.muted}>{l}</Mono>)}
+        <Button small variant="secondary" icon="play" title="Run now" loading={run.isPending} onPress={() => run.mutate()} />
+        <ErrorText error={run.error} />
+      </Card>
+    </View>
+  );
+}
+
+function Queue() {
+  const queued = useQuery({
+    queryKey: ['admin-queue'],
+    queryFn: () => q<Queued[]>(supabase.from('questions').select('*, options(*), weekends(name, round), sessions!questions_scored_session_id_fkey(*)').eq('needs_admin', true).order('weekend_id')),
+    refetchInterval: 60_000,
+  });
+  if (queued.isLoading) return <Loading />;
+  if (queued.isError) return <LoadError error={queued.error} onRetry={() => queued.refetch()} />;
+  const items = queued.data ?? [];
+  return (
+    <View style={{ gap: space(3) }}>
+      <SectionHeader title="Results queue" action={<Mono size={12} color={items.length ? c.caution : c.faint}>{items.length} WAITING</Mono>} />
+      {items.length === 0 ? <P muted style={{ fontSize: 13.5 }}>Nothing needs you. Driver of the Day and anything the sources disagree on lands here.</P> : null}
+      {items.map((it) => <QueueItem key={it.id} item={it} />)}
+    </View>
+  );
+}
+
+function QueueItem({ item }: { item: Queued }) {
+  const qc = useQueryClient();
+  const ask = useConfirm();
+  const [error, setError] = useState<unknown>(null);
+  const options = [...item.options].sort((a, b) => a.sort - b.sort);
+  const suggested = Array.isArray(item.suggestion) ? item.suggestion.map((id) => options.find((o) => o.id === id)?.label).filter(Boolean) : [];
+  const answer = useMutation({
+    mutationFn: async (v: { ids: string[]; void?: boolean }) => {
+      await rpc('admin_answer', { p_question: item.id, p_option_ids: v.ids, p_void: !!v.void });
+      return invoke<{ log: string[] }>('autopilot', { settle_session: item.scored_session_id });
+    },
+    onError: setError,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin-queue'] }),
+  });
+  const choose = async (o: OptionRow) => {
+    if (await ask({ title: `${o.label}?`, message: `${item.prompt} — this is the answer everyone is scored on.`, confirmLabel: 'Confirm answer' })) answer.mutate({ ids: [o.id] });
+  };
+  return (
+    <Card stripe={sectionColor[item.sessions?.kind ?? 'race']} style={{ gap: space(2.5) }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Label>R{String(item.weekends?.round).padStart(2, '0')} · {item.weekends?.name} · {item.sessions ? sectionLabel(item.sessions.kind) : ''}</Label>
+      </Row>
+      <Strong style={{ fontSize: 16 }}>{item.prompt}</Strong>
+      <P muted style={{ fontSize: 13 }}>{item.needs_reason ?? 'Needs a person'}</P>
+      {suggested.length ? (
+        <Row gap={2} style={{ backgroundColor: c.goldSoft, padding: space(3), borderRadius: radius.md }}>
+          <Ionicons name="bulb-outline" size={16} color={c.gold} />
+          <P style={{ flex: 1, fontSize: 14 }}>Sources say: <Strong style={{ fontSize: 14 }}>{suggested.join(' · ')}</Strong></P>
+          {!item.ordered && suggested.length === (item.suggestion as string[]).length ? (
+            <Button small variant="gold" title="Use it" loading={answer.isPending} onPress={() => answer.mutate({ ids: item.suggestion as string[] })} />
+          ) : null}
+        </Row>
+      ) : item.suggestion === 'void' ? <P muted style={{ fontSize: 13 }}>Sources say this didn’t happen (void).</P> : null}
+      {item.picks_allowed === 1 && options.length >= 8 ? (
+        <DriverPicker options={options} teamOf={() => undefined} busy={answer.isPending} onChoose={choose} />
+      ) : item.picks_allowed === 1 ? (
+        <View style={{ gap: space(2) }}>{options.map((o) => <Button key={o.id} small variant="secondary" title={o.label} onPress={() => choose(o)} />)}</View>
+      ) : (
+        <P muted style={{ fontSize: 13 }}>Use the sources’ answer above, or void it.</P>
+      )}
+      <Pressable onPress={async () => { if (await ask({ title: 'Void this question?', message: 'Nobody scores on it and Push Laps on it are refunded.', confirmLabel: 'Void it', danger: true })) answer.mutate({ ids: [], void: true }); }}>
+        <P style={{ fontSize: 13, color: c.bad }}>Void this question</P>
+      </Pressable>
+      {answer.data ? <Mono size={11.5} color={c.good}>{answer.data.log.join(' · ').toUpperCase()}</Mono> : null}
+      <ErrorText error={error} />
+    </Card>
+  );
+}
+
+/** The next sections to lock, with the emergency button (spoilers leaked). */
+function UpcomingLocks() {
+  const ask = useConfirm();
+  const qc = useQueryClient();
+  const sessions = useQuery({
+    queryKey: ['admin-sessions'],
+    queryFn: () => q<(SessionRow & { weekends: { name: string; round: number } })[]>(supabase.from('sessions').select('*, weekends(name, round)').gt('locks_at', new Date().toISOString()).order('locks_at').limit(6)),
+  });
+  const lock = useMutation({ mutationFn: (id: string) => rpc('admin_lock_now', { p_session: id }), onSettled: () => qc.invalidateQueries() });
+  return (
+    <View style={{ gap: space(3) }}>
+      <SectionHeader title="Next Parc Fermé" />
+      {(sessions.data ?? []).map((s) => (
+        <Card key={s.id} stripe={sectionColor[s.kind]} style={{ gap: space(2) }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Strong>R{String(s.weekends.round).padStart(2, '0')} {s.weekends.name} · {sectionLabel(s.kind)}</Strong>
+              <Mono size={11.5} color={c.faint}>LOCKS IN {countdown(s.locks_at).toUpperCase()}</Mono>
+            </View>
+            <Button small variant="danger" icon="lock-closed" title="Lock now" onPress={async () => {
+              if (await ask({ title: 'Emergency Parc Fermé?', message: `Picks for ${sectionLabel(s.kind)} close right now, for everyone. Use it if results have leaked.`, confirmLabel: 'Lock now', danger: true })) lock.mutate(s.id);
+            }} />
+          </Row>
+        </Card>
+      ))}
+      <ErrorText error={lock.error} />
+    </View>
+  );
+}

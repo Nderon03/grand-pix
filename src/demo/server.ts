@@ -20,6 +20,7 @@ function filterRows(table: string, params: URLSearchParams): Row[] {
     const [op, ...rest] = raw.split('.');
     const val = rest.join('.');
     if (op === 'eq') rows = rows.filter((r) => String(r[col]) === val);
+    else if (op === 'gt') rows = rows.filter((r) => String(r[col]) > val);
     else if (op === 'in') { const set = new Set(val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''))); rows = rows.filter((r) => set.has(String(r[col]))); }
     else if (op === 'is' && val === 'null') rows = rows.filter((r) => r[col] === null || r[col] === undefined);
   }
@@ -45,6 +46,8 @@ function embed(table: string, select: string, rows: Row[]): Row[] {
     if (table === 'weekend_entries' && select.includes('teams(')) out.teams = db.teams.find((t) => t.id === r.team_id) ?? null;
     if (table === 'memberships' && select.includes('groups(')) out.groups = db.groups.find((g) => g.id === r.group_id) ?? null;
     if (table === 'memberships' && select.includes('profiles(')) out.profiles = db.profiles.find((p) => p.id === r.user_id) ?? null;
+    if ((table === 'questions' || table === 'sessions') && select.includes('weekends(')) out.weekends = db.weekends.find((w) => w.id === r.weekend_id) ?? null;
+    if (table === 'questions' && select.includes('sessions!')) out.sessions = db.sessions.find((s) => s.id === r.scored_session_id) ?? null;
     return out;
   });
 }
@@ -152,6 +155,16 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       db.groups.push(g);
       db.memberships.push({ group_id: g.id, user_id: ME, role: 'owner', joined_at: g.created_at, left_at: null });
       return g;
+    }
+    case 'admin_answer': {
+      const q = db.questions.find((x) => x.id === a.p_question)!;
+      q.needs_admin = false;
+      return null;
+    }
+    case 'admin_lock_now': {
+      const s = db.sessions.find((x) => x.id === a.p_session)!;
+      Object.assign(s, { locked_early_at: new Date().toISOString(), locks_at: new Date().toISOString() });
+      return null;
     }
     default:
       return fail(`Not available in the demo (${fn})`);
