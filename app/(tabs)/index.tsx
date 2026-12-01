@@ -22,6 +22,8 @@ import { nextLock, raceControlMessages, sectionLabel, sectionProgress, sectorSta
 import type { Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, sectionColor, space } from '@/theme/tokens';
+import { Flag, WeekendBackdrop } from '@/components/Flag';
+import { countryOf } from '@/lib/flags';
 
 export default function Home() {
   const season = useCurrentSeason();
@@ -124,10 +126,12 @@ function NextUp({ weekend, now }: { weekend: Weekend; now: number }) {
   const p = sectionProgress(qs, mine, lock.id);
   const live = weekend.sessions.filter((s) => !s.cancelled);
   return (
-    <Card style={{ gap: space(4), padding: 0 }}>
-      <View style={{ padding: space(4), paddingBottom: 0, gap: space(3) }}>
+    <Card style={{ gap: space(4), padding: 0, overflow: 'hidden' }}>
+      <View style={{ padding: space(4), paddingBottom: space(2), gap: space(3) }}>
+        {countryOf(weekend.name) ? <WeekendBackdrop country={countryOf(weekend.name)!} name={weekend.name} /> : null}
         <Row style={{ justifyContent: 'space-between' }}>
           <Row gap={2}>
+            {countryOf(weekend.name) ? <Flag country={countryOf(weekend.name)!} width={30} /> : null}
             <Tag label={`R${String(weekend.round).padStart(2, '0')}`} color={c.primary} />
             {weekend.sprint ? <Tag label="Sprint weekend" color={sectionColor.sprint} solid={false} /> : null}
           </Row>
@@ -250,9 +254,9 @@ function WeekendRow({ weekend, subtitle, icon }: { weekend: Weekend; subtitle: s
   return (
     <Card onPress={() => router.push(`/weekend/${weekend.id}`)} style={{ padding: 0 }}>
       <Row gap={0} style={{ alignItems: 'stretch' }}>
-        <View style={{ width: 54, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceAlt, borderRightWidth: 1, borderRightColor: c.border }}>
-          <Label style={{ fontSize: 9 }}>Round</Label>
-          <Mono size={18}>{String(weekend.round).padStart(2, '0')}</Mono>
+        <View style={{ width: 54, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: c.surfaceAlt, borderRightWidth: 1, borderRightColor: c.border }}>
+          {countryOf(weekend.name) ? <Flag country={countryOf(weekend.name)!} width={24} /> : <Label style={{ fontSize: 9 }}>Round</Label>}
+          <Mono size={countryOf(weekend.name) ? 13 : 18}>{countryOf(weekend.name) ? `R${String(weekend.round).padStart(2, '0')}` : String(weekend.round).padStart(2, '0')}</Mono>
         </View>
         <View style={{ flex: 1, paddingHorizontal: space(3.5), paddingVertical: space(3), gap: 1 }}>
           <Strong style={{ fontSize: 16 }} numberOfLines={1}>{weekend.name}</Strong>

@@ -19,6 +19,8 @@ import { SECTION_SHORT, STEP_LABEL, defaultSection, gridIsSet, isDriverList, sec
 import type { Breakdown, OptionRow, PickRow, QuestionRow, ScoreRow, SessionRow, Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, driverCode, font, radius, sectionColor, space, teamColor } from '@/theme/tokens';
+import { Flag, WeekendBackdrop } from '@/components/Flag';
+import { countryOf } from '@/lib/flags';
 
 const native = Platform.OS !== 'web';
 const buzz = (strong = false) => {
@@ -56,8 +58,10 @@ export default function WeekendScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: '' }} />
-      <View style={{ gap: space(2.5) }}>
+      <View style={{ gap: space(2.5), ...(countryOf(w.name) ? { padding: space(4), borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border } : {}) }}>
+        {countryOf(w.name) ? <WeekendBackdrop country={countryOf(w.name)!} name={w.name} /> : null}
         <Row gap={2}>
+          {countryOf(w.name) ? <Flag country={countryOf(w.name)!} width={34} /> : null}
           <Tag label={`R${String(w.round).padStart(2, '0')}`} color={c.primary} />
           {w.sprint ? <Tag label="Sprint weekend" color={sectionColor.sprint} solid={false} /> : null}
         </Row>

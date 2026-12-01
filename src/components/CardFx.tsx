@@ -179,7 +179,7 @@ function useLoop(duration: number, delay = 0, reduced = false) {
   return v;
 }
 
-function Shimmer({ width, height, reduced }: { width: number; height: number; reduced: boolean }) {
+export function Shimmer({ width, height, reduced }: { width: number; height: number; reduced: boolean }) {
   const t = useLoop(1800, 2200, reduced);
   const id = useSvgId();
   const band = width * 0.35;

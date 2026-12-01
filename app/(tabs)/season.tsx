@@ -13,6 +13,8 @@ import type { Season, SeasonOption, SeasonPick, SeasonQuestion, Weekend } from '
 import { day } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
+import { Flag } from '@/components/Flag';
+import { countryOf } from '@/lib/flags';
 
 export default function SeasonScreen() {
   const current = useCurrentSeason();
@@ -209,6 +211,7 @@ function Calendar({ season, now }: { season: Season; now: number }) {
           return (
             <Pressable key={w.id} disabled={w.status === 'draft'} onPress={() => router.push(`/weekend/${w.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(3), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: st === 'next' ? 'rgba(232,65,44,0.10)' : 'transparent', opacity: st === 'done' ? 0.6 : 1 }}>
               <Mono size={14} color={st === 'next' ? c.primary : c.muted} style={{ width: 30 }}>{`R${String(w.round).padStart(2, '0')}`}</Mono>
+              {countryOf(w.name) ? <Flag country={countryOf(w.name)!} width={24} /> : <View style={{ width: 24 }} />}
               <View style={{ flex: 1 }}>
                 <Strong numberOfLines={1} style={{ fontSize: 14.5 }}>{w.name}</Strong>
                 <P faint style={{ fontSize: 12 }}>{first ? `${day(first)}${last && last !== first ? ` – ${day(last)}` : ''}` : ''}{w.sprint ? ' · Sprint weekend' : ''}</P>
