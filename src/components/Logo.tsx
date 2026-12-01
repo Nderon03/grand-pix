@@ -44,7 +44,12 @@ export function Logo({ size = 28, bracket = false }: { size?: number; bracket?: 
  * The intro: GRAND P(R)IX → the R is knocked out of its brackets → GRAND PIX.
  * "Pix" are picks, "Prix" is the Grand Prix — the joke lands once, here.
  */
-export function WordmarkIntro({ size = 44, onDone }: { size?: number; onDone?: () => void }) {
+/**
+ * `plain` shows it as GRAND PRIX (the R in the same red, no brackets) so the punchline lands:
+ * the R wobbles, gets knocked out, and the word closes up into GRAND PIX.
+ */
+export function WordmarkIntro({ size = 44, onDone, plain = false, delay = 700 }: { size?: number; onDone?: () => void; plain?: boolean; delay?: number }) {
+  const shake = useRef(new Animated.Value(0)).current;
   const knock = useRef(new Animated.Value(0)).current; // the R flies out
   const close = useRef(new Animated.Value(0)).current; // the gap closes
   const [w, setW] = useState(0);
@@ -54,13 +59,16 @@ export function WordmarkIntro({ size = 44, onDone }: { size?: number; onDone?: (
       if (cancelled) return;
       if (reduce) { knock.setValue(1); close.setValue(1); onDone?.(); return; }
       Animated.sequence([
-        Animated.delay(700),
+        Animated.delay(delay),
+        // a little wobble first, like a car on the limit
+        Animated.sequence([0.6, -0.6, 0.4, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 70, useNativeDriver: false }))),
         Animated.timing(knock, { toValue: 1, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: false }),
         Animated.timing(close, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(1.6)), useNativeDriver: false }),
       ]).start(() => onDone?.());
     });
     return () => { cancelled = true; };
-  }, [knock, close, onDone]);
+  }, [knock, close, shake, onDone, delay]);
+  const letter = plain ? c.primary : c.faint;
   const t = { fontFamily: font.displayHeavy, fontSize: size, lineHeight: size * 1.05, letterSpacing: 0.5 };
   return (
     <View accessible accessibilityLabel="Grand Pix" style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
@@ -74,18 +82,19 @@ export function WordmarkIntro({ size = 44, onDone }: { size?: number; onDone?: (
             opacity: knock.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
           }}
         >
-          <Animated.Text style={[t, { color: c.faint, opacity: knock.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>(</Animated.Text>
+          {plain ? null : <Animated.Text style={[t, { color: c.faint, opacity: knock.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>(</Animated.Text>}
           <Animated.Text
             style={[t, {
-              color: c.faint,
+              color: letter,
               transform: [
+                { rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] }) },
                 { translateY: knock.interpolate({ inputRange: [0, 1], outputRange: [0, size * 1.6] }) },
                 { translateX: knock.interpolate({ inputRange: [0, 1], outputRange: [0, size * 0.5] }) },
                 { rotate: knock.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '70deg'] }) },
               ],
             }]}
           >R</Animated.Text>
-          <Animated.Text style={[t, { color: c.faint, opacity: knock.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>)</Animated.Text>
+          {plain ? null : <Animated.Text style={[t, { color: c.faint, opacity: knock.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>)</Animated.Text>}
         </Animated.View>
       </Animated.View>
       <Text style={[t, { color: c.primary }]}>IX</Text>

@@ -1,7 +1,7 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { PixMark } from './Logo';
+import { PixMark, WordmarkIntro } from './Logo';
 import { Disclaimer, P, Row, Screen } from './ui';
 import { c, font, radius, space } from '@/theme/tokens';
 
@@ -10,10 +10,7 @@ export function AuthShell({ kicker, title, subtitle, children, footer }: { kicke
   return (
     <Screen>
       <View style={{ paddingTop: space(10), gap: space(4) }}>
-        <Row gap={3}>
-          <PixMark size={30} />
-          <Text style={{ fontFamily: font.displayHeavy, fontSize: 24, color: c.text }}>GRAND <Text style={{ color: c.primary }}>PIX</Text></Text>
-        </Row>
+        <AuthWordmark />
         <View style={{ gap: space(1.5) }}>
           {kicker ? <Text style={{ fontFamily: font.bodySemi, fontSize: 12, letterSpacing: 1.2, color: c.primary, textTransform: 'uppercase' }}>{kicker}</Text> : null}
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 40, lineHeight: 42, color: c.text, textTransform: 'uppercase' }}>{title}</Text>
@@ -53,4 +50,33 @@ export function GoogleButton({ onPress, busy }: { onPress: () => void; busy?: bo
 
 export function LinkText({ children, onPress }: { children: React.ReactNode; onPress: () => void }) {
   return <Text onPress={onPress} style={{ fontFamily: font.bodySemi, color: c.primary }}>{children}</Text>;
+}
+
+/**
+ * The joke, once per visit: GRAND PRIX → the R wobbles and gets knocked out → GRAND PIX,
+ * then the punchline fades in.
+ */
+let playedThisVisit = false;
+function AuthWordmark() {
+  const [done, setDone] = useState(playedThisVisit);
+  const fade = useRef(new Animated.Value(playedThisVisit ? 1 : 0)).current;
+  const finish = useCallback(() => { playedThisVisit = true; setDone(true); }, []);
+  useEffect(() => {
+    if (done) Animated.timing(fade, { toValue: 1, duration: 400, useNativeDriver: false }).start();
+  }, [done, fade]);
+  return (
+    <View style={{ gap: space(2) }}>
+      <Row gap={3} style={{ alignItems: 'center' }}>
+        <PixMark size={34} />
+        {playedThisVisit && done ? (
+          <Text style={{ fontFamily: font.displayHeavy, fontSize: 30, color: c.text }}>GRAND <Text style={{ color: c.primary }}>PIX</Text></Text>
+        ) : (
+          <WordmarkIntro size={30} plain delay={500} onDone={finish} />
+        )}
+      </Row>
+      <Animated.Text style={{ opacity: fade, fontFamily: font.bodySemi, fontSize: 13.5, color: c.muted }}>
+        Pix as in picks. Call every Grand Prix.
+      </Animated.Text>
+    </View>
+  );
 }
