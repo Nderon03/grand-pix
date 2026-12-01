@@ -12,6 +12,7 @@ import { LevelAvatar } from '@/components/Career';
 import { lookFor } from '@/lib/cosmetics';
 import { OutsideLinePromo } from '@/components/OutsideLinePromo';
 import { SurvivorPromo } from '@/components/SurvivorPromo';
+import { UnlockMoment } from '@/components/UnlockMoment';
 import { RaceControl, SECTOR_COLOR, SessionClock } from '@/components/Broadcast';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
@@ -59,6 +60,7 @@ export default function Home() {
       <Feed weekend={next} seasonId={season.data?.id} unrevealed={unrevealed} now={now} />
       <Rivals seasonId={season.data?.id} />
       <SurvivorPromo />
+      <UnlockMoment />
       <OutsideLinePromo />
       <SeasonPicksPromo seasonId={season.data?.id} now={now} />
       <NextSeason />

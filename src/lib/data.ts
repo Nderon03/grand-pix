@@ -293,14 +293,17 @@ export function useCrownJewelRows() {
     staleTime: 5 * 60_000,
     queryFn: () => q<ScoreRow[]>(supabase.from('scores').select('session_id, weekend_id, group_id, user_id, points, correct, bold_correct, exact_podiums, first_pick_at, breakdown').is('group_id', null).in('weekend_id', ids)),
   });
-  return useSpoilerSafe(rows.data);
+  const safe = useSpoilerSafe(rows.data);
+  return { rows: safe, ready: weekends.isSuccess && (ids.length === 0 || rows.isSuccess) };
 }
 
-/** Someone's best Crown Jewel tier (0–4). */
-export function useEventTier(userId: string | undefined): number {
-  const rows = useCrownJewelRows();
-  return useMemo(() => (userId ? eventTier(userId, rows.map((r) => ({ event: r.weekend_id, user_id: r.user_id, points: r.points }))) : 0), [userId, rows]);
+/** Someone's best Crown Jewel tier (0–4), and whether it's finished loading. */
+export function useEventTierState(userId: string | undefined): { tier: number; ready: boolean } {
+  const { rows, ready } = useCrownJewelRows();
+  const tier = useMemo(() => (userId ? eventTier(userId, rows.map((r) => ({ event: r.weekend_id, user_id: r.user_id, points: r.points }))) : 0), [userId, rows]);
+  return { tier, ready };
 }
+export const useEventTier = (userId: string | undefined) => useEventTierState(userId).tier;
 
 // ── Season picks ──────────────────────────────────────────────────────────────────────────────
 export function useSeasonQuestions(seasonId: string | undefined) {
