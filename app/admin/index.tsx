@@ -34,18 +34,39 @@ export default function Admin() {
   );
 }
 
+/** A log line without the long web addresses: "HTTP 429 for https://…" → "busy (429)". */
+function tidy(line: string): string {
+  return line
+    .replace(/\(?HTTP 429 for https?:\/\/\S+?\)?(?=\s|$)/g, 'source busy, retrying next run')
+    .replace(/HTTP (\d{3}) for https?:\/\/\S+/g, 'HTTP $1')
+    .replace(/\s+—\s+unchanged/g, '');
+}
+
 function AutopilotHealth() {
   const runs = useQuery({ queryKey: ['autopilot-runs'], queryFn: () => q<{ ran_at: string; ok: boolean; log: string[] }[]>(supabase.from('autopilot_runs').select('*').order('ran_at', { ascending: false }).limit(5)), refetchInterval: 60_000 });
   const qc = useQueryClient();
+  const [full, setFull] = useState(false);
   const run = useMutation({ mutationFn: () => invoke<{ log: string[] }>('grand-pix-autopilot', {}), onSettled: () => qc.invalidateQueries() });
   const last = runs.data?.[0];
   const stale = !last || Date.now() - Date.parse(last.ran_at) > 40 * 60_000;
+  const lines = (run.data?.log ?? last?.log ?? []).map(tidy);
+  const shown = full ? lines : lines.slice(-4);
   return (
     <View style={{ gap: space(3) }}>
       <SectionHeader title="Autopilot" action={<Tag label={stale ? 'Not running' : last!.ok ? 'Running' : 'Last run failed'} color={stale || !last!.ok ? c.bad : c.good} />} />
       <Card style={{ gap: space(2) }}>
-        <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET — SET UP supabase/cron.sql'}</Mono>
-        {(run.data?.log ?? last?.log ?? []).slice(-6).map((l, i) => <Mono key={i} size={11.5} color={/FAILED/.test(l) ? c.bad : c.muted}>{l}</Mono>)}
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET — SET UP supabase/cron.sql'}</Mono>
+          {lines.length > 4 ? (
+            <Pressable onPress={() => setFull(!full)} hitSlop={8}><Mono size={12} color={c.muted}>{full ? 'LESS' : `ALL ${lines.length}`}</Mono></Pressable>
+          ) : null}
+        </Row>
+        {shown.map((l, i) => (
+          <Row key={i} gap={2} style={{ alignItems: 'flex-start' }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 6, backgroundColor: /FAILED|unreachable/.test(l) ? c.bad : /busy|downloading/.test(l) ? c.caution : c.good }} />
+            <P muted={!/FAILED/.test(l)} style={{ flex: 1, fontSize: 13, color: /FAILED/.test(l) ? c.bad : undefined }} numberOfLines={full ? undefined : 2}>{l}</P>
+          </Row>
+        ))}
         <Button small variant="secondary" icon="play" title="Run now" loading={run.isPending} onPress={() => run.mutate()} />
         <ErrorText error={run.error} />
       </Card>
@@ -150,26 +171,37 @@ function UpcomingLocks() {
   );
 }
 
-/** OUTSIDE LINE: which questions both sources agree on (in the daily lap) and which are out, and why. */
+/** OUTSIDE LINE: how many questions both sources agree on, and only the ones that need a look. */
 function BankStatus() {
   const bank = useQuery({
     queryKey: ['admin-bank'],
     queryFn: () => q<{ key: string; active: boolean; verified_at: string | null; verify_note: string | null }[]>(supabase.from('ol_questions').select('key, active, verified_at, verify_note').order('key')),
+    refetchInterval: 60_000,
   });
   const rows = bank.data ?? [];
-  const out = rows.filter((r) => !r.active);
+  const live = rows.filter((r) => r.active).length;
+  const waiting = rows.filter((r) => !r.active && !r.verified_at).length;
+  const out = rows.filter((r) => !r.active && r.verified_at);
   return (
     <View style={{ gap: space(3) }}>
-      <SectionHeader title="Outside Line bank" action={<Mono size={12} color={out.length ? c.caution : c.good}>{rows.length - out.length}/{rows.length} CHECKED</Mono>} />
-      <Card style={{ gap: space(2) }}>
-        <P muted style={{ fontSize: 13 }}>Every question is checked daily against the F1 history database. Only questions where it agrees with the hand-checked answers go into the daily lap.</P>
+      <SectionHeader title="Outside Line bank" action={<Mono size={12} color={out.length ? c.caution : c.good}>{live}/{rows.length} IN THE GAME</Mono>} />
+      <Card style={{ gap: space(2.5) }}>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: c.borderStrong, overflow: 'hidden', flexDirection: 'row' }}>
+          <View style={{ flex: live, backgroundColor: c.good }} />
+          <View style={{ flex: out.length, backgroundColor: c.bad }} />
+          <View style={{ flex: waiting }} />
+        </View>
+        <P muted style={{ fontSize: 13 }}>
+          {waiting
+            ? `${waiting} still being checked against the F1 history database — a few each run, done within a couple of hours.`
+            : 'Every question is re-checked weekly against the F1 history database. Only ones that agree with the hand-checked answers are played.'}
+        </P>
         {out.map((r) => (
           <View key={r.key} style={{ gap: 2 }}>
-            <Mono size={12} color={c.caution}>{r.key}</Mono>
-            <P muted style={{ fontSize: 12.5 }}>{r.verify_note ?? (r.verified_at ? 'Out of rotation' : 'Not checked yet — the Autopilot checks it on its next run')}</P>
+            <Mono size={12} color={c.bad}>{r.key}</Mono>
+            <P muted style={{ fontSize: 12.5 }}>{r.verify_note ?? 'Out of rotation'}</P>
           </View>
         ))}
-        {!out.length && rows.length ? <P style={{ fontSize: 13, color: c.good }}>All questions agree.</P> : null}
       </Card>
     </View>
   );

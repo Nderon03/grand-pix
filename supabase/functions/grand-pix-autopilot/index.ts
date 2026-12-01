@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
 async function run(db: Db, now: number, log: string[]) {
   const year = new Date(now).getUTCFullYear();
   const years = new Date(now).getUTCMonth() >= 10 ? [year, year + 1] : [year];
+  let thisSeasonEnd: string | null = null;
   for (const y of years) {
     const plan = await syncCalendar(db, y, now, log).catch((e) => { log.push(`calendar ${y}: ${e.message}`); return []; });
     if (!plan.length) continue;
@@ -85,6 +86,8 @@ async function run(db: Db, now: number, log: string[]) {
     for (const w of (weekends ?? []).filter((x) => x.status === 'settled')) await results(db, w, y, now, log);
     const lastRace = plan.at(-1)!.sessions.find((s) => s.kind === 'race')!.end;
     await settleSeason(db, season!, y, lastRace, now, log);
-    if (y === year) await verifyBank(db, now, lastRace, log).catch((e) => log.push(`bank check: ${e.message}`));
+    if (y === year) thisSeasonEnd = lastRace;
   }
+  // last: it uses whatever's left of the history database's hourly allowance
+  await verifyBank(db, now, thisSeasonEnd, log).catch((e) => log.push(`Outside Line check: ${e.message}`));
 }

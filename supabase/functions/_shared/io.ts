@@ -396,35 +396,65 @@ export async function settleSeason(db: Db, season: Row, year: number, lastRaceEn
  * compared with the hand-checked list. Agree → in the daily lap. Disagree → out, with the reason,
  * and the admin is told. A check that can't reach the database changes nothing.
  */
+/** The history database said "slow down" (or the run's request budget is spent): carry on next run. */
+class OutOfBudget extends Error {}
+
+/**
+ * OUTSIDE LINE: check the bank against the history database. Jolpica's free tier allows a few
+ * hundred requests an hour and a full check needs ~150 (one per season), so downloads are kept in
+ * history_cache (finished seasons never change; anything else is re-fetched after 6 days) and each
+ * run fetches at most 40 new pages. The first full check takes a few runs; after that it's instant.
+ */
 export async function verifyBank(db: Db, now: number, finalRaceEnd: string | null, log: string[]) {
   const { data: rows } = await db.from('ol_questions').select('*');
-  // Jolpica's free tier allows a few hundred requests an hour, and a history check can take ~80:
-  // two questions per run (every 15 minutes), each re-checked weekly (the history only changes when
-  // a season ends), never-checked ones first
   const due = (rows ?? []).filter((q) => q.check && (!q.verified_at || now - Date.parse(q.verified_at) > 6 * 86_400_000))
-    .sort((a, b) => (a.verified_at ? Date.parse(a.verified_at) : 0) - (b.verified_at ? Date.parse(b.verified_at) : 0)).slice(0, 2);
+    .sort((a, b) => (a.verified_at ? Date.parse(a.verified_at) : 0) - (b.verified_at ? Date.parse(b.verified_at) : 0));
   if (!due.length) return;
   const { data: ents } = await db.from('ol_entities').select('*');
   const entities: Entity[] = (ents ?? []).map((e) => ({ id: e.id, kind: e.kind, name: e.name, fame: e.fame, aliases: e.aliases, jolpica: e.jolpica ?? undefined }));
-  const cache = new Map<string, Promise<Row>>();
-  const get = (path: string) => {
-    if (!cache.has(path)) cache.set(path, fetchAllPages(JOLPICA, path, async (url) => { await new Promise((r) => setTimeout(r, 300)); return fetchJson(url); }));
-    return cache.get(path)!;
-  };
   const season = lastCompleteSeason(new Date(now), finalRaceEnd);
+  let budget = 40;
+  const page = async (url: string) => {
+    if (budget-- <= 0) throw new OutOfBudget();
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      return await fetchJson(url);
+    } catch (e) {
+      if (/HTTP 429/.test((e as Error).message)) { budget = 0; throw new OutOfBudget(); }
+      throw e;
+    }
+  };
+  const memo = new Map<string, Promise<Row>>();
+  const get = (path: string) => {
+    if (!memo.has(path)) memo.set(path, (async () => {
+      const { data: hit } = await db.from('history_cache').select('body, fetched_at').eq('path', path).maybeSingle();
+      const year = Number(path.match(/^\/(\d{4})\//)?.[1] ?? 0);
+      const final = year > 0 && year <= season;
+      if (hit && (final || now - Date.parse(hit.fetched_at) < 6 * 86_400_000)) return hit.body as Row;
+      const body = await fetchAllPages(JOLPICA, path, page);
+      await db.from('history_cache').upsert({ path, body, fetched_at: new Date(now).toISOString() });
+      return body;
+    })());
+    return memo.get(path)!;
+  };
+  let agree = 0;
+  let waiting = 0;
   const failed: string[] = [];
   for (const q of due) {
+    if (budget <= 0) { waiting++; continue; }
     try {
       const v = await verifyQuestion({ key: q.key, difficulty: q.difficulty, category: q.category, kind: q.kind, prompt: q.prompt, answers: q.answers, pending: q.pending, check: q.check } as BankQuestion, entities, get, season);
       const note = v.ok ? (v.nowConfirmed.length ? `Now confirmed by the database: ${v.nowConfirmed.join(', ')} (pending can be cleared)` : null)
         : [v.missing.length && `missing ${v.missing.join(', ')}`, v.extra.length && `not confirmed: ${v.extra.join(', ')}`, v.unknown.length && `unknown to the bank: ${v.unknown.join(', ')}`].filter(Boolean).join(' · ') || 'no data';
       await db.from('ol_questions').update({ active: v.ok, verified_at: new Date(now).toISOString(), verify_note: note }).eq('id', q.id);
-      if (!v.ok) failed.push(`${q.key}: ${note}`);
+      if (v.ok) agree++;
+      else failed.push(`${q.key}: ${note}`);
     } catch (e) {
-      log.push(`bank check ${q.key}: couldn't reach the database (${(e as Error).message}) — unchanged`);
+      waiting++;
+      if (!(e instanceof OutOfBudget)) log.push(`Outside Line ${q.key}: history database unreachable (${(e as Error).message.replace(/ for https?:\/\/\S+/, '')}), will retry`);
     }
   }
-  log.push(`bank check: ${due.length - failed.length}/${due.length} agree`);
+  log.push(`Outside Line check: ${agree} agree${failed.length ? `, ${failed.length} taken out` : ''}${waiting ? `, ${waiting} still downloading history (continues next run)` : ''}`);
   if (failed.length) await notifyAdminsOnce(db, `bank:${new Date(now).toISOString().slice(0, 10)}`, 'OUTSIDE LINE: questions taken out', failed.slice(0, 3).join('\n'));
 }
 
