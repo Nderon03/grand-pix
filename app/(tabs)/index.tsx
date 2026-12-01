@@ -4,19 +4,19 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useCurrentSeason, useGroupProgress, useMyConfirmations, useMyGroups, useMyPicks, useMySeasonPicks, useQuestions, useReveals,
-  useSeasonQuestions, useStandings, useWeekends,
+  useSeasonQuestions, useStandings, useWeekends, useNextSeason, useCalendar,
 } from '@/lib/data';
 import { Intro } from '@/components/Intro';
 import { OutsideLinePromo } from '@/components/OutsideLinePromo';
-import { LapBar, RaceControl, SessionClock } from '@/components/Broadcast';
+import { RaceControl, SECTOR_COLOR, SessionClock } from '@/components/Broadcast';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
 import { Avatar, Button, Card, Chequer, Disclaimer, Display, Empty, Input, Label, LoadError, Loading, Mono, P, ProgressBar, Row, Screen, SectionHeader, Strong, Tag } from '@/components/ui';
-import { countdown, day, earlyBonus } from '@/lib/format';
-import { SECTION_SHORT, nextLock, raceControlMessages, sectionLabel, sectionProgress, sectorState } from '@/lib/weekend';
+import { countdown, day, earlyBonus, when } from '@/lib/format';
+import { nextLock, raceControlMessages, sectionLabel, sectionProgress, sectorState } from '@/lib/weekend';
 import type { Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
-import { c, font, sectionColor, space } from '@/theme/tokens';
+import { c, font, radius, sectionColor, space } from '@/theme/tokens';
 
 export default function Home() {
   const season = useCurrentSeason();
@@ -42,15 +42,20 @@ export default function Home() {
     <Screen refreshControl={<RefreshControl refreshing={weekends.isRefetching} onRefresh={() => { weekends.refetch(); }} tintColor={c.primary} />}>
       {profile && profile.name_set === false ? <PickName /> : <Welcome seasonId={season.data?.id} />}
       <Intro />
+
+      {next ? <NextUp weekend={next} now={now} /> : finished[0] ? (
+        <View style={{ gap: space(2) }}>
+          <Label>Latest weekend</Label>
+          <WeekendRow weekend={finished[0]} subtitle={finished[0].sessions.some((s) => s.status === 'settled' && spoilerFree && !reveals.data?.has(s.id)) ? 'Results are in — tap to reveal' : 'See how everyone did'} icon="flag" />
+          <P muted style={{ fontSize: 13 }}>No race this week. The next Weekend Card opens on the Monday of race week — the calendar is on the Season tab.</P>
+        </View>
+      ) : (
+        <Empty icon="flag-outline" title="No race this week" body="The next Weekend Card opens on the Monday of race week. The full calendar is on the Season tab." />
+      )}
       <Feed weekend={next} seasonId={season.data?.id} unrevealed={unrevealed} now={now} />
-
-      {!next && !finished.length ? (
-        <Empty icon="flag-outline" title="No race weekends yet" body="The next Weekend Card shows up here on the Monday of race week. Meanwhile, make your season picks." />
-      ) : null}
-
-      {next ? <NextUp weekend={next} now={now} /> : null}
-      <SeasonPicksPromo seasonId={season.data?.id} now={now} />
       <OutsideLinePromo />
+      <SeasonPicksPromo seasonId={season.data?.id} now={now} />
+      <NextSeason />
 
       {later.length ? (
         <View style={{ gap: space(3) }}>
@@ -59,10 +64,10 @@ export default function Home() {
         </View>
       ) : null}
 
-      {finished.length ? (
+      {finished.slice(next ? 0 : 1).length ? (
         <View style={{ gap: space(3) }}>
           <SectionHeader title="Classification" />
-          {finished.map((w) => {
+          {finished.slice(next ? 0 : 1).map((w) => {
             const settledSessions = w.sessions.filter((s) => s.status === 'settled');
             const hidden = spoilerFree && settledSessions.some((s) => !reveals.data?.has(s.id));
             const sub = !settledSessions.length ? 'Parc Fermé — see how your group picked' : hidden ? 'Spoiler Shield on — tap to reveal' : w.status === 'settled' ? 'Final classification' : 'Results coming in';
@@ -97,7 +102,7 @@ function Feed({ weekend, seasonId, unrevealed, now }: { weekend?: Weekend; seaso
     resultsIn: unrevealed,
     now,
   });
-  return <RaceControl messages={messages} />;
+  return <RaceControl messages={messages.slice(0, 2)} />;
 }
 
 /** The next race weekend, broadcast-style: round tag, a live session clock, your weekend as a lap. */
@@ -126,15 +131,23 @@ function NextUp({ weekend, now }: { weekend: Weekend; now: number }) {
       <View style={{ paddingHorizontal: space(4), gap: space(4) }}>
         <SessionClock target={lock.locks_at} label={sectionLabel(lock.kind)} color={sectionColor[lock.kind]} />
         <View style={{ gap: space(2) }}>
-          <Label>Your weekend lap</Label>
-          <LapBar
-            sectors={live.map((s) => {
-              const sp = sectionProgress(qs, mine, s.id);
-              const st = sectorState(s, qs, mine, confirmed.data ?? new Set(), now);
-              return { id: s.id, label: sectionLabel(s.kind), short: SECTION_SHORT[s.kind], state: st, sub: st === 'locked' ? 'LOCKED' : st === 'settled' ? 'RESULTS' : `${sp.made}/${sp.needed}` };
-            })}
-            onSelect={(id) => router.push(`/weekend/${weekend.id}?section=${live.find((s) => s.id === id)?.kind}`)}
-          />
+          <Label>Your weekend, step by step</Label>
+          {live.map((sess, i) => {
+            const sp = sectionProgress(qs, mine, sess.id);
+            const st = sectorState(sess, qs, mine, confirmed.data ?? new Set(), now);
+            const status = st === 'settled' ? 'Results in' : st === 'locked' ? 'Locked — Parc Fermé' : st === 'push' || st === 'confirmed' ? 'Confirmed ✓' : sp.made ? `${sp.made}/${sp.needed} picked — confirm to finish` : `${sp.needed} picks · closes ${when(sess.locks_at)}`;
+            return (
+              <Pressable key={sess.id} accessibilityRole="button" onPress={() => router.push(`/weekend/${weekend.id}?section=${sess.kind}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(2.5), paddingHorizontal: space(3), backgroundColor: pressed ? c.raised : c.surfaceAlt, borderRadius: radius.md, borderLeftWidth: 4, borderLeftColor: SECTOR_COLOR[st] })}>
+                <Mono size={16} color={c.muted}>{i + 1}</Mono>
+                <View style={{ flex: 1 }}>
+                  <Strong style={{ fontSize: 15 }}>{sectionLabel(sess.kind)} picks</Strong>
+                  <P muted style={{ fontSize: 12.5 }}>{status}</P>
+                </View>
+                <Ionicons name={st === 'confirmed' || st === 'push' ? 'checkmark-circle' : st === 'locked' || st === 'settled' ? 'lock-closed' : 'chevron-forward'} size={18} color={st === 'confirmed' || st === 'push' ? c.good : c.muted} />
+              </Pressable>
+            );
+          })}
+          <P faint style={{ fontSize: 12.5 }}>Each section closes when its session starts. Race picks stay open until lights out — so you can pick after seeing qualifying.</P>
         </View>
       </View>
       <View style={{ paddingHorizontal: space(4), paddingBottom: space(4) }}>
@@ -242,3 +255,25 @@ function WeekendRow({ weekend, subtitle, icon }: { weekend: Weekend; subtitle: s
   );
 }
 
+
+/** What's next after this season: the opener, and when season picks open. */
+function NextSeason() {
+  const next = useNextSeason();
+  const cal = useCalendar(next.data?.id);
+  const picks = useSeasonQuestions(next.data?.id);
+  if (!next.data) return null;
+  const opener = cal.data?.[0];
+  const opens = picks.data?.[0]?.opens_at;
+  const first = opener?.sessions[0]?.scheduled_start;
+  const last = opener?.sessions[opener.sessions.length - 1]?.scheduled_start;
+  return (
+    <Card onPress={() => router.push('/season')} stripe={c.gold} style={{ gap: space(2) }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Tag label={`${next.data.name} season`} color={c.gold} />
+        <Ionicons name="chevron-forward" size={18} color={c.muted} />
+      </Row>
+      {opener ? <Strong style={{ fontSize: 16 }}>Starts {first ? day(first) : ''}{last && last !== first ? `–${day(last)}` : ''} · {opener.name}{opener.sprint ? ' (Sprint)' : ''}</Strong> : <Strong>Calendar coming soon</Strong>}
+      <P muted style={{ fontSize: 13 }}>{opens && Date.parse(opens) > Date.now() ? `Championship picks open ${day(opens)}, once the entry list is confirmed.` : 'Championship picks are open — call your champions.'}</P>
+    </Card>
+  );
+}

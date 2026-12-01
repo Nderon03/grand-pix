@@ -1,20 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshControl, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useCurrentSeason, useMyGroups, useMySeasonPicks, useSeasonQuestions, useSeasonSplit, useStandings, useSubmitSeasonPick } from '@/lib/data';
-import { Card, Chip, Disclaimer, Empty, ErrorText, Label, LoadError, Loading, P, Pill, Row, Screen, SectionHeader, Strong } from '@/components/ui';
+import { useCalendar, useCurrentSeason, useNextSeason, useMyGroups, useMySeasonPicks, useSeasonQuestions, useSeasonSplit, useStandings, useSubmitSeasonPick } from '@/lib/data';
+import { Card, Chip, Disclaimer, Empty, ErrorText, Label, LoadError, Loading, Mono, P, Pill, Row, Screen, SectionHeader, Segmented, Strong, Tag } from '@/components/ui';
 import { DriverPicker } from '@/components/DriverPicker';
 import { LightsCelebration } from '@/components/StartLights';
 import { useConfirm } from '@/components/Confirm';
 import { TimingTower } from '@/components/Broadcast';
 import { countdown, earlyBonus, when } from '@/lib/format';
-import type { SeasonOption, SeasonPick, SeasonQuestion } from '@/lib/types';
+import type { Season, SeasonOption, SeasonPick, SeasonQuestion, Weekend } from '@/lib/types';
+import { day } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
 
 export default function SeasonScreen() {
-  const season = useCurrentSeason();
+  const current = useCurrentSeason();
+  const next = useNextSeason();
+  const [which, setWhich] = useState<'current' | 'next'>('current');
+  const season = which === 'next' && next.data ? { ...next, data: next.data } : current;
   const qs = useSeasonQuestions(season.data?.id);
   const mine = useMySeasonPicks(season.data?.id);
   const groups = useMyGroups();
@@ -35,12 +39,19 @@ export default function SeasonScreen() {
 
   const list = qs.data ?? [];
   const locked = list.length > 0 && Date.parse(list[0].locks_at) <= now;
+  const opensLater = list.length > 0 && Date.parse(list[0].opens_at) > now;
   return (
     <Screen refreshControl={<RefreshControl refreshing={qs.isRefetching} onRefresh={() => { qs.refetch(); mine.refetch(); }} tintColor={c.primary} />}>
+      {next.data && current.data ? (
+        <Segmented<'current' | 'next'> value={which} onChange={setWhich} options={[{ value: 'current', label: `${current.data.name} season` }, { value: 'next', label: `${next.data.name} season` }]} />
+      ) : null}
+      <Calendar season={season.data} now={now} />
       <View style={{ gap: space(2) }}>
         <Label color={c.gold}>{season.data.name} season</Label>
         <Text style={{ fontFamily: font.displayHeavy, fontSize: 36, lineHeight: 38, color: c.text, textTransform: 'uppercase' }}>Season picks</Text>
-        {list.length && !locked ? (
+        {opensLater ? (
+          <P muted style={{ fontSize: 14 }}>Opens {when(list[0].opens_at)}, once the {season.data.name} entry list is confirmed. Pick once — it’s final — before the first race on {day(list[0].locks_at)}.</P>
+        ) : list.length && !locked ? (
           <P muted style={{ fontSize: 14 }}>Pick once — <Strong style={{ fontSize: 14 }}>it’s final</Strong>. The earlier you call it, the more it pays (up to ×1.5). Closes when the first race starts, {when(list[0].locks_at)}.</P>
         ) : locked ? (
           <P muted style={{ fontSize: 14 }}>Locked at the first race. Settled after the final round.</P>
@@ -56,9 +67,14 @@ export default function SeasonScreen() {
         </Row>
       ) : null}
 
-      {list.map((q) => <SeasonQuestionCard key={q.id} q={q} pick={mine.data?.find((p) => p.question_id === q.id)} seasonId={season.data!.id} now={now} league={league} />)}
+      {opensLater ? (
+        <Card style={{ gap: space(2) }}>
+          <Label>What you’ll call</Label>
+          {list.map((q) => <Row key={q.id} gap={2}><Ionicons name="trophy-outline" size={15} color={c.gold} /><Strong style={{ fontSize: 15 }}>{q.prompt}</Strong></Row>)}
+        </Card>
+      ) : list.map((q) => <SeasonQuestionCard key={q.id} q={q} pick={mine.data?.find((p) => p.question_id === q.id)} seasonId={season.data!.id} now={now} league={league} />)}
 
-      <Standings seasonId={season.data.id} league={league} />
+      {which === 'current' ? <Standings seasonId={season.data.id} league={league} /> : null}
       <Disclaimer />
     </Screen>
   );
@@ -170,6 +186,39 @@ function Standings({ seasonId, league }: { seasonId: string; league: string }) {
       <SectionHeader title="Championship" />
       {rows.length === 0 ? <P muted style={{ fontSize: 13.5 }}>The table fills in after the first qualifying session is scored.</P> : null}
       {rows.length ? <TimingTower rows={rows} me={userId} /> : null}
+    </View>
+  );
+}
+
+/** Every round of the season: done, this week, or coming up — with its dates. */
+function Calendar({ season, now }: { season: Season; now: number }) {
+  const cal = useCalendar(season.id);
+  const rounds = cal.data ?? [];
+  if (!rounds.length) return null;
+  const nextUp = rounds.find((w) => w.sessions.some((s) => Date.parse(s.ends_at) > now));
+  const state = (w: Weekend) => (w.status === 'settled' || w.sessions.every((s) => Date.parse(s.ends_at) <= now) ? 'done' : w === nextUp ? 'next' : 'later');
+  const known = rounds.length;
+  return (
+    <View style={{ gap: space(3) }}>
+      <SectionHeader title={`${season.name} calendar`} action={<Mono size={11.5} color={c.faint}>{known} ROUND{known === 1 ? '' : 'S'} LISTED</Mono>} />
+      <View style={{ backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+        {rounds.map((w, i) => {
+          const st = state(w);
+          const first = w.sessions[0]?.scheduled_start;
+          const last = w.sessions[w.sessions.length - 1]?.scheduled_start;
+          return (
+            <Pressable key={w.id} disabled={w.status === 'draft'} onPress={() => router.push(`/weekend/${w.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(3), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: st === 'next' ? 'rgba(232,65,44,0.10)' : 'transparent', opacity: st === 'done' ? 0.6 : 1 }}>
+              <Mono size={14} color={st === 'next' ? c.primary : c.muted} style={{ width: 30 }}>{`R${String(w.round).padStart(2, '0')}`}</Mono>
+              <View style={{ flex: 1 }}>
+                <Strong numberOfLines={1} style={{ fontSize: 14.5 }}>{w.name}</Strong>
+                <P faint style={{ fontSize: 12 }}>{first ? `${day(first)}${last && last !== first ? ` – ${day(last)}` : ''}` : ''}{w.sprint ? ' · Sprint weekend' : ''}</P>
+              </View>
+              {st === 'next' ? <Tag label={w.status === 'draft' ? 'Card soon' : 'This week'} color={c.primary} /> : st === 'done' ? <Ionicons name="flag" size={15} color={c.muted} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <P faint style={{ fontSize: 12.5 }}>Every round’s card opens on the Monday of race week. The rest of the calendar fills in here as soon as it’s published.</P>
     </View>
   );
 }

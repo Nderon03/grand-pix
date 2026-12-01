@@ -49,7 +49,10 @@ export async function q<T = unknown>(p: PromiseLike<{ data: unknown; error: unkn
 }
 
 export async function invoke<T = unknown>(name: string, body: Record<string, unknown>): Promise<T> {
-  if (isDemo) return { log: ['demo mode: the Autopilot runs on the real server'] } as T;
+  if (isDemo) {
+    if (body.demo_simulate) return { log: [(await import('@/demo/store')).simulateWeekend()] } as T;
+    return { log: ['demo mode: the Autopilot runs on the real server'] } as T;
+  }
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
     const ctx = (error as { context?: Response }).context;

@@ -316,3 +316,23 @@ export function useStandings(seasonId: string | undefined, weekendId: string | n
   const data = standings(rows.data ?? [], hidden, names.data ?? new Map(), seasonRows.data ?? []);
   return { data, hiddenSessions: hidden.size, isLoading: rows.isLoading || weekends.isLoading, isError: rows.isError, error: rows.error };
 }
+
+/** Every weekend of a season, including ones whose card isn't out yet (dates only). */
+export function useCalendar(seasonId: string | undefined) {
+  return useQuery({
+    queryKey: ['calendar', seasonId],
+    enabled: !!seasonId,
+    queryFn: async () => (await q<Weekend[]>(supabase.from('weekends').select('*, sessions(*)').eq('season_id', seasonId!).order('round')))
+      .filter((w) => !w.cancelled)
+      .map((w) => ({ ...w, sessions: [...(w.sessions ?? [])].sort((a, b) => Date.parse(a.scheduled_start) - Date.parse(b.scheduled_start)) })),
+  });
+}
+
+/** The season after the current one, once it exists (its calendar and season picks). */
+export function useNextSeason() {
+  const seasons = useSeasons();
+  const now = Date.now();
+  const list = seasons.data ?? [];
+  const i = list.findIndex((s) => Date.parse(s.ends_at) > now);
+  return { ...seasons, data: i >= 0 ? list[i + 1] : undefined };
+}

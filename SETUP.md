@@ -11,7 +11,9 @@ npm install
 npm run demo
 ```
 
-Opens the whole app in your browser on made-up data (drivers and teams are fictional).
+Opens the whole app in your browser: the real 2026 grid and the Abu Dhabi finale, with made-up
+players. To see the results screens, go to Garage → Race control → **Simulate the weekend**
+(a made-up result, labelled SIMULATED; reloading the page resets the demo).
 
 ## 1. Check the data sources from your computer (5 minutes)
 
@@ -26,6 +28,15 @@ npm run check:sources -- 2026 20   # any finished round
 It prints every question with what each source says and what the game would settle on.
 Compare a few lines with the real results. Anything wrong, or anything marked
 "→ admin" that should have settled on its own: send me the line and I'll fix the reader.
+
+Then check the OUTSIDE LINE trivia answers against the F1 history database (the second source):
+
+```bash
+npm run bank:verify
+```
+
+Every line should be ✓. Anything ✗ stays out of the daily game until it's fixed; the Autopilot runs
+the same check every day once it's set up.
 
 ## 2. Supabase (15 minutes)
 

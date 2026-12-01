@@ -13,10 +13,10 @@ const page = async (browser, size, html) => {
 const browser = await chromium.launch();
 const jobs = [
   ['assets/icon.png', 1024, `<div style="width:1024px;height:1024px">${square.replace('<svg ', '<svg width="1024" height="1024" ')}</div>`, false],
-  ['assets/favicon.png', 48, `<div style="width:48px;height:48px">${mark.replace('<svg ', '<svg width="48" height="48" ')}</div>`, true],
+  ['assets/favicon.png', 48, `<div style="width:48px;height:48px;display:flex;align-items:center">${mark.replace('<svg ', '<svg width="48" height="44" ')}</div>`, true],
   // Android crops the outer third: keep the mark inside the safe zone
-  ['assets/android-icon-foreground.png', 1024, `<div style="width:1024px;height:1024px;display:flex;align-items:center;justify-content:center">${mark.replace('<svg ', '<svg width="600" height="600" ')}</div>`, true],
-  ['assets/splash-icon.png', 512, `<div style="width:512px;height:512px">${mark.replace('<svg ', '<svg width="512" height="512" ')}</div>`, true],
+  ['assets/android-icon-foreground.png', 1024, `<div style="width:1024px;height:1024px;display:flex;align-items:center;justify-content:center">${mark.replace('<svg ', '<svg width="640" height="582" ')}</div>`, true],
+  ['assets/splash-icon.png', 512, `<div style="width:512px;height:512px;display:flex;align-items:center">${mark.replace('<svg ', '<svg width="512" height="465" ')}</div>`, true],
 ];
 for (const [out, size, html, transparent] of jobs) {
   const p = await page(browser, size, html);

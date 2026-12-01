@@ -8,7 +8,9 @@ export interface SessionRow {
 }
 export interface Weekend {
   id: string; season_id: string; round: number; name: string; sprint: boolean; status: 'draft' | 'published' | 'settled';
-  cancelled: boolean; sessions: SessionRow[];
+  cancelled: boolean; sessions: SessionRow[]; circuit?: string | null;
+  /** demo only: results made up by "Simulate the weekend" */
+  simulated?: boolean;
 }
 export interface OptionRow { id: string; question_id: string; key: string; label: string; points: number; push_penalty: number; sort: number }
 export interface QuestionRow {

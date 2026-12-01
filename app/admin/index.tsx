@@ -12,6 +12,7 @@ import { Button, Card, Empty, ErrorText, Label, LoadError, Loading, Mono, P, Row
 import { DriverPicker } from '@/components/DriverPicker';
 import { useConfirm } from '@/components/Confirm';
 import { useAuth } from '@/providers/AuthProvider';
+import { isDemo } from '@/lib/env';
 import { countdown, when } from '@/lib/format';
 import { sectionLabel } from '@/lib/weekend';
 import type { OptionRow, QuestionRow, SessionRow } from '@/lib/types';
@@ -24,6 +25,7 @@ export default function Admin() {
   if (!profile?.is_admin) return <Screen><Empty icon="lock-closed-outline" title="Admins only" /></Screen>;
   return (
     <Screen>
+      {isDemo ? <DemoTools /> : null}
       <AutopilotHealth />
       <Queue />
       <BankStatus />
@@ -170,5 +172,21 @@ function BankStatus() {
         {!out.length && rows.length ? <P style={{ fontSize: 13, color: c.good }}>All questions agree.</P> : null}
       </Card>
     </View>
+  );
+}
+
+/** Demo only: play out this weekend with a made-up result, to preview the results screens. */
+function DemoTools() {
+  const qc = useQueryClient();
+  const sim = useMutation({ mutationFn: () => invoke<{ log: string[] }>('autopilot', { demo_simulate: true }), onSettled: () => qc.invalidateQueries() });
+  return (
+    <Card tone="gold" style={{ gap: space(2) }}>
+      <Tag label="Demo" color={c.gold} />
+      <Strong>Simulate the weekend</Strong>
+      <P muted style={{ fontSize: 13 }}>Plays out Abu Dhabi with a made-up result (labelled SIMULATED), so you can see results, points, the recap card and the standings. Nothing real is changed.</P>
+      <Button small variant="gold" icon="play-forward" title="Simulate the weekend" loading={sim.isPending} onPress={() => sim.mutate()} />
+      {sim.data ? <Mono size={11.5} color={c.good}>{sim.data.log.join(' ').toUpperCase()}</Mono> : null}
+      <ErrorText error={sim.error} />
+    </Card>
   );
 }

@@ -66,7 +66,15 @@ export default function WeekendScreen() {
         </Row>
       </View>
 
+      {w.simulated ? (
+        <Card tone="gold" style={{ padding: space(3), gap: 2 }}>
+          <Tag label="Simulated" color={c.gold} />
+          <P style={{ fontSize: 13.5 }}>Demo only: this result is made up so you can see the results screens. It is not the real race.</P>
+        </Card>
+      ) : null}
+
       <SectionTabs weekend={w} questions={qs} picks={picks} current={session?.id} now={now} onChange={(sid) => { buzz(); setSectionId(sid); }} />
+      {w.status === 'published' ? <P muted style={{ fontSize: 13 }}>Tap a section above. Answer each question, then <Strong style={{ fontSize: 13 }}>Confirm</Strong> — the lights go green. Each section locks when its session starts.</P> : null}
 
       {session ? <SectionView key={session.id} weekend={w} session={session} questions={qs} picks={picks} now={now} onSelect={setSectionId} /> : null}
       <Disclaimer />

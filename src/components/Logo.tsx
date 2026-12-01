@@ -1,37 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Text, View } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { Path, Polygon, Rect } from 'react-native-svg';
 import { c, font } from '@/theme/tokens';
 
 /**
- * The mark: a red tile with a chequered X — the X of PIX, made of flag squares.
- * Same drawing as the app icon. No real-world logos, no car liveries.
+ * The mark: a slanted red race badge with a bold italic P (for PIX), speed lines streaming in
+ * behind it and a chequered corner. Original artwork — no F1 or team logos. Same drawing as the
+ * app icon (assets/brand/mark.svg).
  */
-export function PixMark({ size = 32, tile = c.primary }: { size?: number; tile?: string }) {
-  const n = 7; // squares along each diagonal
-  const cell = 100 / (n + 2);
-  const squares: { x: number; y: number; light: boolean }[] = [];
-  for (let i = 0; i < n; i++) {
-    const p = cell * (i + 1);
-    squares.push({ x: p, y: p, light: i % 2 === 0 });
-    if (i !== Math.floor(n / 2)) squares.push({ x: 100 - p - cell, y: p, light: i % 2 === 0 });
-  }
+export function PixMark({ size = 32, tile = c.primary, onDark = true }: { size?: number; tile?: string; onDark?: boolean }) {
+  const fg = '#FFFFFF';
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Rect x="0" y="0" width="100" height="100" rx="22" fill={tile} />
-      {squares.map((s, i) => <Rect key={i} x={s.x} y={s.y} width={cell} height={cell} fill={s.light ? '#FFFFFF' : c.bg} />)}
+    <Svg width={size * 1.1} height={size} viewBox="0 0 110 100">
+      <Polygon points="40,14 106,14 92,86 26,86" fill={tile} />
+      <Polygon points="12,34 32,34 30,41 10,41" fill={tile} />
+      <Polygon points="6,50 28,50 26,57 4,57" fill={tile} opacity={0.7} />
+      <Polygon points="0,66 24,66 22,73 0,73" fill={tile} opacity={onDark ? 0.45 : 0.6} />
+      <Polygon points="54,24 68,24 57,76 43,76" fill={fg} />
+      <Path d="M63,30 H80 C96,30 94,56 76,56 H55" stroke={fg} strokeWidth={12} fill="none" />
+      <Rect x={76} y={66} width={5} height={5} fill={fg} />
+      <Rect x={86} y={66} width={5} height={5} fill={fg} />
+      <Rect x={81} y={71} width={5} height={5} fill={fg} />
+      <Rect x={71} y={71} width={5} height={5} fill={fg} />
     </Svg>
   );
 }
 
-/** Mark + wordmark. "PIX" in racing red. `bracket` shows the logo form GRAND P(R)IX. */
+/** Mark + italic wordmark, "PIX" in racing red. `bracket` shows the logo form GRAND P(R)IX. */
 export function Logo({ size = 28, bracket = false }: { size?: number; bracket?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.4 }}>
-      <PixMark size={size} />
-      <Text style={{ fontFamily: font.displayHeavy, fontSize: size * 1.05, color: c.text, letterSpacing: 0.5 }}>
-        GRAND <Text style={{ color: c.primary }}>P{bracket ? <Text style={{ color: c.faint }}>(R)</Text> : null}IX</Text>
-      </Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3 }}>
+      <PixMark size={size * 1.1} />
+      <View style={{ transform: [{ skewX: '-10deg' }] }}>
+        <Text style={{ fontFamily: font.displayHeavy, fontSize: size * 1.05, color: c.text, letterSpacing: -0.3 }}>
+          GRAND <Text style={{ color: c.primary }}>P{bracket ? <Text style={{ color: c.faint }}>(R)</Text> : null}IX</Text>
+        </Text>
+      </View>
     </View>
   );
 }

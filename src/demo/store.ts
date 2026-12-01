@@ -1,14 +1,17 @@
 /**
  * DEMO MODE (EXPO_PUBLIC_DEMO=1): the whole app runs against an in-memory copy of the database, so
- * it can be tried and screenshotted before a Supabase project exists. Nothing leaves the device.
+ * it can be tried before a Supabase project exists. Nothing leaves the device.
  *
- * The data is built with the real game engine: cards from the templates, and the finished weekend
- * scored by the real settle function. Drivers and teams are made up.
+ * Real F1, made-up players: the 2026 grid (11 teams, 22 drivers), the 2026 finale in Abu Dhabi
+ * (4–6 December) as this weekend's card, and the 2027 season opener in Bahrain (12–14 March 2027).
+ * No real race results are invented: the demo has none until you press "Simulate the weekend" in
+ * Race control, and anything simulated is labelled SIMULATED everywhere it shows.
  */
 import { buildSeasonQuestions, buildWeekendCard, scoringSection, type WeekendDef } from '@game/templates.ts';
-import { settleSection, reportsFromSource, type StoredQuestion } from '@game/settle.ts';
+import { reportsFromSource, settleSection, type StoredQuestion } from '@game/settle.ts';
 import type { ClassifiedRow, WeekendData } from '@game/rules.ts';
 import type { Driver, Section, Team } from '@game/types.ts';
+import { QUESTIONS } from '@/outsideline/bank';
 
 type Row = Record<string, unknown>;
 export const ME = '00000000-0000-4000-8000-000000000001';
@@ -18,142 +21,183 @@ const iso = (ms: number) => new Date(ms).toISOString();
 let n = 0;
 const id = () => `00000000-0000-4000-9000-${String(++n).padStart(12, '0')}`;
 
+// ── the 2026 grid (FIA entry list) ─────────────────────────────────────────────────────────────
 const TEAMS: Team[] = [
-  ['apex', 'Apex Racing'], ['vortex', 'Vortex GP'], ['meridian', 'Meridian'], ['kestrel', 'Kestrel'], ['halcyon', 'Halcyon Motorsport'],
-  ['ironbark', 'Ironbark'], ['solent', 'Solent Racing'], ['quasar', 'Quasar'], ['tundra', 'Tundra F1 Team'], ['lumen', 'Lumen'], ['corsa', 'Corsa Nova'],
+  ['mclaren', 'McLaren'], ['mercedes', 'Mercedes'], ['red_bull', 'Red Bull Racing'], ['ferrari', 'Ferrari'], ['williams', 'Williams'],
+  ['rb', 'Racing Bulls'], ['aston_martin', 'Aston Martin'], ['haas', 'Haas'], ['audi', 'Audi'], ['alpine', 'Alpine'], ['cadillac', 'Cadillac'],
 ].map(([i, name]) => ({ id: i, name }));
-const NAMES = [
-  'Alex Moreau', 'Kai Lindqvist', 'Mateo Ruiz', 'Jonah Pike', 'Theo Varga', 'Luca Benedetti', 'Sam Okafor', 'Ivan Petrov', 'Oscar Hale', 'Ren Takeda', 'Felix Brandt',
-  'Noah Castell', 'Leo Duarte', 'Max Arden', 'Emil Strand', 'Rafa Quinn', 'Jules Marchand', 'Niko Salo', 'Dante Rossi', 'Hugo Weller', 'Aaron Blake', 'Yuki Hayashi',
+const GRID: [string, string, string][] = [
+  ['norris', 'Lando Norris', 'mclaren'], ['piastri', 'Oscar Piastri', 'mclaren'],
+  ['russell', 'George Russell', 'mercedes'], ['antonelli', 'Kimi Antonelli', 'mercedes'],
+  ['max_verstappen', 'Max Verstappen', 'red_bull'], ['hadjar', 'Isack Hadjar', 'red_bull'],
+  ['leclerc', 'Charles Leclerc', 'ferrari'], ['hamilton', 'Lewis Hamilton', 'ferrari'],
+  ['albon', 'Alexander Albon', 'williams'], ['sainz', 'Carlos Sainz', 'williams'],
+  ['lawson', 'Liam Lawson', 'rb'], ['arvid_lindblad', 'Arvid Lindblad', 'rb'],
+  ['alonso', 'Fernando Alonso', 'aston_martin'], ['stroll', 'Lance Stroll', 'aston_martin'],
+  ['ocon', 'Esteban Ocon', 'haas'], ['bearman', 'Oliver Bearman', 'haas'],
+  ['hulkenberg', 'Nico Hülkenberg', 'audi'], ['bortoleto', 'Gabriel Bortoleto', 'audi'],
+  ['gasly', 'Pierre Gasly', 'alpine'], ['colapinto', 'Franco Colapinto', 'alpine'],
+  ['perez', 'Sergio Pérez', 'cadillac'], ['bottas', 'Valtteri Bottas', 'cadillac'],
 ];
-const DRIVERS: Driver[] = NAMES.map((name, i) => ({ id: name.toLowerCase().replace(/ /g, '_'), name, teamId: TEAMS[Math.floor(i / 2)].id }));
-const D = (i: number) => DRIVERS[i].id;
+const DRIVERS: Driver[] = GRID.map(([i, name, teamId]) => ({ id: i, name, teamId }));
 
 export const db: Record<string, Row[]> = {
   profiles: [], seasons: [], teams: [], drivers: [], weekends: [], weekend_entries: [], sessions: [], questions: [], options: [], picks: [],
   pick_confirmations: [], groups: [], memberships: [], scores: [], reveals: [], season_questions: [], season_options: [], season_picks: [], season_scores: [],
+  autopilot_runs: [],
 };
 
+// ── made-up players ──────────────────────────────────────────────────────────────────────────
 const FRIENDS = [ME, ...['Priya', 'Tom', 'Zara', 'Marco', 'Lena'].map(() => id())];
 ['You', 'Priya', 'Tom', 'Zara', 'Marco', 'Lena'].forEach((name, i) => {
   db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: i === 0, spoiler_free: true, push_token: null, name_set: true });
 });
-const SEASON = id();
-db.seasons.push({ id: SEASON, year: 2027, name: '2027', starts_at: iso(NOW - 30 * 24 * H), ends_at: iso(NOW + 300 * 24 * H) });
-TEAMS.forEach((t) => db.teams.push({ ...t }));
-DRIVERS.forEach((d) => db.drivers.push({ id: d.id, name: d.name, aliases: [], number: null }));
 const GROUP = id();
-db.groups.push({ id: GROUP, name: 'The Pit Wall', invite_code: 'PITW4L', created_by: ME, created_at: iso(NOW - 20 * 24 * H) });
-FRIENDS.forEach((u, i) => db.memberships.push({ group_id: GROUP, user_id: u, role: i === 0 ? 'owner' : 'member', joined_at: iso(NOW - 20 * 24 * H), left_at: null }));
+db.groups.push({ id: GROUP, name: 'The Pit Wall', invite_code: 'PITW4L', created_by: ME, created_at: '2026-02-20T12:00:00Z' });
+FRIENDS.forEach((u, i) => db.memberships.push({ group_id: GROUP, user_id: u, role: i === 0 ? 'owner' : 'member', joined_at: '2026-02-20T12:00:00Z', left_at: null }));
 
-function weekendDef(sprint: boolean): WeekendDef {
-  return { name: '', sprint, drivers: DRIVERS, teams: TEAMS, teammateBattles: [[D(0), D(1)], [D(4), D(5)]], q3Watch: [D(11)], q1Watch: [D(14), D(16), D(18), D(20)], topTenWatch: [D(9)] };
-}
+const S2026 = id();
+const S2027 = id();
+db.seasons.push({ id: S2026, year: 2026, name: '2026', starts_at: '2026-03-06T00:00:00Z', ends_at: '2026-12-07T00:00:00Z' });
+db.seasons.push({ id: S2027, year: 2027, name: '2027', starts_at: '2027-03-12T00:00:00Z', ends_at: '2027-12-13T00:00:00Z' });
+TEAMS.forEach((t) => db.teams.push({ ...t }));
+DRIVERS.forEach((d) => db.drivers.push({ id: d.id, name: d.name, aliases: [], number: null, code: null }));
 
-/** Write a Weekend Card into the store. `starts` = hours from now for each section. */
-function addWeekend(round: number, name: string, sprint: boolean, starts: Partial<Record<Section, number>>) {
+/** A weekend and its sessions; with `card`, its Weekend Card too. */
+function addWeekend(seasonId: string, round: number, name: string, circuit: string, sprint: boolean, sessions: Partial<Record<Section, string>>, card?: Omit<WeekendDef, 'name' | 'sprint' | 'drivers' | 'teams'>) {
   const wid = id();
-  db.weekends.push({ id: wid, season_id: SEASON, round, name, sprint, status: 'published', cancelled: false, cancel_reason: null, auto_key: null });
-  DRIVERS.forEach((d) => db.weekend_entries.push({ weekend_id: wid, driver_id: d.id, team_id: d.teamId }));
+  db.weekends.push({ id: wid, season_id: seasonId, round, name, circuit, sprint, status: card ? 'published' : 'draft', cancelled: false, cancel_reason: null, auto_key: null, simulated: false });
   const sessionIds = {} as Record<Section, string>;
-  for (const [kind, h] of Object.entries(starts) as [Section, number][]) {
+  const ends: Record<Section, number> = { sprint_qualifying: 50, sprint: 45, qualifying: 65, race: 120 };
+  for (const [kind, start] of Object.entries(sessions) as [Section, string][]) {
     const sid = id();
     sessionIds[kind] = sid;
-    db.sessions.push({ id: sid, weekend_id: wid, kind, scheduled_start: iso(NOW + h * H), moved_start: null, locked_early_at: null, locks_at: iso(NOW + h * H), ends_at: iso(NOW + (h + 1.5) * H), status: 'open', cancelled: false, settled_at: null });
+    db.sessions.push({ id: sid, weekend_id: wid, kind, scheduled_start: start, moved_start: null, locked_early_at: null, locks_at: start, ends_at: iso(Date.parse(start) + ends[kind] * 60_000), status: 'open', cancelled: false, settled_at: null });
   }
   const stored: StoredQuestion[] = [];
-  buildWeekendCard({ ...weekendDef(sprint), name }).forEach((def, sort) => {
-    const qid = id();
-    const optionIds: Record<string, string> = {};
-    db.questions.push({
-      id: qid, weekend_id: wid, session_id: sessionIds[def.section], scored_session_id: sessionIds[scoringSection(def)], key: def.key, kind: def.kind, prompt: def.prompt, sort,
-      pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect, picks_allowed: def.picks ?? 1,
-      ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend, status: 'open', correct_option_ids: [], void_option_ids: [], void_reason: null,
+  if (card) {
+    DRIVERS.forEach((d) => db.weekend_entries.push({ weekend_id: wid, driver_id: d.id, team_id: d.teamId }));
+    buildWeekendCard({ ...card, name, sprint, drivers: DRIVERS, teams: TEAMS }).forEach((def, sort) => {
+      const qid = id();
+      const optionIds: Record<string, string> = {};
+      db.questions.push({
+        id: qid, weekend_id: wid, session_id: sessionIds[def.section], scored_session_id: sessionIds[scoringSection(def)], key: def.key, kind: def.kind, prompt: def.prompt, sort,
+        pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect, picks_allowed: def.picks ?? 1,
+        ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend, status: 'open', correct_option_ids: [], void_option_ids: [], void_reason: null,
+        needs_admin: false,
+      });
+      def.options.forEach((o, i) => {
+        const oid = id();
+        optionIds[o.key] = oid;
+        db.options.push({ id: oid, question_id: qid, key: o.key, label: o.label, points: o.points, push_penalty: o.pushPenalty, sort: i });
+      });
+      stored.push({ id: qid, def, optionIds, locksAt: sessions[def.section]! });
     });
-    def.options.forEach((o, i) => {
-      const oid = id();
-      optionIds[o.key] = oid;
-      db.options.push({ id: oid, question_id: qid, key: o.key, label: o.label, points: o.points, push_penalty: o.pushPenalty, sort: i });
-    });
-    stored.push({ id: qid, def, optionIds, locksAt: iso(NOW + starts[def.section]! * H) });
-  });
+  }
   return { wid, sessionIds, stored };
 }
 
-// ── Round 1: finished and scored by the real engine ─────────────────────────────────────────
-{
-  const r1 = addWeekend(1, 'Desert Grand Prix', false, { qualifying: -9 * 24, race: -8 * 24 });
-  const order = DRIVERS.map((d) => d.id);
-  const quali: ClassifiedRow[] = order.map((driverId, i) => ({ driverId, position: i + 1, status: 'finished', q3Ms: i < 10 ? 89_000 + i * 140 : null }));
-  const raceOrder = [D(2), D(0), D(4), ...order.filter((x) => ![D(2), D(0), D(4)].includes(x))];
-  const race: ClassifiedRow[] = raceOrder.map((driverId, i) => ({
-    driverId, position: i + 1, status: i >= 19 ? 'dnf' : 'finished', grid: order.indexOf(driverId) + 1,
-    retiredLap: i >= 19 ? 10 + i : null, bestLapMs: 93_000 + ((i * 7) % 22) * 41, // all different, so fastest lap is never a tie
-  }));
-  const data: WeekendData = {
-    qualifying: { classification: quali },
-    race: { classification: race, raceControl: [{ at: 't', category: 'SafetyCar', message: 'SAFETY CAR DEPLOYED' }], stints: [{ driverId: D(0), compound: 'MEDIUM', lapStart: 1, lapEnd: 57 }] },
-  };
-  // everyone picked (deterministically), you included
-  const rnd = (s: number) => { const x = Math.sin(s * 12.9898) * 43758.5453; return x - Math.floor(x); };
-  for (const [ui, u] of FRIENDS.entries()) {
-    const pushed = new Set<string>();
-    for (const q of r1.stored) {
-      const keys = q.def.options.map((o) => o.key);
-      const prefer = (k: string) => (keys.includes(k) ? k : keys[0]);
-      const choices = q.def.kind === 'podium' ? [D(0), D(2), D(4 + ui % 3)] : [rnd(ui * 31 + q.def.key.length) < 0.6 ? prefer(q.def.kind.includes('team') ? 'vortex' : D(ui % 3 === 0 ? 2 : 0)) : keys[Math.floor(rnd(ui + q.def.key.length * 7) * keys.length)]];
-      choices.forEach((k, si) => {
-        const push = !pushed.has(q.def.section) && q.def.pushable && rnd(ui * 3 + si + q.def.key.length) < 0.25;
-        if (push) pushed.add(q.def.section);
-        db.picks.push({ user_id: u, question_id: q.id, slot: si + 1, option_id: q.optionIds[k], weekend_id: r1.wid, session_id: r1.sessionIds[q.def.section], is_push: push, picked_at: iso(NOW - 10 * 24 * H + ui * 60_000) });
-      });
-    }
+// ── 2026, round 24: Abu Dhabi, the finale (this week) ───────────────────────────────────────────
+const finale = addWeekend(S2026, 24, 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', false,
+  { qualifying: '2026-12-05T14:00:00Z', race: '2026-12-06T13:00:00Z' },
+  { teammateBattles: [['leclerc', 'hamilton'], ['russell', 'antonelli']], q3Watch: ['alonso'], q1Watch: ['stroll', 'colapinto', 'bottas', 'perez'], topTenWatch: ['hadjar'] });
+// your friends have started: four have qualifying picks in, two have confirmed
+const rnd = (s: number) => { const x = Math.sin(s * 12.9898) * 43758.5453; return x - Math.floor(x); };
+for (const [ui, u] of FRIENDS.slice(1).entries()) {
+  for (const q of finale.stored.filter((x) => x.def.section === 'qualifying' && (x.def.picks ?? 1) === 1)) {
+    if (ui === 3) break;
+    const keys = Object.keys(q.optionIds);
+    db.picks.push({ user_id: u, question_id: q.id, slot: 1, option_id: q.optionIds[keys[Math.floor(rnd(ui * 17 + q.def.key.length) * keys.length)]], weekend_id: finale.wid, session_id: finale.sessionIds.qualifying, is_push: false, picked_at: iso(NOW - 20 * H) });
   }
-  for (const section of ['qualifying', 'race'] as Section[]) {
-    const qs = r1.stored.filter((q) => scoringSection(q.def) === section);
-    const reports = [
-      ...reportsFromSource('openf1', qs, data, (d) => DRIVERS.find((x) => x.id === d)?.teamId, iso(NOW)),
-      ...reportsFromSource('jolpica', qs, data, (d) => DRIVERS.find((x) => x.id === d)?.teamId, iso(NOW)),
-      ...qs.filter((q) => q.def.adminConfirmOnly).map((q) => ({ questionId: q.id, source: 'admin', answer: [q.optionIds[D(2)]], isAdmin: true, createdAt: iso(NOW) })),
-    ];
-    const picks = db.picks.filter((p) => qs.some((q) => q.id === p.question_id)).map((p) => ({ userId: p.user_id as string, questionId: p.question_id as string, optionId: p.option_id as string, isPush: p.is_push as boolean, slot: p.slot as number, pickedAt: p.picked_at as string }));
-    const out = settleSection({ questions: qs, reports, data, entryList: DRIVERS.map((d) => d.id), picks, groups: [{ groupId: GROUP, members: FRIENDS.map((userId) => ({ userId, joinedAt: iso(NOW - 20 * 24 * H) })) }], endsAt: iso(NOW - 8 * 24 * H), now: new Date() });
-    if (!out.complete) throw new Error(`demo data: ${section} did not settle (${out.blocked})`);
-    for (const o of out.outcomes) Object.assign(db.questions.find((q) => q.id === o.id)!, { status: o.state, correct_option_ids: o.correctOptionIds, void_option_ids: o.voidOptionIds });
-    for (const s of out.scores) {
-      db.scores.push({ session_id: r1.sessionIds[section], weekend_id: r1.wid, group_id: s.groupId, user_id: s.userId, points: s.points, correct: s.correct, bold_correct: s.boldCorrect, exact_podiums: s.exactPodiums, first_pick_at: s.firstPickAt, breakdown: s.picks });
-    }
-    Object.assign(db.sessions.find((x) => x.id === r1.sessionIds[section])!, { status: 'settled', settled_at: iso(NOW - 8 * 24 * H) });
-  }
-  db.weekends.find((w) => w.id === r1.wid)!.status = 'settled';
 }
+FRIENDS.slice(1, 3).forEach((u) => db.pick_confirmations.push({ user_id: u, session_id: finale.sessionIds.qualifying, confirmed_at: iso(NOW - 10 * H) }));
 
-// ── Round 2: this weekend — a sprint weekend, Sprint Qualifying already locked ─────────────────
-{
-  const r2 = addWeekend(2, 'Harbour City Grand Prix', true, { sprint_qualifying: -2, sprint: 20, qualifying: 26, race: 50 });
-  // your friends have started picking; two have confirmed the Sprint
-  for (const u of FRIENDS.slice(1)) {
-    for (const q of r2.stored.filter((x) => x.def.section === 'sprint_qualifying')) {
-      db.picks.push({ user_id: u, question_id: q.id, slot: 1, option_id: Object.values(q.optionIds)[FRIENDS.indexOf(u) % 3], weekend_id: r2.wid, session_id: r2.sessionIds.sprint_qualifying, is_push: false, picked_at: iso(NOW - 5 * H) });
-    }
-  }
-  FRIENDS.slice(1, 3).forEach((u) => db.pick_confirmations.push({ user_id: u, session_id: r2.sessionIds.sprint, confirmed_at: iso(NOW - H) }));
-  // the admin queue: Sprint Qualifying is only covered by one source, so its pole waits for a tap
-  const sqPole = r2.stored.find((q) => q.def.key === 'sq_pole')!;
-  Object.assign(db.questions.find((q) => q.id === sqPole.id)!, { needs_admin: true, needs_reason: 'Only one source so far after 6 hours', suggestion: [sqPole.optionIds[D(1)]] });
-}
+// ── 2027: the calendar has 24 rounds; the opener is Bahrain, 12–14 March, a sprint weekend ──────
+addWeekend(S2027, 1, 'Bahrain Grand Prix', 'Bahrain International Circuit', true,
+  { sprint_qualifying: '2027-03-12T15:30:00Z', sprint: '2027-03-13T11:00:00Z', qualifying: '2027-03-13T15:00:00Z', race: '2027-03-14T15:00:00Z' });
 
-// ── Round 3: next weekend, normal format ────────────────────────────────────────────────────
-addWeekend(3, 'Alpine Valley Grand Prix', false, { qualifying: 7 * 24 + 26, race: 7 * 24 + 50 });
-
-// ── Season picks: open, closing at the next race ────────────────────────────────────────────
+// ── season picks ─────────────────────────────────────────────────────────────────────────────
+// 2026: made before the season, locked since round 1 — settled a week after Abu Dhabi
 buildSeasonQuestions(DRIVERS, TEAMS).forEach((def, sort) => {
   const qid = id();
-  db.season_questions.push({ id: qid, season_id: SEASON, key: def.key, kind: def.kind, prompt: def.prompt, sort, opens_at: iso(NOW - 20 * 24 * H), locks_at: iso(NOW + 50 * H), status: 'open', correct_option_ids: [] });
+  db.season_questions.push({ id: qid, season_id: S2026, key: def.key, kind: def.kind, prompt: def.prompt, sort, opens_at: '2026-01-20T00:00:00Z', locks_at: '2026-03-08T04:00:00Z', status: 'open', correct_option_ids: [] });
+  const opts = def.options.map((o, i) => { const oid = id(); db.season_options.push({ id: oid, question_id: qid, key: o.key, label: o.label, points: o.points, sort: i }); return { oid, key: o.key }; });
+  FRIENDS.forEach((u, i) => {
+    const pick = def.key === 'wdc' ? ['norris', 'max_verstappen', 'russell', 'leclerc', 'piastri', 'antonelli'][i]
+      : def.key === 'wcc' ? ['mclaren', 'mercedes', 'mercedes', 'ferrari', 'mclaren', 'red_bull'][i]
+      : def.key === 'winners' ? ['4_5', '6_7', '4_5', '1_3', '6_7', '4_5'][i] : ['no', 'yes', 'no', 'no', 'yes', 'no'][i];
+    db.season_picks.push({ user_id: u, question_id: qid, option_id: opts.find((o) => o.key === pick)!.oid, season_id: S2026, picked_at: `2026-02-${String(10 + i).padStart(2, '0')}T12:00:00Z` });
+  });
+});
+// 2027: open once the 2027 entry list is confirmed (usually January), closing at the Bahrain race
+buildSeasonQuestions(DRIVERS, TEAMS).forEach((def, sort) => {
+  const qid = id();
+  db.season_questions.push({ id: qid, season_id: S2027, key: def.key, kind: def.kind, prompt: def.prompt, sort, opens_at: '2027-01-15T00:00:00Z', locks_at: '2027-03-14T15:00:00Z', status: 'open', correct_option_ids: [] });
   def.options.forEach((o, i) => db.season_options.push({ id: id(), question_id: qid, key: o.key, label: o.label, points: o.points, sort: i }));
 });
 
-db.autopilot_runs = [{ ran_at: iso(NOW - 6 * 60_000), ok: true, log: ['calendar 2027: 24 rounds', 'R2 sprint_qualifying: 1 question not settled yet', 'R3 Alpine Valley Grand Prix: card due Monday'] }];
+// The Pit Wall's 2026 game points so far (made-up players, 23 rounds of picks)
+const SO_FAR = [1840, 1975, 1702, 2031, 1655, 1888];
+for (const group of [null, GROUP]) {
+  FRIENDS.forEach((u, i) => db.season_scores.push({ season_id: S2026, group_id: group, user_id: u, points: SO_FAR[i], correct: Math.round(SO_FAR[i] / 14), bold_correct: 8 + i * 3, first_pick_at: '2026-02-20T12:00:00Z', breakdown: [] }));
+}
+
+// the OUTSIDE LINE bank as the admin sees it: every question checked against the history database
+db.ol_questions = QUESTIONS.map((q) => ({ key: q.key, active: true, verified_at: iso(NOW - 3 * H), verify_note: q.pending?.length ? `Pending until the season is final: ${q.pending.join(', ')}` : null }));
+
+db.autopilot_runs = [{ ran_at: iso(NOW - 6 * 60_000), ok: true, log: ['calendar 2026: 24 rounds', 'R24 Abu Dhabi Grand Prix: card built and published', 'calendar 2027: 24 rounds', 'bank check: 27/27 agree'] }];
+
+/**
+ * "Simulate the weekend" (Race control, demo only): play out Abu Dhabi with a made-up result so
+ * every results screen can be previewed. Everything it produces is labelled SIMULATED.
+ */
+export function simulateWeekend() {
+  const w = db.weekends.find((x) => x.id === finale.wid)!;
+  if (w.simulated) return 'already simulated';
+  const now = Date.now();
+  // everyone else fills in their card
+  for (const [ui, u] of FRIENDS.entries()) {
+    const pushed = new Set<string>();
+    for (const q of finale.stored) {
+      const keys = Object.keys(q.optionIds);
+      const mine = db.picks.filter((p) => p.user_id === u && p.question_id === q.id);
+      if (mine.length >= (q.def.picks ?? 1)) continue;
+      const choices = q.def.kind === 'podium' ? ['norris', 'max_verstappen', ['antonelli', 'piastri', 'russell'][ui % 3]] : [keys[Math.floor(rnd(ui * 31 + q.def.key.length * 3) * keys.length)]];
+      choices.forEach((k, si) => {
+        if (mine.some((p) => p.slot === si + 1)) return;
+        const push = !pushed.has(q.def.section) && q.def.pushable && rnd(ui * 3 + q.def.key.length) < 0.2 && !db.picks.some((p) => p.user_id === u && p.session_id === finale.sessionIds[q.def.section] && p.is_push);
+        if (push) pushed.add(q.def.section);
+        db.picks.push({ user_id: u, question_id: q.id, slot: si + 1, option_id: q.optionIds[k], weekend_id: finale.wid, session_id: finale.sessionIds[q.def.section], is_push: push, picked_at: iso(now - 60_000) });
+      });
+    }
+  }
+  // a made-up classification (SIMULATED — not a real result)
+  const order = ['max_verstappen', 'norris', 'antonelli', 'russell', 'piastri', 'leclerc', 'hamilton', 'hadjar', 'alonso', 'sainz', 'albon', 'gasly', 'lawson', 'bearman', 'ocon', 'hulkenberg', 'bortoleto', 'stroll', 'arvid_lindblad', 'colapinto', 'perez', 'bottas'];
+  const quali: ClassifiedRow[] = ['norris', 'max_verstappen', ...order.filter((x) => !['norris', 'max_verstappen'].includes(x))].map((driverId, i) => ({ driverId, position: i + 1, status: 'finished', q3Ms: i < 10 ? 82_600 + i * 110 : null }));
+  const race: ClassifiedRow[] = order.map((driverId, i) => ({
+    driverId, position: i + 1, status: i >= 20 ? 'dnf' : 'finished', grid: quali.find((q) => q.driverId === driverId)!.position,
+    retiredLap: i >= 20 ? 14 + i : null, bestLapMs: 86_400 + ((i * 7) % 22) * 37,
+  }));
+  const data: WeekendData = { qualifying: { classification: quali }, race: { classification: race, raceControl: [{ at: 't', category: 'SafetyCar', message: 'VIRTUAL SAFETY CAR DEPLOYED' }], stints: [{ driverId: 'norris', compound: 'MEDIUM', lapStart: 1, lapEnd: 58 }] } };
+  const teamOf = (d: string) => DRIVERS.find((x) => x.id === d)?.teamId;
+  for (const section of ['qualifying', 'race'] as Section[]) {
+    const s = db.sessions.find((x) => x.id === finale.sessionIds[section])!;
+    Object.assign(s, { locks_at: iso(now - 2 * H), ends_at: iso(now - 4 * H) }); // the real timetable stays as it is
+    const qs = finale.stored.filter((q) => scoringSection(q.def) === section).map((q) => ({ ...q, locksAt: iso(now - 2 * H) }));
+    const reports = [
+      ...reportsFromSource('openf1', qs, data, teamOf, iso(now)), ...reportsFromSource('jolpica', qs, data, teamOf, iso(now)),
+      ...qs.filter((q) => q.def.adminConfirmOnly).map((q) => ({ questionId: q.id, source: 'admin', answer: [q.optionIds.norris], isAdmin: true, createdAt: iso(now) })),
+    ];
+    const picks = db.picks.filter((p) => qs.some((q) => q.id === p.question_id)).map((p) => ({ userId: p.user_id as string, questionId: p.question_id as string, optionId: p.option_id as string, isPush: p.is_push as boolean, slot: p.slot as number, pickedAt: iso(now - 3 * H) }));
+    const out = settleSection({ questions: qs, reports, data, entryList: DRIVERS.map((d) => d.id), picks, groups: [{ groupId: GROUP, members: FRIENDS.map((userId) => ({ userId, joinedAt: '2026-02-20T12:00:00Z' })) }], endsAt: iso(now - 4 * H), now: new Date(now) });
+    if (!out.complete) throw new Error(`simulation: ${section} did not settle (${out.blocked})`);
+    for (const o of out.outcomes) Object.assign(db.questions.find((q) => q.id === o.id)!, { status: o.state, correct_option_ids: o.correctOptionIds, void_option_ids: o.voidOptionIds });
+    for (const sc of out.scores) db.scores.push({ session_id: s.id, weekend_id: finale.wid, group_id: sc.groupId, user_id: sc.userId, points: sc.points, correct: sc.correct, bold_correct: sc.boldCorrect, exact_podiums: sc.exactPodiums, first_pick_at: sc.firstPickAt, breakdown: sc.picks });
+    Object.assign(s, { status: 'settled', settled_at: iso(now) });
+  }
+  Object.assign(w, { status: 'settled', simulated: true });
+  return 'Abu Dhabi simulated (made-up result) — open the weekend to see the results screens';
+}
 
 export const demoSession = { access_token: 'demo', refresh_token: 'demo', expires_in: 3600, token_type: 'bearer', user: { id: ME, email: 'demo@grandpix.app' } };
 export { id as newId };
