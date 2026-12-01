@@ -11,7 +11,10 @@ describe('demo data', () => {
   });
   it('invents no race results: nothing is settled until the weekend is simulated', () => {
     expect(db.sessions.filter((s) => s.status === 'settled')).toHaveLength(0);
-    expect(db.scores).toHaveLength(0);
+    // the only scores are the made-up players' earlier game points, tied to no real session
+    const real = new Set(db.sessions.map((s) => s.id));
+    expect(db.scores.filter((r) => real.has(r.session_id as string))).toHaveLength(0);
+    expect(db.scores.every((r) => String(r.session_id).startsWith('past-'))).toBe(true);
   });
   it('next season is listed (Bahrain opener) without a card yet', () => {
     const b = db.weekends.find((x) => x.name === 'Bahrain Grand Prix')!;
