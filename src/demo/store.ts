@@ -44,7 +44,7 @@ const DRIVERS: Driver[] = GRID.map(([i, name, teamId]) => ({ id: i, name, teamId
 export const db: Record<string, Row[]> = {
   profiles: [], seasons: [], teams: [], drivers: [], weekends: [], weekend_entries: [], sessions: [], questions: [], options: [], picks: [],
   pick_confirmations: [], groups: [], memberships: [], scores: [], reveals: [], season_questions: [], season_options: [], season_picks: [], season_scores: [],
-  autopilot_runs: [],
+  autopilot_runs: [], friendships: [],
 };
 
 // ── made-up players ──────────────────────────────────────────────────────────────────────────
@@ -64,6 +64,12 @@ FRIENDS.forEach((u, i) => {
     if (i === 0) db.reveals.push({ user_id: ME, session_id: sid, revealed_at: '2026-03-01T12:00:00Z' });
   }
 });
+
+// Priya is already a friend; Zara has sent you a request
+for (const [other, status, by] of [[FRIENDS[1], 'accepted', FRIENDS[1]], [FRIENDS[3], 'pending', FRIENDS[3]]] as const) {
+  const [ua, ub] = [ME, other].sort();
+  db.friendships.push({ user_a: ua, user_b: ub, requested_by: by, status });
+}
 
 const GROUP = id();
 db.groups.push({ id: GROUP, name: 'The Pit Wall', invite_code: 'PITW4L', created_by: ME, created_at: '2026-02-20T12:00:00Z' });

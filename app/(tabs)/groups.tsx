@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMyGroups } from '@/lib/data';
+import { useFriendships, useMyGroups } from '@/lib/data';
 import { rpc } from '@/lib/api';
 import { Avatar, Button, Card, Empty, ErrorText, Input, LoadError, Loading, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import type { Group } from '@/lib/types';
@@ -36,6 +36,7 @@ export default function Groups() {
   const list = groups.data ?? [];
   return (
     <Screen>
+      <FriendsEntry />
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Your groups" />
         {list.length === 0 ? <Empty icon="people-outline" title="No groups yet" body="Make one for your group chat and send the link — or join with a code below." /> : null}
@@ -79,5 +80,22 @@ export default function Groups() {
         <P faint style={{ fontSize: 12.5, textAlign: 'center' }}>You pick once per weekend — your picks count in every group you’re in.</P>
       </View>
     </Screen>
+  );
+}
+
+/** Friends: one tap to the list, with how many requests are waiting. */
+function FriendsEntry() {
+  const fs = useFriendships();
+  const f = fs.data;
+  const waiting = f?.incoming.length ?? 0;
+  return (
+    <Card onPress={() => router.push('/friends')} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+      <Ionicons name="people-circle-outline" size={28} color={c.primary} />
+      <View style={{ flex: 1 }}>
+        <Strong>Friends</Strong>
+        <P muted style={{ fontSize: 12.5 }}>{waiting ? `${waiting} request${waiting > 1 ? 's' : ''} waiting` : f?.friends.length ? `${f.friends.length} friend${f.friends.length > 1 ? 's' : ''} · see how you stack up` : 'Find people and add them'}</P>
+      </View>
+      {waiting ? <View style={{ backgroundColor: c.primary, borderRadius: 999, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><P style={{ fontSize: 12, color: '#fff' }}>{waiting}</P></View> : <Ionicons name="chevron-forward" size={16} color={c.faint} />}
+    </Card>
   );
 }

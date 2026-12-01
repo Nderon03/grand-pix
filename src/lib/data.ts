@@ -422,3 +422,61 @@ export function useCareer(userId: string | undefined) {
 export function useAllDrivers() {
   return useQuery({ queryKey: ['all-drivers'], staleTime: 3_600_000, queryFn: () => q<{ id: string; name: string; number: number | null }[]>(supabase.from('drivers').select('id, name, number').order('name')) });
 }
+
+// ── Friends ───────────────────────────────────────────────────────────────────────────────────
+export interface Friendships { friends: string[]; incoming: string[]; outgoing: string[] }
+
+/** Your friends, requests waiting for you, and requests you've sent. */
+export function useFriendships() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: ['friendships', userId],
+    enabled: !!userId,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<Friendships> => {
+      const rows = await q<{ user_a: string; user_b: string; requested_by: string; status: string }[]>(supabase.from('friendships').select('user_a, user_b, requested_by, status'));
+      const other = (r: { user_a: string; user_b: string }) => (r.user_a === userId ? r.user_b : r.user_a);
+      return {
+        friends: rows.filter((r) => r.status === 'accepted').map(other),
+        incoming: rows.filter((r) => r.status === 'pending' && r.requested_by !== userId).map(other),
+        outgoing: rows.filter((r) => r.status === 'pending' && r.requested_by === userId).map(other),
+      };
+    },
+  });
+}
+
+export function useFriendAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { action: 'request' | 'accept' | 'decline' | 'remove'; user: string }) =>
+      v.action === 'request' ? rpc('friend_request', { p_user: v.user })
+        : v.action === 'remove' ? rpc('friend_remove', { p_user: v.user })
+        : rpc('friend_respond', { p_user: v.user, p_accept: v.action === 'accept' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['friendships'] }),
+  });
+}
+
+/** Names for a list of players. */
+export function useNames(ids: string[]) {
+  const key = [...ids].sort().join(',');
+  return useQuery({
+    queryKey: ['names-of', key],
+    enabled: ids.length > 0,
+    queryFn: () => q<{ id: string; display_name: string; username: string; livery: string | null; helmet: string | null }[]>(
+      supabase.from('profiles').select('id, display_name, username, livery, helmet').in('id', ids),
+    ),
+  });
+}
+
+/** Find someone to add, by username or name. */
+export function useFindDrivers(term: string) {
+  const { userId } = useAuth();
+  const t = term.trim().replace(/[^\p{L}\p{N} .'_-]/gu, '').slice(0, 30);
+  return useQuery({
+    queryKey: ['find-drivers', t],
+    enabled: t.length >= 2,
+    queryFn: () => q<{ id: string; display_name: string; username: string }[]>(
+      supabase.from('profiles').select('id, display_name, username').or(`username.ilike.%${t}%,display_name.ilike.%${t}%`).neq('id', userId!).limit(8),
+    ),
+  });
+}

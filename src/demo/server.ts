@@ -23,7 +23,14 @@ function filterRows(table: string, params: URLSearchParams): Row[] {
     else if (op === 'gt') rows = rows.filter((r) => String(r[col]) > val);
     else if (op === 'in') { const set = new Set(val.replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''))); rows = rows.filter((r) => set.has(String(r[col]))); }
     else if (op === 'is' && val === 'null') rows = rows.filter((r) => r[col] === null || r[col] === undefined);
+    else if (op === 'neq') rows = rows.filter((r) => String(r[col]) !== val);
+    else if (col === 'or') {
+      // only the friend search uses it: name.ilike.%x%,display_name.ilike.%x%
+      const term = (raw.match(/ilike\.%([^%]*)%/)?.[1] ?? '').toLowerCase();
+      rows = rows.filter((r) => String(r.username ?? '').toLowerCase().includes(term) || String(r.display_name ?? '').toLowerCase().includes(term));
+    }
   }
+  if (table === 'friendships') rows = rows.filter((r) => r.user_a === ME || r.user_b === ME);
   // what RLS would hide: drafts, other people's picks before the lock
   if (table === 'picks') rows = rows.filter((r) => r.user_id === ME || locked(r.session_id));
   if (table === 'season_picks') rows = rows.filter((r) => r.user_id === ME || Date.parse(db.season_questions.find((q) => q.id === r.question_id)!.locks_at as string) <= now());
@@ -87,6 +94,17 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
   await new Promise((r) => setTimeout(r, 150));
   if (fn.startsWith('ol_')) return olRpc(fn, a);
   switch (fn) {
+    case 'friend_request':
+    case 'friend_respond':
+    case 'friend_remove': {
+      const other = a.p_user as string;
+      const [ua, ub] = [ME, other].sort();
+      const f = db.friendships.find((x) => x.user_a === ua && x.user_b === ub);
+      if (fn === 'friend_remove' || (fn === 'friend_respond' && !a.p_accept)) { db.friendships = db.friendships.filter((x) => x !== f); return null; }
+      if (f) { if (fn === 'friend_respond' || f.requested_by !== ME) f.status = 'accepted'; return f.status === 'accepted' ? 'friends' : 'requested'; }
+      if (fn === 'friend_request') db.friendships.push({ user_a: ua, user_b: ub, requested_by: ME, status: 'pending' });
+      return 'requested';
+    }
     case 'submit_pick': {
       const q = db.questions.find((x) => x.id === a.p_question)!;
       if (locked(q.session_id)) fail('parc_ferme');

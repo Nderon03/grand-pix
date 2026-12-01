@@ -4,10 +4,10 @@
  * and how you've done against them. All worked out from settled scores, Spoiler Shield respected.
  */
 import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useAllDrivers, useCareer, useDriverProfile, useMyScores, useSpoilerSafe } from '@/lib/data';
+import { useFriendAction, useFriendships, useAllDrivers, useCareer, useDriverProfile, useMyScores, useSpoilerSafe } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { DriverCard } from '@/components/DriverCard';
 import { Button } from '@/components/ui';
@@ -42,6 +42,8 @@ export default function DriverProfile() {
   }, [theirs]);
   const h2h = me ? null : headToHead(mine, theirs);
   const drivers = useAllDrivers();
+  const fs = useFriendships();
+  const act = useFriendAction();
   const [width, setWidth] = useState(0);
 
   if (driver.isLoading) return <Loading />;
@@ -70,7 +72,15 @@ export default function DriverProfile() {
           />
         ) : null}
       </View>
-      {me ? <Button small variant="secondary" icon="color-palette-outline" title="Customise your card" onPress={() => router.push('/me')} /> : null}
+      {me ? <Button small variant="secondary" icon="color-palette-outline" title="Customise your card" onPress={() => router.push('/me')} /> : (() => {
+        const f = fs.data;
+        if (!f) return null;
+        const busy = act.isPending;
+        if (f.friends.includes(d.id)) return <Row gap={2} style={{ justifyContent: 'center' }}><Ionicons name="people" size={16} color={c.good} /><P style={{ color: c.good, fontSize: 13.5 }}>Friends</P><Pressable onPress={() => act.mutate({ action: 'remove', user: d.id })} hitSlop={8}><P faint style={{ fontSize: 12.5 }}>· Unfriend</P></Pressable></Row>;
+        if (f.outgoing.includes(d.id)) return <Button small variant="secondary" icon="time-outline" title="Request sent · cancel" loading={busy} onPress={() => act.mutate({ action: 'remove', user: d.id })} />;
+        if (f.incoming.includes(d.id)) return <Button small icon="person-add" title={`Accept ${d.display_name}'s request`} loading={busy} onPress={() => act.mutate({ action: 'accept', user: d.id })} />;
+        return <Button small icon="person-add-outline" title="Add friend" loading={busy} onPress={() => act.mutate({ action: 'request', user: d.id })} />;
+      })()}
 
       {shown.length ? (
         <Row gap={2} style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
