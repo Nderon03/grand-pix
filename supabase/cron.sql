@@ -4,6 +4,9 @@
 --    API Keys → Legacy API keys) or a newer secret key (sb_secret_…) — either works. Replace the placeholder, run this line once, then delete it from the editor.
 select vault.create_secret('PASTE_SERVICE_ROLE_KEY_HERE', 'grand_pix_service_key');
 
+--    Sharing the BOOKED IT project? Skip the line above and copy BOOKED IT's key instead (no pasting):
+--      select vault.create_secret((select decrypted_secret from vault.decrypted_secrets where name = 'booked_it_service_key'), 'grand_pix_service_key');
+
 -- 2) Your project URL (Project Settings → API). Replace <PROJECT_REF>.
 select vault.create_secret('https://<PROJECT_REF>.supabase.co', 'grand_pix_url');
 
