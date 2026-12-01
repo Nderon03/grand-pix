@@ -34,6 +34,15 @@ describe('security', () => {
     expect((await sql('select showcase from profiles where id = $1', [other])).rows[0].showcase).toEqual([]); // not yours: nothing changes
   });
 
+  it('your driver card: your own, sane values only', async () => {
+    const u = await user('carded');
+    await as(u, () => sql(`update profiles set livery = 'gold_rush', helmet = 'star', car_number = 44, tagline = 'Box box', fav_driver = 'norris' where id = $1`, [u]));
+    expect((await sql('select livery, car_number from profiles where id = $1', [u])).rows[0]).toEqual({ livery: 'gold_rush', car_number: 44 });
+    expect(await errorOf(as(u, () => sql(`update profiles set car_number = 100 where id = $1`, [u])))).toMatch(/check constraint/);
+    expect(await errorOf(as(u, () => sql(`update profiles set tagline = repeat('x', 41) where id = $1`, [u])))).toMatch(/check constraint/);
+    expect(await errorOf(as(u, () => sql(`update profiles set livery = '<script>' where id = $1`, [u])))).toMatch(/check constraint/);
+  });
+
   it('draft weekends are hidden; signed-out visitors see nothing', async () => {
     const u = await user('viewer');
     const c = await card();

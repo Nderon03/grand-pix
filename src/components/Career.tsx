@@ -7,13 +7,15 @@ import { AccessibilityInfo, Animated, Easing, Platform, Text, View } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Mono } from './ui';
 import { BORDER_COLOR, LEVELS, SECTORS, type LevelInfo } from '@/lib/progress';
+import type { Look } from '@/lib/cosmetics';
+import { Helmet } from './DriverCard';
 import { c, font, radius, space } from '@/theme/tokens';
 
 const native = Platform.OS !== 'web';
 
 /** The helmet with its border: bronze, silver, gold, purple, then chequered for a Legend (★ = Legend laps). */
 /** `streak`: weekends in a row — a flame with the count from 2. */
-export function LevelAvatar({ name, info, size = 56, streak = 0 }: { name: string; info: LevelInfo; size?: number; streak?: number }) {
+export function LevelAvatar({ name, info, size = 56, streak = 0, look }: { name: string; info: LevelInfo; size?: number; streak?: number; look?: Look }) {
   const ring = Math.max(3, Math.round(size * 0.07));
   const outer = size + ring * 2;
   const chequered = info.border === 'chequered';
@@ -28,7 +30,7 @@ export function LevelAvatar({ name, info, size = 56, streak = 0 }: { name: strin
           : null}
       </View>
       <View style={{ position: 'absolute', left: ring, top: ring, borderRadius: size / 2, backgroundColor: c.bg }}>
-        <Avatar name={name} size={size} />
+        {look ? <Helmet name={name} look={look} size={size} /> : <Avatar name={name} size={size} />}
       </View>
       {streak >= 2 ? (
         <View accessibilityLabel={`${streak} weekends in a row`} style={{ position: 'absolute', right: -4, top: -2, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 4, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 1, borderWidth: 1.5, borderColor: c.bg }}>

@@ -11,6 +11,8 @@ import { Button, Card, Disclaimer, ErrorText, Input, Label, P, Row, Screen, Sect
 import { badgesFor } from '@/lib/badges';
 import { levelFor, totalXp } from '@/lib/progress';
 import { CareerTrack, LevelAvatar } from '@/components/Career';
+import { CardEditor } from '@/components/CardEditor';
+import { lookFor } from '@/lib/cosmetics';
 import { Pressable } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
@@ -59,7 +61,7 @@ export default function Me() {
   return (
     <Screen>
       <Row gap={3}>
-        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} />
+        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} look={lookFor(profile, info.level)} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 28, color: c.text }} numberOfLines={1}>{profile.display_name}</Text>
           <P muted>@{profile.username}</P>
@@ -70,6 +72,25 @@ export default function Me() {
         <CareerTrack info={info} />
         <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/driver/${userId}`)} />
       </Card>
+
+      <View style={{ gap: space(3) }}>
+        <SectionHeader title="Your driver card" />
+        <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. The best liveries and helmets unlock as you level up.</P>
+        <CardEditor
+          key={`${profile.livery}|${profile.helmet}|${profile.car_number}|${profile.tagline}|${profile.fav_driver}`}
+          name={profile.display_name}
+          username={profile.username}
+          info={info}
+          streak={streak.current}
+          badges={showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is (typeof badges)[number] => !!b && !!b.tier)}
+          saved={{ livery: profile.livery, helmet: profile.helmet, car_number: profile.car_number, tagline: profile.tagline, fav_driver: profile.fav_driver }}
+          onSave={async (choices) => {
+            await q(supabase.from('profiles').update(choices).eq('id', userId!));
+            await refreshProfile();
+            qc.invalidateQueries({ queryKey: ['driver', userId] });
+          }}
+        />
+      </View>
 
       <Row gap={2}>
         {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–'], ['In a row', streak.current ? `🔥${streak.current}` : '–']] as const).map(([label, v]) => (

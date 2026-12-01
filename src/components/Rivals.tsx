@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { useCareer, useDriverProfile, useGroupMates, useStandings, useWeekends } from '@/lib/data';
 import { headToHead } from '@/lib/progress';
 import { pickRivals } from '@/lib/social';
+import { lookFor } from '@/lib/cosmetics';
 import { useAuth } from '@/providers/AuthProvider';
 import { LevelAvatar } from './Career';
 import { Label, Mono, P, Row, SectionHeader, Strong } from './ui';
@@ -53,7 +54,7 @@ function RivalRow({ label, id, me, seasonWeekends, points }: { label: string; id
       accessibilityLabel={`${label}: ${profile.data.display_name}. Weekends won ${h2h.mine} to ${h2h.theirs}. Open profile`}
       style={({ pressed }) => ({ backgroundColor: pressed ? c.surfaceAlt : c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(3), flexDirection: 'row', alignItems: 'center', gap: space(3) })}
     >
-      <LevelAvatar name={profile.data.display_name} info={them.info} streak={them.streak.current} size={40} />
+      <LevelAvatar name={profile.data.display_name} info={them.info} streak={them.streak.current} size={40} look={lookFor(profile.data, them.info.level)} />
       <View style={{ flex: 1 }}>
         <Label style={{ fontSize: 10 }}>{label}</Label>
         <Strong numberOfLines={1}>{profile.data.display_name}</Strong>

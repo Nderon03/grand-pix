@@ -259,8 +259,8 @@ export function useDriverProfile(userId: string | undefined) {
   return useQuery({
     queryKey: ['driver', userId],
     enabled: !!userId,
-    queryFn: () => q<{ id: string; display_name: string; username: string; showcase: string[] | null; created_at: string }>(
-      supabase.from('profiles').select('id, display_name, username, showcase, created_at').eq('id', userId!).single(),
+    queryFn: () => q<{ id: string; display_name: string; username: string; showcase: string[] | null; created_at: string; livery: string | null; helmet: string | null; car_number: number | null; tagline: string | null; fav_driver: string | null }>(
+      supabase.from('profiles').select('id, display_name, username, showcase, created_at, livery, helmet, car_number, tagline, fav_driver').eq('id', userId!).single(),
     ),
   });
 }
@@ -416,4 +416,9 @@ export function useCareer(userId: string | undefined) {
   const rows = useSpoilerSafe(scores.data);
   const settled = useSettledWeekends();
   return { rows, info: levelFor(totalXp(rows)), streak: streakFor(rows, settled), isLoading: scores.isLoading };
+}
+
+/** Every driver (for picking the one you back on your card). */
+export function useAllDrivers() {
+  return useQuery({ queryKey: ['all-drivers'], staleTime: 3_600_000, queryFn: () => q<{ id: string; name: string; number: number | null }[]>(supabase.from('drivers').select('id, name, number').order('name')) });
 }

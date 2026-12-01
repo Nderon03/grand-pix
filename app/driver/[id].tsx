@@ -3,14 +3,18 @@
  * career lap, the badges they chose to show off (only ones they've really earned), their numbers,
  * and how you've done against them. All worked out from settled scores, Spoiler Shield respected.
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useCareer, useDriverProfile, useMyScores, useSpoilerSafe } from '@/lib/data';
+import { useAllDrivers, useCareer, useDriverProfile, useMyScores, useSpoilerSafe } from '@/lib/data';
+import { lookFor } from '@/lib/cosmetics';
+import { DriverCard } from '@/components/DriverCard';
+import { Button } from '@/components/ui';
+import { router } from 'expo-router';
 import { badgesFor } from '@/lib/badges';
 import { headToHead } from '@/lib/progress';
-import { CareerTrack, LevelAvatar } from '@/components/Career';
+import { CareerTrack } from '@/components/Career';
 import { Card, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
@@ -37,21 +41,36 @@ export default function DriverProfile() {
     };
   }, [theirs]);
   const h2h = me ? null : headToHead(mine, theirs);
+  const drivers = useAllDrivers();
+  const [width, setWidth] = useState(0);
 
   if (driver.isLoading) return <Loading />;
   if (driver.isError || !driver.data) return <LoadError error={driver.error} onRetry={() => driver.refetch()} />;
   const d = driver.data;
   // only badges they chose AND have really earned
   const shown = (d.showcase ?? []).map((k) => badges.find((b) => b.key === k)).filter((b) => b && b.tier);
+  // what everyone sees: their choices, with anything they haven't unlocked shown as the default
+  const look = lookFor(d, info.level);
 
   return (
     <Screen>
       <Stack.Screen options={{ title: me ? 'Your profile' : d.display_name }} />
-      <View style={{ alignItems: 'center', gap: space(2), paddingTop: space(2) }}>
-        <LevelAvatar name={d.display_name} info={info} streak={career.streak.current} size={84} />
-        <Text style={{ fontFamily: font.displayHeavy, fontSize: 30, color: c.text, textAlign: 'center' }} numberOfLines={1}>{d.display_name}</Text>
-        <Mono size={12} color={c.muted}>@{d.username} · {info.title.toUpperCase()}</Mono>
+      {/* the driver card: their livery, helmet, number and line, framed in their level's border */}
+      <View onLayout={(e) => setWidth(Math.min(560, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
+        {width ? (
+          <DriverCard
+            width={width}
+            name={d.display_name}
+            username={d.username}
+            look={look}
+            info={info}
+            streak={career.streak.current}
+            badges={shown as NonNullable<(typeof shown)[number]>[]}
+            favDriverName={drivers.data?.find((x) => x.id === look.favDriver)?.name}
+          />
+        ) : null}
       </View>
+      {me ? <Button small variant="secondary" icon="color-palette-outline" title="Customise your card" onPress={() => router.push('/me')} /> : null}
 
       {shown.length ? (
         <Row gap={2} style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -63,7 +82,7 @@ export default function DriverProfile() {
             </View>
           ))}
         </Row>
-      ) : me ? <P faint style={{ textAlign: 'center', fontSize: 12.5 }}>Pick up to three badges in your Garage to show them off here.</P> : null}
+      ) : null}
 
       <Card><CareerTrack info={info} /></Card>
 

@@ -50,7 +50,8 @@ export const db: Record<string, Row[]> = {
 // ── made-up players ──────────────────────────────────────────────────────────────────────────
 const FRIENDS = [ME, ...['Priya', 'Tom', 'Zara', 'Marco', 'Lena'].map(() => id())];
 ['You', 'Priya', 'Tom', 'Zara', 'Marco', 'Lena'].forEach((name, i) => {
-  db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: i === 0, spoiler_free: true, push_token: null, name_set: true, showcase: i === 0 ? [] : [['send_it', 'podium'], ['push'], ['podium', 'regular', 'send_it'], [], ['regular']][i - 1] });
+  db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: i === 0, spoiler_free: true, push_token: null, name_set: true, showcase: i === 0 ? [] : [['send_it', 'podium'], ['push'], ['podium', 'regular', 'send_it'], [], ['regular']][i - 1],
+    ...[{ livery: 'racing_red', helmet: 'stripe', car_number: 7, tagline: null, fav_driver: null }, { livery: 'purple_sector', helmet: 'crown', car_number: 16, tagline: 'Purple sectors only', fav_driver: 'leclerc' }, { livery: 'gold_rush', helmet: 'star', car_number: 22, tagline: 'Sent it. Again.', fav_driver: 'verstappen' }, { livery: 'papaya', helmet: 'arrow', car_number: 4, tagline: 'Papaya rules', fav_driver: 'norris' }, { livery: 'british_green', helmet: 'split', car_number: 14, tagline: null, fav_driver: 'alonso' }, { livery: 'electric_blue', helmet: 'halo', car_number: 23, tagline: 'Lights out and away we go', fav_driver: null }][i] });
 });
 // made-up earlier rounds (demo players only), so profiles show different career levels
 const PAST_XP = [26, 120, 60, 90, 18, 45]; // rough points per section for each player

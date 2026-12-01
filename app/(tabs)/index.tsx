@@ -9,6 +9,7 @@ import {
 import { Intro } from '@/components/Intro';
 import { Rivals } from '@/components/Rivals';
 import { LevelAvatar } from '@/components/Career';
+import { lookFor } from '@/lib/cosmetics';
 import { OutsideLinePromo } from '@/components/OutsideLinePromo';
 import { RaceControl, SECTOR_COLOR, SessionClock } from '@/components/Broadcast';
 import { supabase } from '@/lib/supabase';
@@ -202,7 +203,7 @@ function Welcome({ seasonId }: { seasonId?: string }) {
   return (
     <Row gap={3}>
       <Pressable onPress={() => router.push('/me')} accessibilityRole="button" accessibilityLabel="Your Garage">
-        <LevelAvatar name={profile.display_name} info={career.info} streak={career.streak.current} size={44} />
+        <LevelAvatar name={profile.display_name} info={career.info} streak={career.streak.current} size={44} look={lookFor(profile, career.info.level)} />
       </Pressable>
       <View style={{ flex: 1 }}>
         <Label>{career.info.title}</Label>

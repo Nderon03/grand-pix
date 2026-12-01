@@ -1,6 +1,7 @@
 import type { Section } from '@game/types.ts';
 
-export interface Profile { id: string; display_name: string; username: string; is_admin: boolean; spoiler_free: boolean; push_token: string | null; name_set: boolean; showcase: string[] }
+export interface Profile { id: string; display_name: string; username: string; is_admin: boolean; spoiler_free: boolean; push_token: string | null; name_set: boolean; showcase: string[];
+  livery: string | null; helmet: string | null; car_number: number | null; tagline: string | null; fav_driver: string | null }
 export interface Season { id: string; year: number; name: string; starts_at: string; ends_at: string }
 export interface SessionRow {
   id: string; weekend_id: string; kind: Section; scheduled_start: string; moved_start: string | null; locked_early_at: string | null;
