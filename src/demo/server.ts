@@ -7,7 +7,7 @@ import { ME, db, newId } from './store';
 import { olEntities, olRpc } from './outsideline';
 
 type Row = Record<string, unknown>;
-interface Builder { url: URL; method: string; headers: Headers; body?: unknown }
+interface Builder { url: URL; method: string; headers: Headers; body?: unknown; isMaybeSingle?: boolean }
 
 const now = () => Date.now();
 const fail = (code: string) => { throw Object.assign(new Error(code), { code }); };
@@ -60,6 +60,7 @@ export async function demoQuery(b: Builder): Promise<unknown> {
   if (table === 'ol_entities') return olEntities();
   if (b.method === 'GET' || b.method === 'HEAD') {
     const rows = embed(table, params.get('select') ?? '*', filterRows(table, params));
+    if (b.isMaybeSingle) return rows[0] ?? null;
     if (single) return rows[0] ?? fail('not found');
     return rows;
   }

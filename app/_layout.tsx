@@ -9,6 +9,7 @@ import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fon
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { H1, Loading, P, Screen } from '@/components/ui';
 import { BackButton } from '@/components/BackButton';
+import { Splash } from '@/components/Splash';
 import { ConfirmProvider } from '@/components/Confirm';
 import { c, font } from '@/theme/tokens';
 import { isConfigured } from '@/lib/env';
@@ -102,6 +103,7 @@ export default function RootLayout() {
           <ConfirmProvider>
             <StatusBar style="light" />
             {isConfigured ? <Gate /> : <NotConfigured />}
+            <Splash />
           </ConfirmProvider>
         </AuthProvider>
       </QueryClientProvider>

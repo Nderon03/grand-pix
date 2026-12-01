@@ -48,6 +48,9 @@ export function Logo({ size = 28, bracket = false }: { size?: number; bracket?: 
  * `plain` shows it as GRAND PRIX (the R in the same red, no brackets) so the punchline lands:
  * the R wobbles, gets knocked out, and the word closes up into GRAND PIX.
  */
+/** Whether this visit's GRAND PRIX → GRAND PIX intro has already played (so it plays once). */
+export const visit = { played: false };
+
 export function WordmarkIntro({ size = 44, onDone, plain = false, delay = 700 }: { size?: number; onDone?: () => void; plain?: boolean; delay?: number }) {
   const shake = useRef(new Animated.Value(0)).current;
   const knock = useRef(new Animated.Value(0)).current; // the R flies out
@@ -74,11 +77,11 @@ export function WordmarkIntro({ size = 44, onDone, plain = false, delay = 700 }:
     <View accessible accessibilityLabel="Grand Pix" style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       <Text style={[t, { color: c.text }]}>GRAND </Text>
       <Text style={[t, { color: c.primary }]}>P</Text>
-      <Animated.View style={{ width: w ? close.interpolate({ inputRange: [0, 1], outputRange: [w, 0] }) : undefined, overflow: 'visible' }}>
+      <Animated.View style={{ width: w ? close.interpolate({ inputRange: [0, 1], outputRange: [w, 0] }) : undefined, height: t.lineHeight, overflow: 'visible' }}>
         <Animated.View
           onLayout={(e) => { if (!w) setW(e.nativeEvent.layout.width); }}
           style={{
-            flexDirection: 'row', position: w ? 'absolute' : 'relative',
+            flexDirection: 'row', position: w ? 'absolute' : 'relative', top: 0, left: 0,
             opacity: knock.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
           }}
         >

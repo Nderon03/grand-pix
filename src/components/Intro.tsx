@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, Card, Label, P, Row, Strong } from './ui';
-import { WordmarkIntro } from './Logo';
-import { c, space } from '@/theme/tokens';
+import { c, font, space } from '@/theme/tokens';
 
 const KEY = 'seen-intro-v1';
 const STEPS: [React.ComponentProps<typeof Ionicons>['name'], string, string, string][] = [
@@ -13,7 +12,7 @@ const STEPS: [React.ComponentProps<typeof Ionicons>['name'], string, string, str
   ['trophy-outline', c.gold, 'Call the champions', 'Before the season: Drivers’ and Constructors’ Champion. Once picked, it’s final — and the earlier you call it, the more it pays.'],
 ];
 
-/** Shown once, on the first visit: GRAND P(R)IX → GRAND PIX, then how it works. */
+/** Shown once, on the first visit: how it works. */
 export function Intro() {
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -27,7 +26,8 @@ export function Intro() {
   return (
     <Card style={{ gap: space(4) }}>
       <View style={{ alignItems: 'center', paddingVertical: space(3) }}>
-        <WordmarkIntro size={40} />
+        {/* the GRAND PRIX → GRAND PIX joke already played on the splash */}
+        <Text style={{ fontFamily: font.displayHeavy, fontSize: 40, color: c.text }}>GRAND <Text style={{ color: c.primary }}>PIX</Text></Text>
         <P faint style={{ fontSize: 12.5, marginTop: space(2) }}>Pix are picks. You know what a Prix is.</P>
       </View>
       <Label color={c.primary}>How it works</Label>

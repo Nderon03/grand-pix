@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { PixMark, WordmarkIntro } from './Logo';
+import { PixMark, WordmarkIntro, visit } from './Logo';
 import { Disclaimer, P, Row, Screen } from './ui';
 import { c, font, radius, space } from '@/theme/tokens';
 
@@ -53,14 +53,13 @@ export function LinkText({ children, onPress }: { children: React.ReactNode; onP
 }
 
 /**
- * The joke, once per visit: GRAND PRIX → the R wobbles and gets knocked out → GRAND PIX,
+ * The joke, once per visit (normally already played by the splash; this is the fallback): GRAND PRIX → the R wobbles and gets knocked out → GRAND PIX,
  * then the punchline fades in.
  */
-let playedThisVisit = false;
 function AuthWordmark() {
-  const [done, setDone] = useState(playedThisVisit);
-  const fade = useRef(new Animated.Value(playedThisVisit ? 1 : 0)).current;
-  const finish = useCallback(() => { playedThisVisit = true; setDone(true); }, []);
+  const [done, setDone] = useState(visit.played);
+  const fade = useRef(new Animated.Value(visit.played ? 1 : 0)).current;
+  const finish = useCallback(() => { visit.played = true; setDone(true); }, []);
   useEffect(() => {
     if (done) Animated.timing(fade, { toValue: 1, duration: 400, useNativeDriver: false }).start();
   }, [done, fade]);
@@ -68,7 +67,7 @@ function AuthWordmark() {
     <View style={{ gap: space(2) }}>
       <Row gap={3} style={{ alignItems: 'center' }}>
         <PixMark size={34} />
-        {playedThisVisit && done ? (
+        {visit.played && done ? (
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 30, color: c.text }}>GRAND <Text style={{ color: c.primary }}>PIX</Text></Text>
         ) : (
           <WordmarkIntro size={30} plain delay={500} onDone={finish} />
