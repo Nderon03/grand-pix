@@ -7,5 +7,5 @@ additional_redirect_urls = ["grandpix://"]
 [auth.email]
 enable_signup = true
 
-[functions.autopilot]
+[functions.grand-pix-autopilot]
 verify_jwt = false   # checks the caller itself (service-role key from the scheduler, or an admin)

@@ -36,6 +36,7 @@ export const supabase = createClient(
   env.supabaseUrl || 'https://example.supabase.co',
   env.supabaseAnonKey || 'public-anon-key-not-configured',
   {
+    db: { schema: env.schema },
     auth: {
       storage: Platform.OS === 'web' ? undefined : AsyncStorage,
       autoRefreshToken: true,

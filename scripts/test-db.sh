@@ -16,5 +16,5 @@ psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f tests/db/supabase-stub.sql
 for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$f"; done
 psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f supabase/outside_line_bank.sql
 # no network in tests: stand in for the Autopilot's two-source check
-psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -c "update ol_questions set active = true, verified_at = now()"
+psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -c "update grandpix.ol_questions set active = true, verified_at = now()"
 npx jest --selectProjects db --runInBand "$@"

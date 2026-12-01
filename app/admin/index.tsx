@@ -37,7 +37,7 @@ export default function Admin() {
 function AutopilotHealth() {
   const runs = useQuery({ queryKey: ['autopilot-runs'], queryFn: () => q<{ ran_at: string; ok: boolean; log: string[] }[]>(supabase.from('autopilot_runs').select('*').order('ran_at', { ascending: false }).limit(5)), refetchInterval: 60_000 });
   const qc = useQueryClient();
-  const run = useMutation({ mutationFn: () => invoke<{ log: string[] }>('autopilot', {}), onSettled: () => qc.invalidateQueries() });
+  const run = useMutation({ mutationFn: () => invoke<{ log: string[] }>('grand-pix-autopilot', {}), onSettled: () => qc.invalidateQueries() });
   const last = runs.data?.[0];
   const stale = !last || Date.now() - Date.parse(last.ran_at) > 40 * 60_000;
   return (
@@ -80,7 +80,7 @@ function QueueItem({ item }: { item: Queued }) {
   const answer = useMutation({
     mutationFn: async (v: { ids: string[]; void?: boolean }) => {
       await rpc('admin_answer', { p_question: item.id, p_option_ids: v.ids, p_void: !!v.void });
-      return invoke<{ log: string[] }>('autopilot', { settle_session: item.scored_session_id });
+      return invoke<{ log: string[] }>('grand-pix-autopilot', { settle_session: item.scored_session_id });
     },
     onError: setError,
     onSettled: () => qc.invalidateQueries({ queryKey: ['admin-queue'] }),
@@ -178,7 +178,7 @@ function BankStatus() {
 /** Demo only: play out this weekend with a made-up result, to preview the results screens. */
 function DemoTools() {
   const qc = useQueryClient();
-  const sim = useMutation({ mutationFn: () => invoke<{ log: string[] }>('autopilot', { demo_simulate: true }), onSettled: () => qc.invalidateQueries() });
+  const sim = useMutation({ mutationFn: () => invoke<{ log: string[] }>('grand-pix-autopilot', { demo_simulate: true }), onSettled: () => qc.invalidateQueries() });
   return (
     <Card tone="gold" style={{ gap: space(2) }}>
       <Tag label="Demo" color={c.gold} />

@@ -5,7 +5,7 @@ import { buildWeekendCard, scoringSection } from '../../supabase/functions/_shar
 import type { Section } from '../../supabase/functions/_shared/game/types';
 import { drivers, teams, weekend } from '../../supabase/functions/_shared/game/__tests__/fixtures';
 
-export const db = new Client({ connectionString: process.env.DATABASE_URL });
+export const db = new Client({ connectionString: process.env.DATABASE_URL, options: '-c search_path=grandpix,extensions,public' });
 export const sql = (text: string, params: unknown[] = []) => db.query(text, params);
 
 /** Run fn as a signed-in player (or signed out when uid is null), inside a transaction. */

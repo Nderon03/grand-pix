@@ -18,7 +18,7 @@ select cron.schedule(
   '*/15 * * * *',
   $$
   select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'grand_pix_url') || '/functions/v1/autopilot',
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'grand_pix_url') || '/functions/v1/grand-pix-autopilot',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'grand_pix_service_key')

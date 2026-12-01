@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { isDemo } from '@/lib/env';
 import { demoSession } from '@/demo/store';
-import { q } from '@/lib/api';
+import { q, rpc } from '@/lib/api';
 import type { Profile } from '@/lib/types';
 
 interface AuthCtx {
@@ -39,7 +39,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const profile = useQuery({
     queryKey: ['profile', userId],
     enabled: !!userId,
-    queryFn: () => q<Profile>(supabase.from('profiles').select('*').eq('id', userId!).single()),
+    queryFn: async () => {
+      const first = await q<Profile | null>(supabase.from('profiles').select('*').eq('id', userId!).maybeSingle());
+      if (first) return first;
+      // an account from the app we share a project with, made before GRAND PIX: give it a profile
+      await rpc('ensure_profile');
+      return q<Profile>(supabase.from('profiles').select('*').eq('id', userId!).single());
+    },
   });
 
   const value = useMemo<AuthCtx>(() => ({

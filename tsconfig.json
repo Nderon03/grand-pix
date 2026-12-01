@@ -28,7 +28,7 @@
   "exclude": [
     "node_modules",
     "supabase/functions/settle-card",
-    "supabase/functions/autopilot",
+    "supabase/functions/grand-pix-autopilot",
     "supabase/functions/_shared/io.ts"
   ]
 }

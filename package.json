@@ -18,7 +18,7 @@
     "demo": "cross-env EXPO_PUBLIC_DEMO=1 expo start --web",
     "build:demo": "cross-env EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo",
     "bank:sql": "tsx scripts/outside-line-sql.ts",
-    "functions:deploy": "npx supabase functions deploy autopilot --no-verify-jwt",
+    "functions:deploy": "npx supabase functions deploy grand-pix-autopilot --no-verify-jwt",
     "check:sources": "tsx scripts/check-sources.ts",
     "bank:verify": "tsx scripts/verify-bank.ts",
     "setup:sql": "tsx scripts/setup-sql.ts"

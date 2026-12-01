@@ -1,19 +1,24 @@
+-- GRAND PIX lives in its own schema, `grandpix`, so it can share a Supabase project with another
+-- app (it never touches the `public` schema). Moving it to its own project later = copy this schema.
+create schema if not exists grandpix;
+set search_path = grandpix, extensions, public;
+
 -- OUTSIDE LINE: the daily F1 trivia lap. Five corners a day (T1–T5); the fifth, the Final Corner,
 -- is worth double. Any correct answer scores; the fewer players gave the same answer, the more it's
 -- worth. Answers can be drivers, teams or circuits. Correct answers never leave the server until
 -- you've answered. The bank is in supabase/outside_line_bank.sql (generated from src/outsideline/bank.ts).
 -- The game day is midnight to midnight UTC (F1 is watched everywhere).
 
-create table public.ol_entities (
+create table grandpix.ol_entities (
   id text primary key,
   kind text not null check (kind in ('driver', 'team', 'circuit')),
   name text not null,
   aliases text[] not null default '{}',   -- normalised ways it can be typed
   fame int not null default 3             -- how obvious an answer it is (until players have answered)
 );
-create index ol_entities_aliases on public.ol_entities using gin (aliases);
+create index ol_entities_aliases on grandpix.ol_entities using gin (aliases);
 
-create table public.ol_questions (
+create table grandpix.ol_questions (
   id uuid primary key default gen_random_uuid(),
   key text not null unique,
   difficulty text not null check (difficulty in ('easy', 'medium', 'hard')),
@@ -25,41 +30,41 @@ create table public.ol_questions (
   last_used date
 );
 
-create table public.ol_days (
+create table grandpix.ol_days (
   day date not null,
   corner int not null check (corner between 1 and 5),
-  question_id uuid not null references public.ol_questions (id),
+  question_id uuid not null references grandpix.ol_questions (id),
   primary key (day, corner)
 );
 
-create table public.ol_answers (
+create table grandpix.ol_answers (
   user_id uuid not null references auth.users (id) on delete cascade,
   day date not null,
   corner int not null,
-  question_id uuid not null references public.ol_questions (id),
-  entity_id text references public.ol_entities (id),
+  question_id uuid not null references grandpix.ol_questions (id),
+  entity_id text references grandpix.ol_entities (id),
   raw text,
   correct boolean not null,
   created_at timestamptz not null default now(),
   primary key (user_id, day, corner),
-  foreign key (day, corner) references public.ol_days (day, corner)
+  foreign key (day, corner) references grandpix.ol_days (day, corner)
 );
-create index ol_answers_day on public.ol_answers (day, corner);
+create index ol_answers_day on grandpix.ol_answers (day, corner);
 
-alter table public.ol_entities enable row level security;
-alter table public.ol_questions enable row level security;
-alter table public.ol_days enable row level security;
-alter table public.ol_answers enable row level security;
-create policy ol_entities_read on public.ol_entities for select to authenticated using (true);
-create policy ol_answers_own on public.ol_answers for select to authenticated using (user_id = auth.uid());
-revoke all on public.ol_entities, public.ol_questions, public.ol_days, public.ol_answers from anon, authenticated;
-grant select on public.ol_entities, public.ol_answers to authenticated;
-grant all on public.ol_entities, public.ol_questions, public.ol_days, public.ol_answers to service_role;
+alter table grandpix.ol_entities enable row level security;
+alter table grandpix.ol_questions enable row level security;
+alter table grandpix.ol_days enable row level security;
+alter table grandpix.ol_answers enable row level security;
+create policy ol_entities_read on grandpix.ol_entities for select to authenticated using (true);
+create policy ol_answers_own on grandpix.ol_answers for select to authenticated using (user_id = auth.uid());
+revoke all on grandpix.ol_entities, grandpix.ol_questions, grandpix.ol_days, grandpix.ol_answers from anon, authenticated;
+grant select on grandpix.ol_entities, grandpix.ol_answers to authenticated;
+grant all on grandpix.ol_entities, grandpix.ol_questions, grandpix.ol_days, grandpix.ol_answers to service_role;
 
-create function public.ol_today_date() returns date language sql stable as $$ select (now() at time zone 'UTC')::date $$;
+create function grandpix.ol_today_date() returns date language sql stable as $$ select (now() at time zone 'UTC')::date $$;
 
 -- Same rules as norm() in src/outsideline/logic.ts.
-create function public.ol_norm(t text) returns text
+create function grandpix.ol_norm(t text) returns text
 language sql immutable as $$
   select trim(regexp_replace(regexp_replace(regexp_replace(
     translate(lower(coalesce(t, '')), 'áàâäãåéèêëíìîïóòôöõúùûüñçýÿ', 'aaaaaaeeeeiiiiooooouuuuncyy'),
@@ -68,8 +73,8 @@ $$;
 
 -- The day's lap: easy, easy, medium, medium, hard (the Final Corner). Least recently used first,
 -- one category per corner where possible.
-create function public.ol_ensure_day(p_day date) returns void
-language plpgsql security definer set search_path = public as $$
+create function grandpix.ol_ensure_day(p_day date) returns void
+language plpgsql security definer set search_path = grandpix, extensions, public as $$
 declare
   v_plan text[] := array['easy', 'easy', 'medium', 'medium', 'hard'];
   v_used_cats text[] := '{}';
@@ -97,9 +102,9 @@ end $$;
 -- Everyone's points for a day, recalculated from the whole day (so playing early or late makes no
 -- difference; final at midnight). Same formula as points() in src/outsideline/logic.ts. While few
 -- have answered, how obvious each answer is comes from fame plus what players said on past days.
-create function public.ol_scored(p_day date)
+create function grandpix.ol_scored(p_day date)
 returns table (user_id uuid, corner int, entity_id text, correct boolean, share numeric, points int)
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = grandpix, extensions, public as $$
   with a as (
     select a.user_id, a.corner, a.entity_id, a.correct from ol_answers a where a.day = p_day
   ), n as (
@@ -125,8 +130,8 @@ language sql stable security definer set search_path = public as $$
   left join w on w.corner = a.corner and w.entity_id = a.entity_id
 $$;
 
-create function public.ol_top(p_day date, p_corner int, p_limit int default 5)
-returns jsonb language sql stable security definer set search_path = public as $$
+create function grandpix.ol_top(p_day date, p_corner int, p_limit int default 5)
+returns jsonb language sql stable security definer set search_path = grandpix, extensions, public as $$
   select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'share', t.share, 'count', t.c) order by t.c desc, t.name), '[]')
   from (
     select e.name, count(*) as c, round(count(*)::numeric / nullif((select count(*) from ol_answers x where x.day = p_day and x.corner = p_corner), 0), 4) as share
@@ -137,8 +142,8 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 
 -- Today's lap (no answers), with yours so far.
-create function public.ol_today() returns jsonb
-language plpgsql security definer set search_path = public as $$
+create function grandpix.ol_today() returns jsonb
+language plpgsql security definer set search_path = grandpix, extensions, public as $$
 declare v_day date := ol_today_date(); v_uid uuid := auth.uid();
 begin
   if v_uid is null then raise exception 'not_signed_in'; end if;
@@ -163,8 +168,8 @@ begin
 end $$;
 
 -- Answer one corner (once). p_answer: a typed name or an entity id; null = pass.
-create function public.ol_submit(p_corner int, p_answer text) returns jsonb
-language plpgsql security definer set search_path = public as $$
+create function grandpix.ol_submit(p_corner int, p_answer text) returns jsonb
+language plpgsql security definer set search_path = grandpix, extensions, public as $$
 declare
   v_day date := ol_today_date();
   v_uid uuid := auth.uid();
@@ -200,8 +205,8 @@ begin
 end $$;
 
 -- Every accepted answer for a corner, most-said first — only once you've answered (or the day is over).
-create function public.ol_all_answers(p_day date, p_corner int) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+create function grandpix.ol_all_answers(p_day date, p_corner int) returns jsonb
+language plpgsql stable security definer set search_path = grandpix, extensions, public as $$
 declare v_uid uuid := auth.uid(); v_q uuid;
 begin
   if v_uid is null then raise exception 'not_signed_in'; end if;
@@ -221,8 +226,8 @@ begin
 end $$;
 
 -- Your day: total, rank, players beaten, streak, leaders.
-create function public.ol_results(p_day date default null) returns jsonb
-language plpgsql security definer set search_path = public as $$
+create function grandpix.ol_results(p_day date default null) returns jsonb
+language plpgsql security definer set search_path = grandpix, extensions, public as $$
 declare
   v_day date := coalesce(p_day, ol_today_date());
   v_uid uuid := auth.uid();
@@ -247,15 +252,15 @@ begin
 end $$;
 
 -- The weekly championship: your best 5 days of the week (Mon–Sun, UTC), for everyone or a group.
-create function public.ol_week(p_group uuid default null, p_day date default null) returns jsonb
-language plpgsql security definer set search_path = public as $$
+create function grandpix.ol_week(p_group uuid default null, p_day date default null) returns jsonb
+language plpgsql security definer set search_path = grandpix, extensions, public as $$
 declare
   v_uid uuid := auth.uid();
   v_day date := coalesce(p_day, ol_today_date());
   v_start date := v_day - (extract(isodow from v_day)::int - 1);
 begin
   if v_uid is null then raise exception 'not_signed_in'; end if;
-  if p_group is not null and not public.is_member(p_group) then raise exception 'not_a_member' using errcode = '42501'; end if;
+  if p_group is not null and not grandpix.is_member(p_group) then raise exception 'not_a_member' using errcode = '42501'; end if;
   return (
     with days as (select generate_series(v_start, least(v_start + 6, ol_today_date()), interval '1 day')::date as d),
     daily as (
@@ -276,8 +281,8 @@ begin
   );
 end $$;
 
-revoke execute on function public.ol_scored(date), public.ol_ensure_day(date), public.ol_top(date, int, int) from public, anon, authenticated;
-revoke execute on function public.ol_today(), public.ol_submit(int, text), public.ol_all_answers(date, int), public.ol_results(date), public.ol_week(uuid, date) from public, anon;
-grant execute on function public.ol_today(), public.ol_submit(int, text), public.ol_all_answers(date, int), public.ol_results(date), public.ol_week(uuid, date) to authenticated;
-grant execute on function public.ol_today_date(), public.ol_norm(text) to authenticated, service_role;
-grant execute on function public.ol_scored(date), public.ol_ensure_day(date), public.ol_top(date, int, int) to service_role;
+revoke execute on function grandpix.ol_scored(date), grandpix.ol_ensure_day(date), grandpix.ol_top(date, int, int) from public, anon, authenticated;
+revoke execute on function grandpix.ol_today(), grandpix.ol_submit(int, text), grandpix.ol_all_answers(date, int), grandpix.ol_results(date), grandpix.ol_week(uuid, date) from public, anon;
+grant execute on function grandpix.ol_today(), grandpix.ol_submit(int, text), grandpix.ol_all_answers(date, int), grandpix.ol_results(date), grandpix.ol_week(uuid, date) to authenticated;
+grant execute on function grandpix.ol_today_date(), grandpix.ol_norm(text) to authenticated, service_role;
+grant execute on function grandpix.ol_scored(date), grandpix.ol_ensure_day(date), grandpix.ol_top(date, int, int) to service_role;

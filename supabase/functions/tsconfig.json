@@ -12,5 +12,5 @@
     "paths": { "npm:@supabase/supabase-js@2": ["../../node_modules/@supabase/supabase-js"] },
     "noImplicitAny": false
   },
-  "files": ["deno-shim.d.ts", "autopilot/index.ts"]
+  "files": ["deno-shim.d.ts", "grand-pix-autopilot/index.ts"]
 }

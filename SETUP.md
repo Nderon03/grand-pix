@@ -38,54 +38,48 @@ npm run bank:verify
 Every line should be ✓. Anything ✗ stays out of the daily game until it's fixed; the Autopilot runs
 the same check every day once it's set up.
 
-## 2. Supabase (15 minutes)
+## 2. Supabase: GRAND PIX inside the BOOKED IT project (10 minutes)
 
-1. Create a project at [supabase.com](https://supabase.com) (a new one, separate from BOOKED IT).
-2. **SQL Editor** → New query → paste the whole of `supabase/setup.sql` → **Run**. That's every
-   table, rule and the OUTSIDE LINE questions in one go (run it once, on the new project).
-3. Quick testing with friends: **Authentication → Sign In / Providers → Email** → turn off
-   **Confirm email**, so sign-ups work straight away. Turn it back on once you've set up SMTP (5).
-4. **Authentication → URL Configuration**: Site URL `http://localhost:8081` for now; add
-   `http://localhost:8081/**` and `grandpix://**` to Redirect URLs. Add your web address later.
-5. **Authentication → Emails → SMTP**: Supabase's built-in email only reaches your own team and
-   is rate-limited. Before inviting friends, connect a free SMTP sender (Resend works).
-6. Optional, **Continue with Google**: same steps as BOOKED IT (Google Cloud OAuth client →
-   Supabase → Sign In / Providers → Google), then set `EXPO_PUBLIC_OAUTH_PROVIDERS=google`.
+GRAND PIX lives in its own schema (`grandpix`) and never touches BOOKED IT's tables, so it shares
+the BOOKED IT project for free. Players use one account for both apps. To give it its own project
+later, see [`MOVING.md`](MOVING.md).
 
-## 3. Run the app against it (5 minutes)
+1. Open the **booked-it** project → **SQL Editor → New query** → paste the whole of
+   `supabase/setup.sql` → **Run** (once).
+2. **Project Settings → Data API → Exposed schemas**: add `grandpix` (keep `public`) → **Save**.
+3. **Authentication → URL Configuration → Redirect URLs**: add your GRAND PIX web address
+   (`https://<site>.netlify.app/**`) once you have it. Leave the **Site URL** as BOOKED IT's.
+   Don't change other Authentication settings — they're shared with BOOKED IT. Sign-up and
+   password emails use BOOKED IT's email templates.
+4. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key**.
+
+## 3. Run the app against it
 
 ```bash
 cp .env.example .env
 # fill in EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY
-# (Project Settings → API; the anon / publishable key, never the service-role key)
 npm run web
 ```
 
-Sign up, then make yourself admin (**SQL Editor**, your id is in Authentication → Users):
+Make yourself admin (**SQL Editor**, your id is in Authentication → Users):
 
 ```sql
-update profiles set is_admin = true where id = '<your user id>';
+update grandpix.profiles set is_admin = true where id = '<your user id>';
 ```
-
-The Garage tab now shows **Race control (admin)**.
 
 ## 4. The Autopilot (15 minutes)
 
-It builds every Weekend Card, sends reminders, reads results and scores them. Deploy it:
-
 ```bash
 npx supabase login
-npx supabase link --project-ref <your project ref>
+npx supabase link --project-ref <the booked-it project ref>
 npm run functions:deploy
 ```
 
-Then open `supabase/cron.sql`, fill in your service-role key and project URL where it says, and
-run it in the SQL Editor. It schedules the Autopilot every 15 minutes.
+This deploys **grand-pix-autopilot** next to BOOKED IT's own functions (it doesn't replace them).
+Then fill in `supabase/cron.sql` (service-role key and project URL) and run it in the SQL Editor:
+it adds a separate schedule, `grand-pix-autopilot`, and leaves BOOKED IT's schedules alone.
 
-Check it in the app: **Garage → Race control**. "Autopilot · Running" and a log mean it's working;
-**Run now** runs it straight away. The first run fetches the calendar. Season picks open as soon
-as the next season's calendar and entry list are published. Each Weekend Card appears on the
-Monday of race week.
+Check it: **Garage → Race control → Run now** in the app.
 
 ## 5. Put the web app online (10 minutes)
 

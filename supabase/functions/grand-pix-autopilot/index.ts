@@ -24,7 +24,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  // GRAND PIX lives in its own schema (it can share a project with another app)
+  const db = createClient(url, serviceKey, { auth: { persistSession: false }, db: { schema: Deno.env.get('GRANDPIX_SCHEMA') ?? 'grandpix' } });
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const body = await req.json().catch(() => ({}));
   if (token !== serviceKey) {
