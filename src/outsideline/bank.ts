@@ -16,7 +16,7 @@ const k = (id: string, name: string, fame = 3, aliases: string[] = []): Entity =
 
 export const ENTITIES: Entity[] = [
   // ── drivers ──
-  d('farina', 'Nino Farina', 2, ['giuseppe farina']), d('fangio', 'Juan Manuel Fangio', 6), d('ascari', 'Alberto Ascari', 4),
+  d('farina', 'Nino Farina', 2, ['giuseppe farina']), d('fangio', 'Juan Manuel Fangio', 6, ['juan fangio']), d('ascari', 'Alberto Ascari', 4),
   d('hawthorn', 'Mike Hawthorn', 2), d('brabham', 'Jack Brabham', 4), d('phil_hill', 'Phil Hill', 2), d('graham_hill', 'Graham Hill', 4),
   d('clark', 'Jim Clark', 5), d('surtees', 'John Surtees', 3), d('hulme', 'Denny Hulme', 2), d('stewart', 'Jackie Stewart', 5),
   d('rindt', 'Jochen Rindt', 2), d('fittipaldi', 'Emerson Fittipaldi', 3), d('lauda', 'Niki Lauda', 7), d('hunt', 'James Hunt', 5),

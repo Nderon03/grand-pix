@@ -2,7 +2,7 @@
 begin;
 insert into grandpix.ol_entities (id, kind, name, aliases, fame, jolpica) values ('farina', 'driver', 'Nino Farina', array['nino farina', 'giuseppe farina', 'farina']::text[], 2, null)
   on conflict (id) do update set kind = excluded.kind, name = excluded.name, aliases = excluded.aliases, fame = excluded.fame, jolpica = excluded.jolpica;
-insert into grandpix.ol_entities (id, kind, name, aliases, fame, jolpica) values ('fangio', 'driver', 'Juan Manuel Fangio', array['juan manuel fangio', 'fangio']::text[], 6, null)
+insert into grandpix.ol_entities (id, kind, name, aliases, fame, jolpica) values ('fangio', 'driver', 'Juan Manuel Fangio', array['juan manuel fangio', 'juan fangio', 'fangio']::text[], 6, null)
   on conflict (id) do update set kind = excluded.kind, name = excluded.name, aliases = excluded.aliases, fame = excluded.fame, jolpica = excluded.jolpica;
 insert into grandpix.ol_entities (id, kind, name, aliases, fame, jolpica) values ('ascari', 'driver', 'Alberto Ascari', array['alberto ascari', 'ascari']::text[], 4, null)
   on conflict (id) do update set kind = excluded.kind, name = excluded.name, aliases = excluded.aliases, fame = excluded.fame, jolpica = excluded.jolpica;
