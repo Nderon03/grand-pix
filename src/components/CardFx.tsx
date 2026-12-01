@@ -5,8 +5,9 @@
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Pattern as SvgPattern, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Pattern as SvgPattern, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { Look } from '@/lib/cosmetics';
+import { EVENT_TIER_COLOR } from '@/lib/events';
 
 const native = Platform.OS !== 'web';
 const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -121,9 +122,44 @@ export function CardPattern({ look, width, height }: { look: Look; width: number
         </>
       ) : null}
 
+      {k === 'crown' ? <CrownJewel width={width} height={height} tier={look.eventTier} /> : null}
+
       {/* a soft vignette so text always reads */}
       <Rect x={0} y={height * 0.55} width={width} height={height * 0.45} fill={b} opacity={0.18} />
     </Svg>
+  );
+}
+
+/** The Crown Jewel pattern: stadium lights and a laurel wreath with a crown, in your tier's colour. */
+function CrownJewel({ width, height, tier }: { width: number; height: number; tier: number }) {
+  const col = EVENT_TIER_COLOR[Math.max(1, tier)];
+  const cx = width * 0.76;
+  const cy = height * 0.52;
+  const r = height * 0.36;
+  const leaves = Array.from({ length: 9 }, (_, i) => i);
+  return (
+    <G>
+      {/* stadium lights: more of them, brighter, the better you finished */}
+      {Array.from({ length: 1 + Math.max(1, tier) }, (_, i) => {
+        const x = width * (0.08 + i * 0.22);
+        return <Polygon key={i} points={`${x - 4},0 ${x + 4},0 ${x + width * 0.16},${height} ${x - width * 0.16},${height}`} fill={col} opacity={0.05 + tier * 0.02} />;
+      })}
+      <G opacity={0.35 + tier * 0.08}>
+        {[-1, 1].map((side) =>
+          leaves.map((i) => {
+            // two branches curving up from the bottom of the wreath, leaves along the curve
+            const deg = 100 + (i / (leaves.length - 1)) * 130; // 100° (bottom) → 230° (upper left)
+            const th = (deg * Math.PI) / 180;
+            const x = cx + side * -1 * Math.cos(th) * r * (side > 0 ? -1 : 1) * -1;
+            const y = cy + Math.sin(th) * r;
+            const rot = side < 0 ? deg + 90 + 25 : 180 - deg + 90 - 25;
+            return <Ellipse key={`${side}${i}`} cx={side < 0 ? cx + Math.cos(th) * r : cx - Math.cos(th) * r} cy={y} rx={r * 0.07} ry={r * 0.17} fill={col} transform={`rotate(${rot} ${side < 0 ? cx + Math.cos(th) * r : cx - Math.cos(th) * r} ${y})`} />;
+          }),
+        )}
+        <Polygon points={`${cx - r * 0.45},${cy - r * 0.05} ${cx - r * 0.5},${cy - r * 0.55} ${cx - r * 0.22},${cy - r * 0.3} ${cx},${cy - r * 0.68} ${cx + r * 0.22},${cy - r * 0.3} ${cx + r * 0.5},${cy - r * 0.55} ${cx + r * 0.45},${cy - r * 0.05}`} fill={col} />
+        {tier >= 4 ? [0, 1, 2].map((i) => <Circle key={i} cx={cx + (i - 1) * r * 0.3} cy={cy - r * 0.4 + (i === 1 ? -r * 0.1 : 0)} r={r * 0.06} fill="#FFFFFF" />) : null}
+      </G>
+    </G>
   );
 }
 
@@ -207,10 +243,39 @@ function Spark({ i, width, height, reduced }: { i: number; width: number; height
   return <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 4, height: 4, borderRadius: 2, backgroundColor: rand(i, 14) > 0.5 ? '#FFD27A' : '#FF8A3D', opacity, transform: [{ translateX: x }, { translateY: y }] }} />;
 }
 
+const FIREWORK = ['#F5C451', '#FF6B61', '#7FE7FF', '#B07CFF', '#3DDC84'];
+/** a firework: a ring of dots bursting out and fading */
+function Burst({ i, width, height }: { i: number; width: number; height: number }) {
+  const t = useLoop(1400, i * 700 + rand(i, 81) * 600);
+  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [0.1, 1] });
+  const opacity = t.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 0.8, 0] });
+  const size = height * (0.45 + rand(i, 82) * 0.25);
+  const col = FIREWORK[i % FIREWORK.length];
+  return (
+    <Animated.View style={{ position: 'absolute', left: width * (0.15 + rand(i, 83) * 0.7) - size / 2, top: height * (0.1 + rand(i, 84) * 0.35) - size / 2, width: size, height: size, opacity, transform: [{ scale }] }}>
+      {Array.from({ length: 12 }, (_, k) => {
+        const a = (k / 12) * Math.PI * 2;
+        return <View key={k} style={{ position: 'absolute', left: size / 2 + Math.cos(a) * size * 0.45 - 2, top: size / 2 + Math.sin(a) * size * 0.45 - 2, width: 4, height: 4, borderRadius: 2, backgroundColor: col }} />;
+      })}
+    </Animated.View>
+  );
+}
+
+/** champagne: a spray of golden drops arcing up from the podium */
+function Bubble({ i, width, height }: { i: number; width: number; height: number }) {
+  const t = useLoop(900 + rand(i) * 500, rand(i, 91) * 1200);
+  const sx = width * 0.12;
+  const x = t.interpolate({ inputRange: [0, 1], outputRange: [sx, sx + width * (0.35 + rand(i, 92) * 0.5)] });
+  const y = t.interpolate({ inputRange: [0, 0.45, 1], outputRange: [height * 0.8, height * (0.05 + rand(i, 93) * 0.25), height * 0.75] });
+  const opacity = t.interpolate({ inputRange: [0, 0.8, 1], outputRange: [0.95, 0.8, 0] });
+  const s = 2.5 + rand(i, 94) * 3;
+  return <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: s, height: s, borderRadius: s / 2, backgroundColor: rand(i, 95) > 0.4 ? '#F5E3A1' : '#FFFFFF', opacity, transform: [{ translateX: x }, { translateY: y }] }} />;
+}
+
 export function CardEffect({ look, width, height }: { look: Look; width: number; height: number }) {
   const reduced = useReducedMotion();
   const k = look.effect.key;
-  const items = useMemo(() => Array.from({ length: k === 'rain' ? 22 : k === 'sparks' ? 14 : 8 }, (_, i) => i), [k]);
+  const items = useMemo(() => Array.from({ length: k === 'rain' ? 22 : k === 'sparks' ? 14 : k === 'champagne' ? 26 : k === 'fireworks' ? 3 : 8 }, (_, i) => i), [k]);
   if (k === 'none') return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }}>
@@ -219,6 +284,8 @@ export function CardEffect({ look, width, height }: { look: Look; width: number;
       {k === 'streaks' && !reduced ? items.map((i) => <Streak key={i} i={i} width={width} height={height} color={look.livery.accent} reduced={reduced} />) : null}
       {k === 'rain' && !reduced ? items.map((i) => <Drop key={i} i={i} width={width} height={height} reduced={reduced} />) : null}
       {k === 'sparks' && !reduced ? items.map((i) => <Spark key={i} i={i} width={width} height={height} reduced={reduced} />) : null}
+      {k === 'fireworks' && !reduced ? items.map((i) => <Burst key={i} i={i} width={width} height={height} />) : null}
+      {k === 'champagne' && !reduced ? items.map((i) => <Bubble key={i} i={i} width={width} height={height} />) : null}
     </View>
   );
 }

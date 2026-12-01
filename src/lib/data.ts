@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { q, rpc } from './api';
@@ -5,6 +6,7 @@ import type { Group, PickRow, Profile, QuestionRow, ScoreRow, Season, SeasonPick
 import { standings, type SeasonScoreRow } from './standings';
 import { levelFor, totalXp } from './progress';
 import { streakFor } from './social';
+import { eventTier, isCrownJewel } from './events';
 import { useAuth } from '@/providers/AuthProvider';
 
 // ── Seasons and weekends ──────────────────────────────────────────────────────────────────────
@@ -275,6 +277,29 @@ export function useSpoilerSafe(rows: ScoreRow[] | undefined): ScoreRow[] {
   const shield = profile?.spoiler_free !== false;
   const seen = reveals.data ?? new Set<string>();
   return (rows ?? []).filter((r) => !shield || seen.has(r.session_id));
+}
+
+/** Everyone's global rows for the settled Crown Jewel weekends (shared by every card on screen). */
+export function useCrownJewelRows() {
+  const weekends = useQuery({
+    queryKey: ['crown-jewels'],
+    staleTime: 10 * 60_000,
+    queryFn: async () => (await q<{ id: string; name: string }[]>(supabase.from('weekends').select('id, name').eq('status', 'settled'))).filter((w) => isCrownJewel(w.name)),
+  });
+  const ids = (weekends.data ?? []).map((w) => w.id);
+  const rows = useQuery({
+    queryKey: ['crown-jewel-rows', ids.join(',')],
+    enabled: ids.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: () => q<ScoreRow[]>(supabase.from('scores').select('session_id, weekend_id, group_id, user_id, points, correct, bold_correct, exact_podiums, first_pick_at, breakdown').is('group_id', null).in('weekend_id', ids)),
+  });
+  return useSpoilerSafe(rows.data);
+}
+
+/** Someone's best Crown Jewel tier (0–4). */
+export function useEventTier(userId: string | undefined): number {
+  const rows = useCrownJewelRows();
+  return useMemo(() => (userId ? eventTier(userId, rows.map((r) => ({ event: r.weekend_id, user_id: r.user_id, points: r.points }))) : 0), [userId, rows]);
 }
 
 // ── Season picks ──────────────────────────────────────────────────────────────────────────────

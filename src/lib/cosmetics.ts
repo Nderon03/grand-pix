@@ -42,7 +42,8 @@ export const ARTS: CardArt[] = [
 ];
 
 /** The card's background design, drawn over the livery. */
-export interface Pattern { key: string; name: string; unlock: number }
+/** `event` = the Crown Jewel tier that earns it (instead of a level). */
+export interface Pattern { key: string; name: string; unlock: number; event?: number }
 export const PATTERNS: Pattern[] = [
   { key: 'stripes', name: 'Racing stripes', unlock: 1 },
   { key: 'carbon', name: 'Carbon weave', unlock: 1 },
@@ -52,10 +53,11 @@ export const PATTERNS: Pattern[] = [
   { key: 'circuit', name: 'Circuit', unlock: 6 },
   { key: 'grid', name: 'Starting grid', unlock: 7 },
   { key: 'flag', name: 'Chequered flag', unlock: 8 },
+  { key: 'crown', name: 'Crown Jewel', unlock: 1, event: 1 },
 ];
 
 /** Something moving on the card. */
-export interface Effect { key: string; name: string; unlock: number }
+export interface Effect { key: string; name: string; unlock: number; event?: number }
 export const EFFECTS: Effect[] = [
   { key: 'none', name: 'None', unlock: 1 },
   { key: 'shimmer', name: 'Shine', unlock: 2 },
@@ -63,11 +65,13 @@ export const EFFECTS: Effect[] = [
   { key: 'rain', name: 'Wet race', unlock: 6 },
   { key: 'glow', name: 'Purple sector', unlock: 7 },
   { key: 'sparks', name: 'Titanium sparks', unlock: 9 },
+  { key: 'fireworks', name: 'Fireworks', unlock: 1, event: 2 },
+  { key: 'champagne', name: 'Champagne', unlock: 1, event: 4 },
 ];
 
 /** A title under your name: earned with a badge tier (or a level), checked whenever the card is shown. */
 export type TierName = 'Bronze' | 'Silver' | 'Gold' | 'Hall of Fame';
-export interface Title { key: string; name: string; badge?: string; tier?: TierName; level?: number }
+export interface Title { key: string; name: string; badge?: string; tier?: TierName; level?: number; event?: number }
 export const TITLES: Title[] = [
   { key: 'send_it_merchant', name: 'Send It Merchant', badge: 'send_it', tier: 'Bronze' },
   { key: 'podium_prophet', name: 'Podium Prophet', badge: 'podium', tier: 'Bronze' },
@@ -77,11 +81,14 @@ export const TITLES: Title[] = [
   { key: 'oracle', name: 'The Oracle', badge: 'podium', tier: 'Gold' },
   { key: 'kamikaze', name: 'Full Send', badge: 'send_it', tier: 'Hall of Fame' },
   { key: 'legend', name: 'Living Legend', level: 10 },
+  { key: 'big_occasion', name: 'Big Occasion Driver', event: 3 },
+  { key: 'crown_winner', name: 'Crown Jewel Winner', event: 4 },
 ];
 const TIER_RANK: Record<TierName, number> = { Bronze: 1, Silver: 2, Gold: 3, 'Hall of Fame': 4 };
 
 /** Has this title been earned, given someone's level and badges? */
-export function titleEarned(t: Title, level: number, badges: { key: string; tier: string | null }[]): boolean {
+export function titleEarned(t: Title, level: number, badges: { key: string; tier: string | null }[], eventTier = 0): boolean {
+  if (t.event !== undefined) return eventTier >= t.event;
   if (t.level !== undefined) return level >= t.level;
   const b = badges.find((x) => x.key === t.badge);
   return !!b?.tier && TIER_RANK[b.tier as TierName] >= TIER_RANK[t.tier!];
@@ -98,10 +105,15 @@ export interface CardChoices {
 export interface Look {
   livery: Livery; helmet: HelmetDesign; number: number | null; tagline: string | null; favDriver: string | null;
   art: CardArt; pattern: Pattern; effect: Effect; title: Title | null;
+  /** best Crown Jewel tier (0–4): the Crown Jewel pattern's lights get better with it */
+  eventTier: number;
 }
 
+/** Level items open with your level; Crown Jewel items with your best Crown Jewel finish. */
+export const isOpen = (x: { unlock: number; event?: number }, level: number, eventTier: number) => (x.event !== undefined ? eventTier >= x.event : x.unlock <= level);
+
 /** What everyone actually sees: the owner's choices, with anything they haven't unlocked swapped for the default. */
-export function lookFor(choices: CardChoices | null | undefined, level: number, badges: { key: string; tier: string | null }[] = []): Look {
+export function lookFor(choices: CardChoices | null | undefined, level: number, badges: { key: string; tier: string | null }[] = [], eventTier = 0): Look {
   const ch = choices ?? {};
   const livery = LIVERIES.find((l) => l.key === ch.livery && l.unlock <= level) ?? LIVERIES[0];
   const helmet = HELMETS.find((h) => h.key === ch.helmet && h.unlock <= level) ?? HELMETS[0];
@@ -109,10 +121,10 @@ export function lookFor(choices: CardChoices | null | undefined, level: number, 
   const number = n == null || !Number.isInteger(n) || n < 1 || n > 99 || (n === 1 && level < NUMBER_ONE_LEVEL) ? null : n;
   const tagline = ch.tagline?.trim().slice(0, TAGLINE_MAX) || null;
   const art = ARTS.find((x) => x.key === ch.card_art && x.unlock <= level) ?? ARTS[0];
-  const pattern = PATTERNS.find((x) => x.key === ch.card_pattern && x.unlock <= level) ?? PATTERNS[0];
-  const effect = EFFECTS.find((x) => x.key === ch.card_effect && x.unlock <= level) ?? EFFECTS[0];
-  const title = TITLES.find((x) => x.key === ch.card_title && titleEarned(x, level, badges)) ?? null;
-  return { livery, helmet, number, tagline, favDriver: ch.fav_driver || null, art, pattern, effect, title };
+  const pattern = PATTERNS.find((x) => x.key === ch.card_pattern && isOpen(x, level, eventTier)) ?? PATTERNS[0];
+  const effect = EFFECTS.find((x) => x.key === ch.card_effect && isOpen(x, level, eventTier)) ?? EFFECTS[0];
+  const title = TITLES.find((x) => x.key === ch.card_title && titleEarned(x, level, badges, eventTier)) ?? null;
+  return { livery, helmet, number, tagline, favDriver: ch.fav_driver || null, art, pattern, effect, title, eventTier };
 }
 
 /** For the Garage: what's next to unlock, so there's always something to chase. */
@@ -121,8 +133,8 @@ export function nextUnlock(level: number): { level: number; items: string[] } | 
     ...LIVERIES.filter((l) => l.unlock > level).map((l) => ({ at: l.unlock, name: `${l.name} livery` })),
     ...HELMETS.filter((h) => h.unlock > level).map((h) => ({ at: h.unlock, name: `${h.name} helmet` })),
     ...ARTS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} art` })),
-    ...PATTERNS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} pattern` })),
-    ...EFFECTS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} effect` })),
+    ...PATTERNS.filter((x) => x.event === undefined && x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} pattern` })),
+    ...EFFECTS.filter((x) => x.event === undefined && x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} effect` })),
     ...(level < NUMBER_ONE_LEVEL ? [{ at: NUMBER_ONE_LEVEL, name: 'race number 1' }] : []),
   ];
   if (!items.length) return null;
@@ -135,15 +147,15 @@ const EVERY_BADGE = [...new Set(TITLES.map((t) => t.badge).filter(Boolean))].map
 
 /** The card exactly as chosen, as if everything were unlocked (for the editor's preview). */
 export function tryOnLook(choices: CardChoices): Look {
-  return lookFor(choices, 99, EVERY_BADGE);
+  return lookFor(choices, 99, EVERY_BADGE, 4);
 }
 
 /** Which of these choices aren't unlocked yet, and what opens each one. */
-export function lockedChoices(choices: CardChoices, level: number, badges: { key: string; tier: string | null }[]): { field: keyof CardChoices; name: string; why: string }[] {
+export function lockedChoices(choices: CardChoices, level: number, badges: { key: string; tier: string | null }[], eventTier = 0): { field: keyof CardChoices; name: string; why: string }[] {
   const out: { field: keyof CardChoices; name: string; why: string }[] = [];
-  const lvl = <T extends { key: string; name: string; unlock: number }>(field: keyof CardChoices, list: T[], kind: string) => {
+  const lvl = <T extends { key: string; name: string; unlock: number; event?: number }>(field: keyof CardChoices, list: T[], kind: string) => {
     const x = list.find((i) => i.key === choices[field]);
-    if (x && x.unlock > level) out.push({ field, name: `${x.name} ${kind}`, why: `level ${x.unlock}` });
+    if (x && !isOpen(x, level, eventTier)) out.push({ field, name: `${x.name} ${kind}`, why: x.event !== undefined ? EVENT_WHY[x.event] : `level ${x.unlock}` });
   };
   lvl('livery', LIVERIES, 'livery');
   lvl('helmet', HELMETS, 'helmet');
@@ -152,13 +164,17 @@ export function lockedChoices(choices: CardChoices, level: number, badges: { key
   lvl('card_effect', EFFECTS, 'effect');
   if (choices.car_number === 1 && level < NUMBER_ONE_LEVEL) out.push({ field: 'car_number', name: 'Race number 1', why: `level ${NUMBER_ONE_LEVEL}` });
   const t = TITLES.find((x) => x.key === choices.card_title);
-  if (t && !titleEarned(t, level, badges)) out.push({ field: 'card_title', name: `“${t.name}” title`, why: t.level ? `level ${t.level}` : `${t.tier} ${t.badge?.replace(/_/g, ' ')} badge` });
+  if (t && !titleEarned(t, level, badges, eventTier)) out.push({ field: 'card_title', name: `“${t.name}” title`, why: t.event !== undefined ? EVENT_WHY[t.event] : t.level ? `level ${t.level}` : `${t.tier} ${t.badge?.replace(/_/g, ' ')} badge` });
   return out;
 }
 
 /** Your choices with anything still locked put back to what you had saved. */
-export function keepUnlocked(choices: CardChoices, saved: CardChoices, level: number, badges: { key: string; tier: string | null }[]): CardChoices {
+export function keepUnlocked(choices: CardChoices, saved: CardChoices, level: number, badges: { key: string; tier: string | null }[], eventTier = 0): CardChoices {
   const out = { ...choices };
-  for (const l of lockedChoices(choices, level, badges)) (out as Record<string, unknown>)[l.field] = saved[l.field] ?? null;
+  for (const l of lockedChoices(choices, level, badges, eventTier)) (out as Record<string, unknown>)[l.field] = saved[l.field] ?? null;
   return out;
 }
+
+/** What earns each Crown Jewel tier, for the "unlocks at …" lines. */
+export const EVENT_WHY = ['', 'playing a Crown Jewel weekend', 'finishing in the top half at a Crown Jewel', 'finishing top 3 at a Crown Jewel', 'winning a Crown Jewel'];
+

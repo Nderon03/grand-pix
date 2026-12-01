@@ -7,7 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useFriendAction, useFriendships, useAllDrivers, useCareer, useDriverProfile, useMyScores, useSpoilerSafe } from '@/lib/data';
+import { useFriendAction, useFriendships, useAllDrivers, useCareer, useDriverProfile, useEventTier, useMyScores, useSpoilerSafe } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { DriverCard } from '@/components/DriverCard';
 import { Button } from '@/components/ui';
@@ -29,6 +29,7 @@ export default function DriverProfile() {
   const mine = useSpoilerSafe(useMyScores().data);
   const info = career.info;
   const badges = badgesFor(theirs);
+  const tier = useEventTier(id);
   const stats = useMemo(() => {
     const picks = theirs.flatMap((r) => r.breakdown.filter((b) => !b.void));
     const byWeekend = new Map<string, number>();
@@ -52,7 +53,7 @@ export default function DriverProfile() {
   // only badges they chose AND have really earned
   const shown = (d.showcase ?? []).map((k) => badges.find((b) => b.key === k)).filter((b) => b && b.tier);
   // what everyone sees: their choices, with anything they haven't unlocked shown as the default
-  const look = lookFor(d, info.level, badges);
+  const look = lookFor(d, info.level, badges, tier);
 
   return (
     <Screen>

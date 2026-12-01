@@ -59,3 +59,21 @@ describe('trying it on', () => {
     expect(lockedChoices(picks, 10, [{ key: 'podium', tier: 'Gold' }])).toEqual([]);
   });
 });
+
+describe('crown jewel items', () => {
+  it('open with your best Crown Jewel finish, not your level', () => {
+    const picks = { card_pattern: 'crown', card_effect: 'champagne', card_title: 'crown_winner' };
+    expect(lookFor(picks, 10, [], 0)).toMatchObject({ pattern: { key: 'stripes' }, effect: { key: 'none' }, title: null });
+    expect(lookFor(picks, 1, [], 1)).toMatchObject({ pattern: { key: 'crown' }, effect: { key: 'none' }, title: null, eventTier: 1 });
+    expect(lookFor(picks, 1, [], 4)).toMatchObject({ pattern: { key: 'crown' }, effect: { key: 'champagne' }, title: { key: 'crown_winner' } });
+    expect(lookFor({ card_effect: 'fireworks', card_title: 'big_occasion' }, 1, [], 3)).toMatchObject({ effect: { key: 'fireworks' }, title: { key: 'big_occasion' } });
+  });
+  it('say how to earn them when tried on, and never show up as level unlocks', () => {
+    const { lockedChoices } = require('../cosmetics');
+    expect(lockedChoices({ card_effect: 'champagne', card_title: 'big_occasion' }, 10, [], 2)).toEqual([
+      { field: 'card_effect', name: 'Champagne effect', why: 'winning a Crown Jewel' },
+      { field: 'card_title', name: '“Big Occasion Driver” title', why: 'finishing top 3 at a Crown Jewel' },
+    ]);
+    for (let l = 1; l < 10; l++) expect(nextUnlock(l)?.items.join() ?? '').not.toMatch(/Crown Jewel|Fireworks|Champagne/);
+  });
+});
