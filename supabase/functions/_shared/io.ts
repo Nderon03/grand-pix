@@ -89,7 +89,8 @@ export async function syncCalendar(db: Db, year: number, now: number, log: strin
       const cur = (existing ?? []).find((x) => x.kind === s.kind);
       if (!cur) {
         await db.from('sessions').insert({ weekend_id: wk!.id, kind: s.kind, scheduled_start: s.start, ends_at: s.end });
-      } else if (cur.scheduled_start !== s.start && Date.parse(cur.locks_at) > now && Date.parse(s.start) > now) {
+      // compare as times: the database says …+00:00, the calendar …000Z — the same moment
+      } else if (Date.parse(cur.scheduled_start) !== Date.parse(s.start) && Date.parse(cur.locks_at) > now && Date.parse(s.start) > now) {
         // a timetable change published ahead of time (not a delay on the day): follow it
         await db.from('sessions').update({ scheduled_start: s.start, ends_at: s.end }).eq('id', cur.id);
         log.push(`R${w.round} ${s.kind}: moved to ${s.start}`);
