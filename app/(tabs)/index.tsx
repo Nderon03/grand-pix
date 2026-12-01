@@ -4,9 +4,11 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useCurrentSeason, useGroupProgress, useMyConfirmations, useMyGroups, useMyPicks, useMySeasonPicks, useQuestions, useReveals,
-  useSeasonQuestions, useStandings, useWeekends, useNextSeason, useCalendar,
+  useSeasonQuestions, useStandings, useWeekends, useNextSeason, useCalendar, useCareer,
 } from '@/lib/data';
 import { Intro } from '@/components/Intro';
+import { Rivals } from '@/components/Rivals';
+import { LevelAvatar } from '@/components/Career';
 import { OutsideLinePromo } from '@/components/OutsideLinePromo';
 import { RaceControl, SECTOR_COLOR, SessionClock } from '@/components/Broadcast';
 import { supabase } from '@/lib/supabase';
@@ -53,6 +55,7 @@ export default function Home() {
         <Empty icon="flag-outline" title="No race this week" body="The next Weekend Card opens on the Monday of race week. The full calendar is on the Season tab." />
       )}
       <Feed weekend={next} seasonId={season.data?.id} unrevealed={unrevealed} now={now} />
+      <Rivals seasonId={season.data?.id} />
       <OutsideLinePromo />
       <SeasonPicksPromo seasonId={season.data?.id} now={now} />
       <NextSeason />
@@ -192,14 +195,17 @@ function SeasonPicksPromo({ seasonId, now }: { seasonId?: string; now: number })
 function Welcome({ seasonId }: { seasonId?: string }) {
   const { profile, userId } = useAuth();
   const board = useStandings(seasonId, null, 'global');
+  const career = useCareer(userId ?? undefined);
   if (!profile) return null;
   const rank = (board.data ?? []).findIndex((r) => r.user_id === userId) + 1;
   const me = board.data?.find((r) => r.user_id === userId);
   return (
     <Row gap={3}>
-      <Avatar name={profile.display_name} size={44} />
+      <Pressable onPress={() => router.push('/me')} accessibilityRole="button" accessibilityLabel="Your Garage">
+        <LevelAvatar name={profile.display_name} info={career.info} streak={career.streak.current} size={44} />
+      </Pressable>
       <View style={{ flex: 1 }}>
-        <Label>Driver</Label>
+        <Label>{career.info.title}</Label>
         <Text style={{ fontFamily: font.displayHeavy, fontSize: 22, color: c.text, textTransform: 'uppercase' }} numberOfLines={1}>{profile.display_name}</Text>
       </View>
       <Pressable onPress={() => router.push('/season')} style={{ alignItems: 'flex-end' }} accessibilityRole="button" accessibilityLabel="Championship standings">

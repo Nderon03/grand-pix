@@ -3,6 +3,8 @@ import { supabase } from './supabase';
 import { q, rpc } from './api';
 import type { Group, PickRow, Profile, QuestionRow, ScoreRow, Season, SeasonPick, SeasonQuestion, Weekend } from './types';
 import { standings, type SeasonScoreRow } from './standings';
+import { levelFor, totalXp } from './progress';
+import { streakFor } from './social';
 import { useAuth } from '@/providers/AuthProvider';
 
 // ── Seasons and weekends ──────────────────────────────────────────────────────────────────────
@@ -367,4 +369,51 @@ export function useNextSeason() {
   const list = seasons.data ?? [];
   const i = list.findIndex((s) => Date.parse(s.ends_at) > now);
   return { ...seasons, data: i >= 0 ? list[i + 1] : undefined };
+}
+
+// ── Social: streaks, rivals, season awards ────────────────────────────────────────────────────
+/**
+ * Every finished weekend in order (oldest first, across seasons), leaving out any you haven't
+ * fully revealed yet with Spoiler Shield on — so a streak never gives a result away.
+ */
+export function useSettledWeekends() {
+  const { profile } = useAuth();
+  const reveals = useReveals();
+  const list = useQuery({
+    queryKey: ['settled-weekends'],
+    queryFn: async () => (await q<{ id: string; round: number; status: string; seasons: { year: number }; sessions: { id: string; status: string }[] }[]>(
+      supabase.from('weekends').select('id, round, status, seasons(year), sessions(id, status)').eq('status', 'settled'),
+    )).sort((a, b) => (a.seasons?.year ?? 0) - (b.seasons?.year ?? 0) || a.round - b.round),
+  });
+  const shield = profile?.spoiler_free !== false;
+  const seen = reveals.data ?? new Set<string>();
+  return (list.data ?? []).filter((w) => !shield || w.sessions.every((s) => s.status !== 'settled' || seen.has(s.id))).map((w) => w.id);
+}
+
+/** Everyone in your groups (for picking your group rival). */
+export function useGroupMates() {
+  const groups = useMyGroups();
+  const ids = (groups.data ?? []).map((g) => g.id);
+  return useQuery({
+    queryKey: ['group-mates', ids.join(',')],
+    enabled: ids.length > 0,
+    queryFn: async () => [...new Set((await q<{ user_id: string }[]>(supabase.from('memberships').select('user_id').in('group_id', ids).is('left_at', null))).map((m) => m.user_id))],
+  });
+}
+
+/** A group's score rows for one season's weekends (for the season awards). */
+export function useGroupSeasonRows(groupId: string | undefined, weekendIds: string[]) {
+  return useQuery({
+    queryKey: ['group-season-rows', groupId, weekendIds.join(',')],
+    enabled: !!groupId && weekendIds.length > 0,
+    queryFn: () => q<ScoreRow[]>(supabase.from('scores').select('*').eq('group_id', groupId!).in('weekend_id', weekendIds)),
+  });
+}
+
+/** Anyone's career, spoiler-safe: their score rows, level, and weekends-in-a-row streak. */
+export function useCareer(userId: string | undefined) {
+  const scores = useScoresOf(userId);
+  const rows = useSpoilerSafe(scores.data);
+  const settled = useSettledWeekends();
+  return { rows, info: levelFor(totalXp(rows)), streak: streakFor(rows, settled), isLoading: scores.isLoading };
 }

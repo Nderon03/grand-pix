@@ -8,6 +8,7 @@ import { rpc } from '@/lib/api';
 import { shareInvite } from '@/lib/invite';
 import { Avatar, Button, Card, Empty, ErrorText, Input, Label, LoadError, Loading, P, Pill, Row, Screen, SectionHeader, Segmented, Strong } from '@/components/ui';
 import { TimingTower } from '@/components/Broadcast';
+import { SeasonAwards } from '@/components/SeasonAwards';
 import { useConfirm } from '@/components/Confirm';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
@@ -59,6 +60,7 @@ export default function GroupScreen() {
         )}
       </View>
 
+      {!isGlobal && g ? <SeasonAwards groupId={g.id} members={group.data!.members} /> : null}
       {!isGlobal && g ? <Members groupId={g.id} members={group.data!.members} /> : null}
     </Screen>
   );

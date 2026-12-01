@@ -7,9 +7,9 @@ import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useDriverProfile, useMyScores, useScoresOf, useSpoilerSafe } from '@/lib/data';
+import { useCareer, useDriverProfile, useMyScores, useSpoilerSafe } from '@/lib/data';
 import { badgesFor } from '@/lib/badges';
-import { headToHead, levelFor, totalXp } from '@/lib/progress';
+import { headToHead } from '@/lib/progress';
 import { CareerTrack, LevelAvatar } from '@/components/Career';
 import { Card, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import { useAuth } from '@/providers/AuthProvider';
@@ -20,10 +20,10 @@ export default function DriverProfile() {
   const { userId } = useAuth();
   const me = id === userId;
   const driver = useDriverProfile(id);
-  const theirs = useSpoilerSafe(useScoresOf(id).data);
+  const career = useCareer(id);
+  const theirs = career.rows;
   const mine = useSpoilerSafe(useMyScores().data);
-
-  const info = levelFor(totalXp(theirs));
+  const info = career.info;
   const badges = badgesFor(theirs);
   const stats = useMemo(() => {
     const picks = theirs.flatMap((r) => r.breakdown.filter((b) => !b.void));
@@ -48,7 +48,7 @@ export default function DriverProfile() {
     <Screen>
       <Stack.Screen options={{ title: me ? 'Your profile' : d.display_name }} />
       <View style={{ alignItems: 'center', gap: space(2), paddingTop: space(2) }}>
-        <LevelAvatar name={d.display_name} info={info} size={84} />
+        <LevelAvatar name={d.display_name} info={info} streak={career.streak.current} size={84} />
         <Text style={{ fontFamily: font.displayHeavy, fontSize: 30, color: c.text, textAlign: 'center' }} numberOfLines={1}>{d.display_name}</Text>
         <Mono size={12} color={c.muted}>@{d.username} · {info.title.toUpperCase()}</Mono>
       </View>
@@ -67,9 +67,9 @@ export default function DriverProfile() {
 
       <Card><CareerTrack info={info} /></Card>
 
-      <Row gap={2}>
-        {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.hit], ['Best weekend', stats.best ?? '–']] as const).map(([label, v]) => (
-          <View key={label} style={{ flex: 1, backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(2.5), gap: 2 }}>
+      <Row gap={2} style={{ flexWrap: 'wrap' }}>
+        {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.hit], ['In a row', career.streak.current ? `🔥${career.streak.current}` : '–'], ['Best streak', career.streak.best || '–']] as const).map(([label, v]) => (
+          <View key={label} style={{ flexGrow: 1, flexBasis: '30%', backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(2.5), gap: 2 }}>
             <Label style={{ fontSize: 9.5 }}>{label}</Label>
             <Text style={{ fontFamily: font.mono, fontSize: 19, color: c.text }}>{v}</Text>
           </View>

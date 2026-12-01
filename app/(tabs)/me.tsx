@@ -3,7 +3,8 @@ import { Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMyScores, useSpoilerSafe } from '@/lib/data';
+import { useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
+import { streakFor } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
 import { Button, Card, Disclaimer, ErrorText, Input, Label, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
@@ -36,6 +37,7 @@ export default function Me() {
   }, [rows]);
   const badges = badgesFor(rows);
   const info = levelFor(totalXp(rows));
+  const streak = streakFor(rows, useSettledWeekends());
   const showcase = profile?.showcase ?? [];
   const toggleShow = (key: string) => {
     const next = showcase.includes(key) ? showcase.filter((k) => k !== key) : [...showcase, key].slice(-3);
@@ -57,7 +59,7 @@ export default function Me() {
   return (
     <Screen>
       <Row gap={3}>
-        <LevelAvatar name={profile.display_name} info={info} size={56} />
+        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 28, color: c.text }} numberOfLines={1}>{profile.display_name}</Text>
           <P muted>@{profile.username}</P>
@@ -70,9 +72,9 @@ export default function Me() {
       </Card>
 
       <Row gap={2}>
-        {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–']] as const).map(([label, v]) => (
+        {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–'], ['In a row', streak.current ? `🔥${streak.current}` : '–']] as const).map(([label, v]) => (
           <View key={label} style={{ flex: 1, backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
-            <View style={{ height: 3, backgroundColor: label === 'Points' ? c.primary : label === 'Hit rate' ? c.good : c.gold }} />
+            <View style={{ height: 3, backgroundColor: label === 'Points' ? c.primary : label === 'Hit rate' ? c.good : label === 'In a row' ? c.push : c.gold }} />
             <View style={{ padding: space(3), gap: 2 }}>
               <Label style={{ fontSize: 10 }}>{label}</Label>
               <Text style={{ fontFamily: font.mono, fontSize: 24, color: c.text }}>{v}</Text>

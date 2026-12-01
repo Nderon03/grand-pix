@@ -13,6 +13,7 @@ import { ChequeredFlag } from '@/components/ChequeredFlag';
 import { Receipt } from '@/components/Receipt';
 import { DriverPicker } from '@/components/DriverPicker';
 import { DriverTag, LapBar, PointsBadge, SessionClock } from '@/components/Broadcast';
+import { useCareer } from '@/lib/data';
 import { countdown, when } from '@/lib/format';
 import { SECTION_SHORT, STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, sectionProgress, sectorState, shielded } from '@/lib/weekend';
 import type { Breakdown, OptionRow, PickRow, QuestionRow, ScoreRow, SessionRow, Weekend } from '@/lib/types';
@@ -681,6 +682,8 @@ function SectionResult({ score, all, session, weekend, questions, everythingReve
   const rank = rows.findIndex((r) => r.user_id === score.user_id) + 1;
   const live = score.breakdown.filter((b) => !b.void);
   const best = useMemo(() => [...live].filter((b) => b.correct).sort((a, b) => a.share - b.share || b.points - a.points)[0], [live]);
+  const { profile } = useAuth();
+  const career = useCareer(score.user_id);
   const q = best && questions.find((x) => x.id === best.questionId);
   const o = q?.options.find((x) => x.id === best.optionId);
   if (session.kind !== 'race' || !everythingRevealed) {
@@ -713,6 +716,7 @@ function SectionResult({ score, all, session, weekend, questions, everythingReve
       perfect={allLive.length >= 5 && allLive.every((b) => b.correct)}
       exactPodium={score.exact_podiums > 0}
       best={q && o ? { prompt: q.prompt, answer: o.label, share: best!.share, points: best!.points } : null}
+      driver={profile ? { name: profile.display_name, info: career.info, streak: career.streak.current } : undefined}
     />
   );
 }

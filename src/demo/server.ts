@@ -46,6 +46,7 @@ function embed(table: string, select: string, rows: Row[]): Row[] {
     if (table === 'weekend_entries' && select.includes('teams(')) out.teams = db.teams.find((t) => t.id === r.team_id) ?? null;
     if (table === 'memberships' && select.includes('groups(')) out.groups = db.groups.find((g) => g.id === r.group_id) ?? null;
     if (table === 'memberships' && select.includes('profiles(')) out.profiles = db.profiles.find((p) => p.id === r.user_id) ?? null;
+    if (table === 'weekends' && select.includes('seasons(')) out.seasons = db.seasons.find((x) => x.id === r.season_id) ?? null;
     if ((table === 'questions' || table === 'sessions') && select.includes('weekends(')) out.weekends = db.weekends.find((w) => w.id === r.weekend_id) ?? null;
     if (table === 'questions' && select.includes('sessions!')) out.sessions = db.sessions.find((s) => s.id === r.scored_session_id) ?? null;
     return out;

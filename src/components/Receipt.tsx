@@ -4,6 +4,8 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { Button, Row } from './ui';
 import { PixMark } from './Logo';
+import { LevelAvatar } from './Career';
+import type { LevelInfo } from '@/lib/progress';
 import { c, font, radius, space } from '@/theme/tokens';
 
 /**
@@ -11,9 +13,11 @@ import { c, font, radius, space } from '@/theme/tokens';
  * a Perfect Card, a Send It or an exact podium. One card, one share button — the same text goes out
  * if images can't.
  */
-export function Receipt({ showTitle, total, rank, of, correct, picks, best, perfect, exactPodium }: {
+export function Receipt({ showTitle, total, rank, of, correct, picks, best, perfect, exactPodium, driver }: {
   showTitle: string; total: number; rank: number; of: number; correct: number; picks: number;
   best: { prompt: string; answer: string; share: number; points: number } | null; perfect: boolean; exactPodium?: boolean;
+  /** who's sharing: helmet with level border, level and weekends-in-a-row streak */
+  driver?: { name: string; info: LevelInfo; streak: number };
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ref = useRef<any>(null);
@@ -24,6 +28,7 @@ export function Receipt({ showTitle, total, rank, of, correct, picks, best, perf
     `GRAND PIX · ${showTitle}`,
     `${total} pts · #${rank} of ${of} · ${correct}/${picks} right${perfect ? ' · PERFECT CARD' : ''}`,
     best ? `Best call: ${best.answer} — only ${pct}% saw it coming (+${best.points})` : null,
+    driver ? `${driver.info.title}${driver.streak >= 2 ? ` · ${driver.streak} weekends in a row` : ''}` : null,
   ].filter(Boolean).join('\n');
 
   async function send() {
@@ -79,7 +84,20 @@ export function Receipt({ showTitle, total, rank, of, correct, picks, best, perf
             <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: c.gold }}>Only {pct}% saw it coming · +{best.points}</Text>
           </View>
         ) : null}
-        <Text style={{ fontFamily: font.displayHeavy, fontSize: 16, color: '#fff', letterSpacing: 0.6 }}>GRAND <Text style={{ color: c.bg }}>PIX</Text></Text>
+        <Row style={{ justifyContent: 'space-between' }}>
+          {driver ? (
+            <Row gap={2} style={{ flex: 1 }}>
+              <LevelAvatar name={driver.name} info={driver.info} streak={driver.streak} size={30} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: '#fff' }} numberOfLines={1}>{driver.name}</Text>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, letterSpacing: 0.8, color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase' }} numberOfLines={1}>
+                  {driver.info.title}{driver.streak >= 2 ? ` · ${driver.streak} in a row` : ''}
+                </Text>
+              </View>
+            </Row>
+          ) : <View />}
+          <Text style={{ fontFamily: font.displayHeavy, fontSize: 16, color: '#fff', letterSpacing: 0.6 }}>GRAND <Text style={{ color: c.bg }}>PIX</Text></Text>
+        </Row>
       </View>
       <Button title="Share my weekend" icon="share-outline" variant="secondary" onPress={send} />
     </View>
