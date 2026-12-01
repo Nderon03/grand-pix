@@ -41,9 +41,10 @@ the same check every day once it's set up.
 ## 2. Supabase (15 minutes)
 
 1. Create a project at [supabase.com](https://supabase.com) (a new one, separate from BOOKED IT).
-2. **SQL Editor** → paste and run each file in `supabase/migrations/` **in order**:
-   `…0001_init.sql`, `…0002_season_picks.sql`, `…0003_outside_line.sql`, `…0004_autopilot.sql`.
-3. Still in the SQL Editor, run `supabase/outside_line_bank.sql` (the OUTSIDE LINE questions).
+2. **SQL Editor** → New query → paste the whole of `supabase/setup.sql` → **Run**. That's every
+   table, rule and the OUTSIDE LINE questions in one go (run it once, on the new project).
+3. Quick testing with friends: **Authentication → Sign In / Providers → Email** → turn off
+   **Confirm email**, so sign-ups work straight away. Turn it back on once you've set up SMTP (5).
 4. **Authentication → URL Configuration**: Site URL `http://localhost:8081` for now; add
    `http://localhost:8081/**` and `grandpix://**` to Redirect URLs. Add your web address later.
 5. **Authentication → Emails → SMTP**: Supabase's built-in email only reaches your own team and

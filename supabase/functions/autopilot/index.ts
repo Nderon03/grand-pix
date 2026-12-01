@@ -65,7 +65,11 @@ async function run(db: Db, now: number, log: string[]) {
     const { data: weekends } = await db.from('weekends').select('*').eq('season_id', season!.id).order('round');
     const firstRace = plan[0].sessions.find((s) => s.kind === 'race')!.start;
     // the entry list only matters close to a weekend (or before the season, for season picks)
-    const next = (weekends ?? []).find((w) => w.status === 'draft' && !w.cancelled);
+    // the next weekend that hasn't happened yet (starting mid-season, the rounds already run stay
+    // in the calendar as drafts: they never get a card)
+    const { data: starts } = await db.from('sessions').select('weekend_id, ends_at');
+    const upcoming = (w: { id: string }) => (starts ?? []).some((s) => s.weekend_id === w.id && Date.parse(s.ends_at) > now);
+    const next = (weekends ?? []).find((w) => w.status === 'draft' && !w.cancelled && upcoming(w));
     const needEntries = !!next || now < Date.parse(firstRace);
     const entries = needEntries ? await fetchEntryList(y).catch(() => []) : [];
     if (now < Date.parse(firstRace)) await ensureSeasonPicks(db, season!.id, y, entries, firstRace, now, log);
