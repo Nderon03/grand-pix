@@ -82,3 +82,12 @@ describe('OUTSIDE LINE', () => {
     expect(res).toMatchObject({ streak: 1, final: false });
   });
 });
+
+describe('the bank file', () => {
+  it('loads with accents and curly quotes intact (it is plain ASCII, so pasting never garbles it)', async () => {
+    const { rows: [q] } = await sql(`select prompt from ol_questions where key = 'british_champions'`);
+    expect(q.prompt).toBe('Name a British World Drivers’ Champion.');
+    const { rows: [e] } = await sql(`select name from ol_entities where id = 'raikkonen'`);
+    expect(e.name).toBe('Kimi Räikkönen');
+  });
+});
