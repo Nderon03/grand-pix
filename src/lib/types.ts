@@ -1,9 +1,10 @@
 import type { Section } from '@game/types.ts';
 
 /** What the app may read from profiles (push details are private — see migration 20270101000012). */
-export const PROFILE_COLUMNS = 'id, display_name, username, name_set, is_admin, spoiler_free, created_at, showcase, livery, helmet, car_number, tagline, fav_driver';
+export const PROFILE_COLUMNS = 'id, display_name, username, name_set, is_admin, spoiler_free, created_at, showcase, livery, helmet, car_number, tagline, fav_driver, card_art, card_pattern, card_effect, card_title';
 export interface Profile { id: string; display_name: string; username: string; is_admin: boolean; spoiler_free: boolean; push_token?: string | null; name_set: boolean; showcase: string[];
-  livery: string | null; helmet: string | null; car_number: number | null; tagline: string | null; fav_driver: string | null }
+  livery: string | null; helmet: string | null; car_number: number | null; tagline: string | null; fav_driver: string | null;
+  card_art?: string | null; card_pattern?: string | null; card_effect?: string | null; card_title?: string | null }
 export interface Season { id: string; year: number; name: string; starts_at: string; ends_at: string }
 export interface SessionRow {
   id: string; weekend_id: string; kind: Section; scheduled_start: string; moved_start: string | null; locked_early_at: string | null;

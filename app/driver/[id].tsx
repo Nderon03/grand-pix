@@ -52,7 +52,7 @@ export default function DriverProfile() {
   // only badges they chose AND have really earned
   const shown = (d.showcase ?? []).map((k) => badges.find((b) => b.key === k)).filter((b) => b && b.tier);
   // what everyone sees: their choices, with anything they haven't unlocked shown as the default
-  const look = lookFor(d, info.level);
+  const look = lookFor(d, info.level, badges);
 
   return (
     <Screen>

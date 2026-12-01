@@ -33,22 +33,86 @@ export const HELMETS: HelmetDesign[] = [
   { key: 'chequer', name: 'Chequer', unlock: 10 },
 ];
 
+/** What sits in the middle of the card. */
+export interface CardArt { key: 'helmet' | 'car' | 'roundel'; name: string; unlock: number }
+export const ARTS: CardArt[] = [
+  { key: 'helmet', name: 'Helmet', unlock: 1 },
+  { key: 'roundel', name: 'Race number', unlock: 3 },
+  { key: 'car', name: 'Car', unlock: 5 },
+];
+
+/** The card's background design, drawn over the livery. */
+export interface Pattern { key: string; name: string; unlock: number }
+export const PATTERNS: Pattern[] = [
+  { key: 'stripes', name: 'Racing stripes', unlock: 1 },
+  { key: 'carbon', name: 'Carbon weave', unlock: 1 },
+  { key: 'speed', name: 'Speed lines', unlock: 2 },
+  { key: 'kerb', name: 'Kerbs', unlock: 3 },
+  { key: 'hex', name: 'Honeycomb', unlock: 4 },
+  { key: 'circuit', name: 'Circuit', unlock: 6 },
+  { key: 'grid', name: 'Starting grid', unlock: 7 },
+  { key: 'flag', name: 'Chequered flag', unlock: 8 },
+];
+
+/** Something moving on the card. */
+export interface Effect { key: string; name: string; unlock: number }
+export const EFFECTS: Effect[] = [
+  { key: 'none', name: 'None', unlock: 1 },
+  { key: 'shimmer', name: 'Shine', unlock: 2 },
+  { key: 'streaks', name: 'Slipstream', unlock: 4 },
+  { key: 'rain', name: 'Wet race', unlock: 6 },
+  { key: 'glow', name: 'Purple sector', unlock: 7 },
+  { key: 'sparks', name: 'Titanium sparks', unlock: 9 },
+];
+
+/** A title under your name: earned with a badge tier (or a level), checked whenever the card is shown. */
+export type TierName = 'Bronze' | 'Silver' | 'Gold' | 'Hall of Fame';
+export interface Title { key: string; name: string; badge?: string; tier?: TierName; level?: number }
+export const TITLES: Title[] = [
+  { key: 'send_it_merchant', name: 'Send It Merchant', badge: 'send_it', tier: 'Bronze' },
+  { key: 'podium_prophet', name: 'Podium Prophet', badge: 'podium', tier: 'Bronze' },
+  { key: 'late_braker', name: 'Late Braker', badge: 'push', tier: 'Silver' },
+  { key: 'flawless', name: 'Flawless', badge: 'perfect', tier: 'Silver' },
+  { key: 'ever_present', name: 'Ever-Present', badge: 'regular', tier: 'Gold' },
+  { key: 'oracle', name: 'The Oracle', badge: 'podium', tier: 'Gold' },
+  { key: 'kamikaze', name: 'Full Send', badge: 'send_it', tier: 'Hall of Fame' },
+  { key: 'legend', name: 'Living Legend', level: 10 },
+];
+const TIER_RANK: Record<TierName, number> = { Bronze: 1, Silver: 2, Gold: 3, 'Hall of Fame': 4 };
+
+/** Has this title been earned, given someone's level and badges? */
+export function titleEarned(t: Title, level: number, badges: { key: string; tier: string | null }[]): boolean {
+  if (t.level !== undefined) return level >= t.level;
+  const b = badges.find((x) => x.key === t.badge);
+  return !!b?.tier && TIER_RANK[b.tier as TierName] >= TIER_RANK[t.tier!];
+}
+
 /** Race number 1 is for Legends; everyone else picks 2–99. */
 export const NUMBER_ONE_LEVEL = 10;
 export const TAGLINE_MAX = 40;
 
-export interface CardChoices { livery?: string | null; helmet?: string | null; car_number?: number | null; tagline?: string | null; fav_driver?: string | null }
-export interface Look { livery: Livery; helmet: HelmetDesign; number: number | null; tagline: string | null; favDriver: string | null }
+export interface CardChoices {
+  livery?: string | null; helmet?: string | null; car_number?: number | null; tagline?: string | null; fav_driver?: string | null;
+  card_art?: string | null; card_pattern?: string | null; card_effect?: string | null; card_title?: string | null;
+}
+export interface Look {
+  livery: Livery; helmet: HelmetDesign; number: number | null; tagline: string | null; favDriver: string | null;
+  art: CardArt; pattern: Pattern; effect: Effect; title: Title | null;
+}
 
 /** What everyone actually sees: the owner's choices, with anything they haven't unlocked swapped for the default. */
-export function lookFor(choices: CardChoices | null | undefined, level: number): Look {
+export function lookFor(choices: CardChoices | null | undefined, level: number, badges: { key: string; tier: string | null }[] = []): Look {
   const ch = choices ?? {};
   const livery = LIVERIES.find((l) => l.key === ch.livery && l.unlock <= level) ?? LIVERIES[0];
   const helmet = HELMETS.find((h) => h.key === ch.helmet && h.unlock <= level) ?? HELMETS[0];
   const n = ch.car_number;
   const number = n == null || !Number.isInteger(n) || n < 1 || n > 99 || (n === 1 && level < NUMBER_ONE_LEVEL) ? null : n;
   const tagline = ch.tagline?.trim().slice(0, TAGLINE_MAX) || null;
-  return { livery, helmet, number, tagline, favDriver: ch.fav_driver || null };
+  const art = ARTS.find((x) => x.key === ch.card_art && x.unlock <= level) ?? ARTS[0];
+  const pattern = PATTERNS.find((x) => x.key === ch.card_pattern && x.unlock <= level) ?? PATTERNS[0];
+  const effect = EFFECTS.find((x) => x.key === ch.card_effect && x.unlock <= level) ?? EFFECTS[0];
+  const title = TITLES.find((x) => x.key === ch.card_title && titleEarned(x, level, badges)) ?? null;
+  return { livery, helmet, number, tagline, favDriver: ch.fav_driver || null, art, pattern, effect, title };
 }
 
 /** For the Garage: what's next to unlock, so there's always something to chase. */
@@ -56,6 +120,9 @@ export function nextUnlock(level: number): { level: number; items: string[] } | 
   const items = [
     ...LIVERIES.filter((l) => l.unlock > level).map((l) => ({ at: l.unlock, name: `${l.name} livery` })),
     ...HELMETS.filter((h) => h.unlock > level).map((h) => ({ at: h.unlock, name: `${h.name} helmet` })),
+    ...ARTS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} art` })),
+    ...PATTERNS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} pattern` })),
+    ...EFFECTS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} effect` })),
     ...(level < NUMBER_ONE_LEVEL ? [{ at: NUMBER_ONE_LEVEL, name: 'race number 1' }] : []),
   ];
   if (!items.length) return null;

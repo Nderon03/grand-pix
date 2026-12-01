@@ -6,16 +6,17 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { HELMETS, LIVERIES, NUMBER_ONE_LEVEL, TAGLINE_MAX, lookFor, nextUnlock, type CardChoices } from '@/lib/cosmetics';
+import { ARTS, EFFECTS, HELMETS, LIVERIES, NUMBER_ONE_LEVEL, PATTERNS, TAGLINE_MAX, TITLES, lookFor, nextUnlock, titleEarned, type CardChoices } from '@/lib/cosmetics';
 import type { LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
 import { useAllDrivers } from '@/lib/data';
 import { DriverCard, Helmet } from './DriverCard';
+import { CardPattern } from './CardFx';
 import { Button, Card, ErrorText, Input, Label, Mono, P, Row } from './ui';
 import { c, font, radius, space } from '@/theme/tokens';
 
-export function CardEditor({ name, username, info, streak, badges, saved, onSave }: {
-  name: string; username: string; info: LevelInfo; streak: number; badges: Badge[];
+export function CardEditor({ name, username, info, streak, badges, allBadges = [], saved, onSave }: {
+  name: string; username: string; info: LevelInfo; streak: number; badges: Badge[]; allBadges?: Badge[];
   saved: CardChoices; onSave: (choices: CardChoices) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<CardChoices>(saved);
@@ -28,7 +29,7 @@ export function CardEditor({ name, username, info, streak, badges, saved, onSave
   const set = (patch: CardChoices) => setDraft((d) => ({ ...d, ...patch }));
   const n = num ? Number(num) : null;
   const numberProblem = num && (!Number.isInteger(n) || n! < 1 || n! > 99) ? 'Pick 1–99' : n === 1 && info.level < NUMBER_ONE_LEVEL ? 'Number 1 is for Legends' : null;
-  const look = lookFor({ ...draft, car_number: numberProblem ? null : n }, info.level);
+  const look = lookFor({ ...draft, car_number: numberProblem ? null : n }, info.level, allBadges);
   const changed = JSON.stringify({ ...draft, car_number: n }) !== JSON.stringify({ ...saved, car_number: saved.car_number ?? null });
   const next = nextUnlock(info.level);
   const matches = find.trim().length >= 2 ? (drivers.data ?? []).filter((d) => d.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 6) : [];
@@ -96,6 +97,27 @@ export function CardEditor({ name, username, info, streak, badges, saved, onSave
           </ScrollView>
         </View>
 
+        <Choices label="Card art" items={ARTS.map((x) => ({ key: x.key, name: x.name, locked: x.unlock > info.level, why: `LVL ${x.unlock}`, icon: x.key === 'car' ? 'car-sport' : x.key === 'roundel' ? 'disc' : 'happy' }))} value={look.art.key} onPick={(k) => set({ card_art: k })} />
+        <Choices
+          label="Pattern"
+          items={PATTERNS.map((x) => ({ key: x.key, name: x.name, locked: x.unlock > info.level, why: `LVL ${x.unlock}`, icon: PATTERN_ICON[x.key] ?? 'grid' }))}
+          value={look.pattern.key}
+          onPick={(k) => set({ card_pattern: k })}
+          preview={(k) => (
+            <View style={{ width: 62, height: 36, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: look.livery.colors[0] }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 18, backgroundColor: look.livery.colors[1], opacity: 0.6 }} />
+              <CardPattern look={{ ...look, pattern: PATTERNS.find((x) => x.key === k)! }} width={62} height={36} />
+            </View>
+          )}
+        />
+        <Choices label="Effect (animated)" items={EFFECTS.map((x) => ({ key: x.key, name: x.name, locked: x.unlock > info.level, why: `LVL ${x.unlock}`, icon: EFFECT_ICON[x.key] ?? 'sparkles' }))} value={look.effect.key} onPick={(k) => set({ card_effect: k })} />
+        <Choices
+          label="Title"
+          items={[{ key: '', name: 'No title', locked: false, why: '', icon: 'remove' }, ...TITLES.map((t) => ({ key: t.key, name: t.name, locked: !titleEarned(t, info.level, allBadges), why: t.level ? `LVL ${t.level}` : `${t.tier} ${allBadges.find((b) => b.key === t.badge)?.name ?? ''}`, icon: 'ribbon' }))]}
+          value={look.title?.key ?? ''}
+          onPick={(k) => set({ card_title: k || null })}
+        />
+
         <Row gap={3} style={{ alignItems: 'flex-start' }}>
           <View style={{ width: 96 }}>
             <Input label="Race no." value={num} onChangeText={(t) => setNum(t.replace(/[^0-9]/g, '').slice(0, 2))} placeholder="44" keyboardType="number-pad" maxLength={2} />
@@ -144,3 +166,28 @@ export function CardEditor({ name, username, info, streak, badges, saved, onSave
     </View>
   );
 }
+
+const PATTERN_ICON: Record<string, string> = { stripes: 'reorder-three', carbon: 'grid', speed: 'speedometer', kerb: 'flag', hex: 'apps', circuit: 'git-merge', grid: 'list', flag: 'flag' };
+const EFFECT_ICON: Record<string, string> = { none: 'remove', shimmer: 'sunny', streaks: 'flash', rain: 'rainy', glow: 'radio-button-on', sparks: 'sparkles' };
+
+/** A row of options; locked ones show what opens them. */
+function Choices({ label, items, value, onPick, preview }: { label: string; items: { key: string; name: string; locked: boolean; why: string; icon: string }[]; value: string; onPick: (key: string) => void; preview?: (key: string) => React.ReactNode }) {
+  return (
+    <View style={{ gap: space(2) }}>
+      <Label>{label}</Label>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+        {items.map((it) => {
+          const on = value === it.key;
+          return (
+            <Pressable key={it.key || 'none'} disabled={it.locked} onPress={() => onPick(it.key)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: it.locked }} accessibilityLabel={`${it.name}${it.locked ? `, unlocks with ${it.why}` : ''}`}
+              style={{ alignItems: 'center', gap: 4, width: 78, paddingVertical: space(2), borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? c.text : c.border, backgroundColor: c.surfaceAlt, opacity: it.locked ? 0.45 : 1 }}>
+              {preview && !it.locked ? preview(it.key) : <Ionicons name={(it.locked ? 'lock-closed' : it.icon) as never} size={18} color={on ? c.text : c.muted} />}
+              <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted, textAlign: 'center' }} numberOfLines={2}>{it.locked ? it.why : it.name}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+

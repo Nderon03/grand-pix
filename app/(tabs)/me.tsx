@@ -75,15 +75,16 @@ export default function Me() {
 
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Your driver card" />
-        <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. The best liveries and helmets unlock as you level up.</P>
+        <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. Liveries, art, patterns and animated effects unlock as you level up; titles come with badges.</P>
         <CardEditor
-          key={`${profile.livery}|${profile.helmet}|${profile.car_number}|${profile.tagline}|${profile.fav_driver}`}
+          key={`${profile.livery}|${profile.helmet}|${profile.car_number}|${profile.tagline}|${profile.fav_driver}|${profile.card_art}|${profile.card_pattern}|${profile.card_effect}|${profile.card_title}`}
           name={profile.display_name}
           username={profile.username}
           info={info}
           streak={streak.current}
           badges={showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is (typeof badges)[number] => !!b && !!b.tier)}
-          saved={{ livery: profile.livery, helmet: profile.helmet, car_number: profile.car_number, tagline: profile.tagline, fav_driver: profile.fav_driver }}
+          allBadges={badges}
+          saved={{ livery: profile.livery, helmet: profile.helmet, car_number: profile.car_number, tagline: profile.tagline, fav_driver: profile.fav_driver, card_art: profile.card_art ?? null, card_pattern: profile.card_pattern ?? null, card_effect: profile.card_effect ?? null, card_title: profile.card_title ?? null }}
           onSave={async (choices) => {
             await q(supabase.from('profiles').update(choices).eq('id', userId!));
             await refreshProfile();

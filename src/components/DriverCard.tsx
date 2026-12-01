@@ -8,6 +8,7 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { PixMark } from './Logo';
+import { Car, CardEffect, CardPattern, Roundel } from './CardFx';
 import type { Look } from '@/lib/cosmetics';
 import { BORDER_COLOR, type LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
@@ -70,9 +71,6 @@ function Livery({ look, width, height }: { look: Look; width: number; height: nu
             return (k % cols + Math.floor(k / cols)) % 2 ? <Rect key={k} x={x} y={y} width={sq} height={sq} fill="#F2F2F5" opacity={0.08 + 0.1 * (x / width)} /> : null;
           })
         : null}
-      {/* racing stripes */}
-      <Polygon points={`${width * 0.58},0 ${width * 0.66},0 ${width * 0.36},${height} ${width * 0.28},${height}`} fill={look.livery.accent} opacity={0.14} />
-      <Polygon points={`${width * 0.7},0 ${width * 0.73},0 ${width * 0.43},${height} ${width * 0.4},${height}`} fill={look.livery.accent} opacity={0.1} />
     </Svg>
   );
 }
@@ -101,6 +99,8 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
       style={{ width, height, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 3, borderColor: frame }}
     >
       <Livery look={look} width={width} height={height} />
+      <CardPattern look={look} width={width} height={height} />
+      <CardEffect look={look} width={width} height={height} />
       {/* the big race number, painted on the side */}
       {look.number ? (
         <Text style={{ position: 'absolute', right: space(3), bottom: -height * 0.12, fontFamily: font.displayHeavy, fontSize: height * 0.62, color: ink, opacity: 0.16, fontStyle: 'italic' }}>{look.number}</Text>
@@ -124,7 +124,9 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
           <View>
-            <Helmet name={name} look={look} size={Math.round(height * 0.36)} />
+            {look.art.key === 'car' ? <Car look={look} width={Math.round(width * 0.46)} />
+              : look.art.key === 'roundel' ? <Roundel look={look} label={initials(name)} size={Math.round(height * 0.38)} />
+              : <Helmet name={name} look={look} size={Math.round(height * 0.36)} />}
             {streak >= 2 ? (
               <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
                 <Ionicons name="flame" size={11} color="#fff" />
@@ -135,6 +137,11 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.displayHeavy, fontSize: Math.min(30, width * 0.075), color: ink, textTransform: 'uppercase' }} numberOfLines={1}>{name}</Text>
             <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: soft }} numberOfLines={1}>@{username}</Text>
+            {look.title ? (
+              <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: c.gold, backgroundColor: 'rgba(11,11,14,0.55)', paddingHorizontal: 6, paddingVertical: 1, transform: [{ skewX: '-12deg' }] }}>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: c.gold }}>★ {look.title.name.toUpperCase()}</Text>
+              </View>
+            ) : null}
             {look.tagline ? <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: ink, marginTop: 4, fontStyle: 'italic' }} numberOfLines={2}>“{look.tagline}”</Text> : null}
           </View>
         </View>

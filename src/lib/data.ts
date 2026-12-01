@@ -259,8 +259,8 @@ export function useDriverProfile(userId: string | undefined) {
   return useQuery({
     queryKey: ['driver', userId],
     enabled: !!userId,
-    queryFn: () => q<{ id: string; display_name: string; username: string; showcase: string[] | null; created_at: string; livery: string | null; helmet: string | null; car_number: number | null; tagline: string | null; fav_driver: string | null }>(
-      supabase.from('profiles').select('id, display_name, username, showcase, created_at, livery, helmet, car_number, tagline, fav_driver').eq('id', userId!).single(),
+    queryFn: () => q<{ id: string; display_name: string; username: string; showcase: string[] | null; created_at: string; livery: string | null; helmet: string | null; car_number: number | null; tagline: string | null; fav_driver: string | null; card_art: string | null; card_pattern: string | null; card_effect: string | null; card_title: string | null }>(
+      supabase.from('profiles').select('id, display_name, username, showcase, created_at, livery, helmet, car_number, tagline, fav_driver, card_art, card_pattern, card_effect, card_title').eq('id', userId!).single(),
     ),
   });
 }
