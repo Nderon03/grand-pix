@@ -129,3 +129,36 @@ export function nextUnlock(level: number): { level: number; items: string[] } | 
   const at = Math.min(...items.map((i) => i.at));
   return { level: at, items: items.filter((i) => i.at === at).map((i) => i.name) };
 }
+
+// ── Try it on: preview anything, save only what you've unlocked ────────────────────────────
+const EVERY_BADGE = [...new Set(TITLES.map((t) => t.badge).filter(Boolean))].map((key) => ({ key: key!, tier: 'Hall of Fame' }));
+
+/** The card exactly as chosen, as if everything were unlocked (for the editor's preview). */
+export function tryOnLook(choices: CardChoices): Look {
+  return lookFor(choices, 99, EVERY_BADGE);
+}
+
+/** Which of these choices aren't unlocked yet, and what opens each one. */
+export function lockedChoices(choices: CardChoices, level: number, badges: { key: string; tier: string | null }[]): { field: keyof CardChoices; name: string; why: string }[] {
+  const out: { field: keyof CardChoices; name: string; why: string }[] = [];
+  const lvl = <T extends { key: string; name: string; unlock: number }>(field: keyof CardChoices, list: T[], kind: string) => {
+    const x = list.find((i) => i.key === choices[field]);
+    if (x && x.unlock > level) out.push({ field, name: `${x.name} ${kind}`, why: `level ${x.unlock}` });
+  };
+  lvl('livery', LIVERIES, 'livery');
+  lvl('helmet', HELMETS, 'helmet');
+  lvl('card_art', ARTS, 'art');
+  lvl('card_pattern', PATTERNS, 'pattern');
+  lvl('card_effect', EFFECTS, 'effect');
+  if (choices.car_number === 1 && level < NUMBER_ONE_LEVEL) out.push({ field: 'car_number', name: 'Race number 1', why: `level ${NUMBER_ONE_LEVEL}` });
+  const t = TITLES.find((x) => x.key === choices.card_title);
+  if (t && !titleEarned(t, level, badges)) out.push({ field: 'card_title', name: `“${t.name}” title`, why: t.level ? `level ${t.level}` : `${t.tier} ${t.badge?.replace(/_/g, ' ')} badge` });
+  return out;
+}
+
+/** Your choices with anything still locked put back to what you had saved. */
+export function keepUnlocked(choices: CardChoices, saved: CardChoices, level: number, badges: { key: string; tier: string | null }[]): CardChoices {
+  const out = { ...choices };
+  for (const l of lockedChoices(choices, level, badges)) (out as Record<string, unknown>)[l.field] = saved[l.field] ?? null;
+  return out;
+}

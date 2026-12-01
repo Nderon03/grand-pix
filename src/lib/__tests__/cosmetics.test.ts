@@ -47,3 +47,15 @@ describe('card extras', () => {
   });
 });
 
+
+describe('trying it on', () => {
+  const { tryOnLook, lockedChoices, keepUnlocked } = require('../cosmetics');
+  it('the preview shows locked picks; the list says what opens them; saving keeps only unlocked ones', () => {
+    const picks = { livery: 'chequered', helmet: 'stripe', card_art: 'car', card_effect: 'shimmer', card_title: 'oracle', car_number: 1 };
+    expect(tryOnLook(picks)).toMatchObject({ livery: { key: 'chequered' }, art: { key: 'car' }, title: { key: 'oracle' }, number: 1 });
+    const locked = lockedChoices(picks, 3, []).map((l: { field: string }) => l.field);
+    expect(locked).toEqual(['livery', 'card_art', 'car_number', 'card_title']);
+    expect(keepUnlocked(picks, { livery: 'racing_red', car_number: 44 }, 3, [])).toMatchObject({ livery: 'racing_red', helmet: 'stripe', card_art: null, card_effect: 'shimmer', card_title: null, car_number: 44 });
+    expect(lockedChoices(picks, 10, [{ key: 'podium', tier: 'Gold' }])).toEqual([]);
+  });
+});

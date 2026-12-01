@@ -1,12 +1,13 @@
 /**
  * The Garage's card editor: livery, helmet design, race number, team-radio line and the driver you
- * back, with a live preview. Locked options show the level that opens them.
+ * back, with a live preview. Anything locked can still be tried on (the preview says what opens it);
+ * saving keeps only what you've unlocked.
  */
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { ARTS, EFFECTS, HELMETS, LIVERIES, NUMBER_ONE_LEVEL, PATTERNS, TAGLINE_MAX, TITLES, lookFor, nextUnlock, titleEarned, type CardChoices } from '@/lib/cosmetics';
+import { ARTS, EFFECTS, HELMETS, LIVERIES, NUMBER_ONE_LEVEL, PATTERNS, TAGLINE_MAX, TITLES, keepUnlocked, lockedChoices, nextUnlock, titleEarned, tryOnLook, type CardChoices } from '@/lib/cosmetics';
 import type { LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
 import { useAllDrivers } from '@/lib/data';
@@ -28,9 +29,14 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const drivers = useAllDrivers();
   const set = (patch: CardChoices) => setDraft((d) => ({ ...d, ...patch }));
   const n = num ? Number(num) : null;
-  const numberProblem = num && (!Number.isInteger(n) || n! < 1 || n! > 99) ? 'Pick 1–99' : n === 1 && info.level < NUMBER_ONE_LEVEL ? 'Number 1 is for Legends' : null;
-  const look = lookFor({ ...draft, car_number: numberProblem ? null : n }, info.level, allBadges);
-  const changed = JSON.stringify({ ...draft, car_number: n }) !== JSON.stringify({ ...saved, car_number: saved.car_number ?? null });
+  const numberProblem = num && (!Number.isInteger(n) || n! < 1 || n! > 99) ? 'Pick 1–99' : null;
+  const chosen: CardChoices = { ...draft, car_number: numberProblem ? null : n };
+  // the preview shows exactly what you picked, locked or not
+  const look = tryOnLook(chosen);
+  const locked = lockedChoices(chosen, info.level, allBadges);
+  const toSave = keepUnlocked({ ...chosen, tagline: draft.tagline?.trim() || null }, saved, info.level, allBadges);
+  const norm = (x: CardChoices) => JSON.stringify(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v ?? null]).sort()));
+  const changed = norm(toSave) !== norm(saved);
   const next = nextUnlock(info.level);
   const matches = find.trim().length >= 2 ? (drivers.data ?? []).filter((d) => d.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 6) : [];
   const fav = drivers.data?.find((d) => d.id === draft.fav_driver);
@@ -39,7 +45,7 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
     setError(null);
     setBusy(true);
     try {
-      await onSave({ ...draft, car_number: n, tagline: draft.tagline?.trim() || null });
+      await onSave(toSave);
     } catch (e) {
       setError(e);
     } finally {
@@ -52,6 +58,19 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
       <View onLayout={(e) => setWidth(Math.min(560, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         {width ? <DriverCard width={width} name={name} username={username} look={look} info={info} streak={streak} badges={badges} favDriverName={fav?.name} /> : null}
       </View>
+      {locked.length ? (
+        <View style={{ gap: space(2), backgroundColor: c.pushSoft, borderColor: c.push, borderWidth: 1, borderRadius: radius.md, padding: space(3) }}>
+          <Row gap={2}>
+            <Ionicons name="eye-outline" size={16} color={c.push} />
+            <Text style={{ fontFamily: font.bodySemi, fontSize: 12, letterSpacing: 1, color: c.push }}>TRYING IT ON</Text>
+          </Row>
+          {locked.map((l) => <P key={l.field} style={{ fontSize: 13 }}>{l.name} <Text style={{ color: c.muted }}>· unlocks at {l.why}</Text></P>)}
+          <Row gap={2} style={{ flexWrap: 'wrap' }}>
+            <Button small variant="secondary" icon="arrow-undo" title="Back to my look" onPress={() => { const back = keepUnlocked(chosen, saved, info.level, allBadges); setDraft(back); setNum(back.car_number ? String(back.car_number) : ''); }} />
+          </Row>
+          <P faint style={{ fontSize: 12 }}>Everyone else sees your card without these until you unlock them. Saving keeps your unlocked picks.</P>
+        </View>
+      ) : null}
 
       <Card style={{ gap: space(4) }}>
         <View style={{ gap: space(2) }}>
@@ -61,8 +80,8 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
               const locked = l.unlock > info.level;
               const on = look.livery.key === l.key;
               return (
-                <Pressable key={l.key} disabled={locked} onPress={() => set({ livery: l.key })} accessibilityRole="button" accessibilityState={{ selected: on, disabled: locked }} accessibilityLabel={`${l.name} livery${locked ? `, unlocks at level ${l.unlock}` : ''}`} style={{ alignItems: 'center', gap: 4, opacity: locked ? 0.45 : 1 }}>
-                  <View style={{ width: 52, height: 36, borderRadius: radius.sm, overflow: 'hidden', borderWidth: 2, borderColor: on ? c.text : c.border }}>
+                <Pressable key={l.key} onPress={() => set({ livery: l.key })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${l.name} livery${locked ? `, locked: tap to try it on (level ${l.unlock})` : ''}`} style={{ alignItems: 'center', gap: 4, opacity: locked && !on ? 0.6 : 1 }}>
+                  <View style={{ width: 52, height: 36, borderRadius: radius.sm, overflow: 'hidden', borderWidth: 2, borderColor: on ? (locked ? c.push : c.text) : c.border }}>
                     <Svg width={52} height={36}>
                       <Defs><LinearGradient id={`sw${l.key}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={l.colors[0]} /><Stop offset="1" stopColor={l.colors[1]} /></LinearGradient></Defs>
                       <Rect x={0} y={0} width={52} height={36} fill={`url(#sw${l.key})`} />
@@ -71,7 +90,8 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
                     </Svg>
                     {locked ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' }}><Ionicons name="lock-closed" size={14} color="#fff" /></View> : null}
                   </View>
-                  <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted }}>{locked ? `LVL ${l.unlock}` : l.name}</Text>
+                  <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted }}>{l.name}</Text>
+                  {locked ? <Text style={{ fontFamily: font.mono, fontSize: 9, color: on ? c.push : c.faint }}>LVL {l.unlock}</Text> : null}
                 </Pressable>
               );
             })}
@@ -85,12 +105,13 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
               const locked = h.unlock > info.level;
               const on = look.helmet.key === h.key;
               return (
-                <Pressable key={h.key} disabled={locked} onPress={() => set({ helmet: h.key })} accessibilityRole="button" accessibilityState={{ selected: on, disabled: locked }} accessibilityLabel={`${h.name} helmet${locked ? `, unlocks at level ${h.unlock}` : ''}`} style={{ alignItems: 'center', gap: 4, opacity: locked ? 0.4 : 1 }}>
+                <Pressable key={h.key} onPress={() => set({ helmet: h.key })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${h.name} helmet${locked ? `, locked: tap to try it on (level ${h.unlock})` : ''}`} style={{ alignItems: 'center', gap: 4, opacity: locked && !on ? 0.6 : 1 }}>
                   <View style={{ borderRadius: 26, borderWidth: 2, borderColor: on ? c.text : 'transparent', padding: 2 }}>
                     <Helmet name={name} look={{ livery: look.livery, helmet: h }} size={44} />
                     {locked ? <View style={{ position: 'absolute', right: -2, bottom: -2, backgroundColor: c.bg, borderRadius: 9, padding: 2 }}><Ionicons name="lock-closed" size={11} color={c.muted} /></View> : null}
                   </View>
-                  <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted }}>{locked ? `LVL ${h.unlock}` : h.name}</Text>
+                  <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted }}>{h.name}</Text>
+                  {locked ? <Text style={{ fontFamily: font.mono, fontSize: 9, color: on ? c.push : c.faint }}>LVL {h.unlock}</Text> : null}
                 </Pressable>
               );
             })}
@@ -160,7 +181,7 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
           </Row>
         ) : <P style={{ fontSize: 13, color: c.gold }}>Everything's unlocked. Legend.</P>}
 
-        <Button title="Save my card" icon="checkmark" onPress={save} loading={busy} disabled={!changed || !!numberProblem} />
+        <Button title={locked.length ? 'Save my unlocked picks' : 'Save my card'} icon="checkmark" onPress={save} loading={busy} disabled={!changed || !!numberProblem} />
         <ErrorText error={error} />
       </Card>
     </View>
@@ -179,10 +200,14 @@ function Choices({ label, items, value, onPick, preview }: { label: string; item
         {items.map((it) => {
           const on = value === it.key;
           return (
-            <Pressable key={it.key || 'none'} disabled={it.locked} onPress={() => onPick(it.key)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: it.locked }} accessibilityLabel={`${it.name}${it.locked ? `, unlocks with ${it.why}` : ''}`}
-              style={{ alignItems: 'center', gap: 4, width: 78, paddingVertical: space(2), borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? c.text : c.border, backgroundColor: c.surfaceAlt, opacity: it.locked ? 0.45 : 1 }}>
-              {preview && !it.locked ? preview(it.key) : <Ionicons name={(it.locked ? 'lock-closed' : it.icon) as never} size={18} color={on ? c.text : c.muted} />}
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted, textAlign: 'center' }} numberOfLines={2}>{it.locked ? it.why : it.name}</Text>
+            <Pressable key={it.key || 'none'} onPress={() => onPick(it.key)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: it.locked }} accessibilityLabel={`${it.name}${it.locked ? `, locked: tap to try it on (unlocks with ${it.why})` : ''}`}
+              style={{ alignItems: 'center', gap: 4, width: 78, paddingVertical: space(2), borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? (it.locked ? c.push : c.text) : c.border, backgroundColor: c.surfaceAlt, opacity: it.locked && !on ? 0.6 : 1 }}>
+              <View>
+                {preview ? preview(it.key) : <Ionicons name={it.icon as never} size={18} color={on ? c.text : c.muted} />}
+                {it.locked ? <View style={{ position: 'absolute', right: preview ? -4 : -9, top: preview ? -4 : -6, backgroundColor: c.bg, borderRadius: 9, padding: 2 }}><Ionicons name="lock-closed" size={10} color={on ? c.push : c.muted} /></View> : null}
+              </View>
+              <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted, textAlign: 'center' }} numberOfLines={2}>{it.name}</Text>
+              {it.locked ? <Text style={{ fontFamily: font.mono, fontSize: 9, color: on ? c.push : c.faint, textAlign: 'center' }} numberOfLines={1}>{it.why}</Text> : null}
             </Pressable>
           );
         })}
