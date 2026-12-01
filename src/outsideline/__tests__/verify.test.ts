@@ -1,5 +1,5 @@
 import { ENTITIES, QUESTIONS } from '../bank';
-import { lastCompleteSeason, matchEntity, verifyQuestion, type Get } from '../verify';
+import { dueForCheck, lastCompleteSeason, matchEntity, verifyQuestion, type Get } from '../verify';
 
 // A tiny slice of the history database, in Jolpica's shapes.
 const D = (givenName: string, familyName: string, nationality = 'British') => ({ givenName, familyName, nationality });
@@ -75,3 +75,32 @@ describe('verifying a question', () => {
     expect(lastCompleteSeason(new Date('2026-12-20T00:00:00Z'), '2026-12-06T15:00:00Z')).toBe(2026);
   });
 });
+
+describe('names the database shortens', () => {
+  it('matches first + last name when the bank has a middle name, but never guesses between two drivers', () => {
+    const noAlias = ENTITIES.map((e) => (e.id === 'fangio' ? { ...e, aliases: [] } : e));
+    expect(matchEntity('driver', 'Juan Fangio', noAlias)?.id).toBe('fangio');
+    const twins = [
+      { id: 'a', kind: 'driver' as const, name: 'Juan Manuel Fangio', fame: 1, aliases: [] },
+      { id: 'b', kind: 'driver' as const, name: 'Juan Pablo Fangio', fame: 1, aliases: [] },
+    ];
+    expect(matchEntity('driver', 'Juan Fangio', twins)).toBeNull();
+    expect(matchEntity('driver', 'Fangio', noAlias)).toBeNull();
+  });
+});
+
+describe('which questions get checked', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const ago = (h: number) => new Date(now - h * 3_600_000).toISOString();
+  it('never-checked first, then failed ones on every run, then anything a week old; passing recent ones wait', () => {
+    const rows = [
+      { key: 'fresh_ok', check: {}, active: true, verified_at: ago(1) },
+      { key: 'old_ok', check: {}, active: true, verified_at: ago(24 * 7) },
+      { key: 'failed', check: {}, active: false, verified_at: ago(1) },
+      { key: 'new', check: {}, active: false, verified_at: null },
+      { key: 'no_check', check: null, active: false, verified_at: null },
+    ];
+    expect(dueForCheck(rows, now).map((r) => r.key)).toEqual(['new', 'failed', 'old_ok']);
+  });
+});
+

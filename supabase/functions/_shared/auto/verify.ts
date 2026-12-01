@@ -120,11 +120,36 @@ export function matchEntity(kind: Entity['kind'], raw: string, entities: Entity[
   const pool = entities.filter((e) => e.kind === kind);
   if (kind === 'circuit') return pool.find((e) => e.jolpica === raw) ?? null;
   const n = norm(raw);
-  if (kind === 'driver') return pool.find((e) => norm(e.name) === n || (e.aliases ?? []).map(norm).includes(n)) ?? null;
+  if (kind === 'driver') {
+    const exact = pool.find((e) => norm(e.name) === n || (e.aliases ?? []).map(norm).includes(n));
+    if (exact) return exact;
+    // the database sometimes drops middle names ("Juan Fangio" for Juan Manuel Fangio): same first
+    // and last name counts, but only when exactly one driver in the bank fits
+    const w = n.split(' ');
+    if (w.length < 2) return null;
+    const fits = pool.filter((e) => [e.name, ...(e.aliases ?? [])].map(norm).some((x) => {
+      const v = x.split(' ');
+      return v.length > 2 && v[0] === w[0] && v[v.length - 1] === w[w.length - 1];
+    }));
+    return fits.length === 1 ? fits[0] : null;
+  }
   // teams: "Lotus-Climax", "Brabham-Repco", "Alpine F1 Team" → the team (longest name that fits wins)
   const names = (e: Entity) => [e.name, ...(e.aliases ?? [])].map(norm);
   const hits = pool.flatMap((e) => names(e).filter((x) => n === x || n.startsWith(`${x} `)).map((x) => ({ e, len: x.length })));
   return hits.sort((a, b) => b.len - a.len)[0]?.e ?? null;
+}
+
+/**
+ * Which bank questions to check on this run, most urgent first: never checked, then any that FAILED
+ * last time (re-checked every run, so a fix shows up as soon as you press Run now — the history
+ * pages are cached, so this costs next to nothing), then any not checked for six days.
+ */
+export function dueForCheck<T extends { check?: unknown; active?: boolean | null; verified_at?: string | null }>(rows: T[], now: number): T[] {
+  const WEEK = 6 * 86_400_000;
+  const rank = (q: T) => (!q.verified_at ? 0 : q.active === false ? 1 : 2);
+  return rows
+    .filter((q) => q.check && (!q.verified_at || q.active === false || now - Date.parse(q.verified_at) > WEEK))
+    .sort((a, b) => rank(a) - rank(b) || (a.verified_at ? Date.parse(a.verified_at) : 0) - (b.verified_at ? Date.parse(b.verified_at) : 0));
 }
 
 export interface Verdict {

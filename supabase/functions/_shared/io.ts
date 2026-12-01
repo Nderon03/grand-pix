@@ -5,7 +5,7 @@ import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseCo
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
-import { fetchAllPages, lastCompleteSeason, verifyQuestion } from './auto/verify.ts';
+import { dueForCheck, fetchAllPages, lastCompleteSeason, verifyQuestion } from './auto/verify.ts';
 import type { BankQuestion, Entity } from './game/bankTypes.ts';
 import { reportsFromSource, settleSection, type StoredQuestion } from './game/settle.ts';
 import { scoreCard } from './game/scoring.ts';
@@ -408,8 +408,7 @@ class OutOfBudget extends Error {}
  */
 export async function verifyBank(db: Db, now: number, finalRaceEnd: string | null, log: string[]) {
   const { data: rows } = await db.from('ol_questions').select('*');
-  const due = (rows ?? []).filter((q) => q.check && (!q.verified_at || now - Date.parse(q.verified_at) > 6 * 86_400_000))
-    .sort((a, b) => (a.verified_at ? Date.parse(a.verified_at) : 0) - (b.verified_at ? Date.parse(b.verified_at) : 0));
+  const due = dueForCheck(rows ?? [], now);
   if (!due.length) return;
   const { data: ents } = await db.from('ol_entities').select('*');
   const entities: Entity[] = (ents ?? []).map((e) => ({ id: e.id, kind: e.kind, name: e.name, fame: e.fame, aliases: e.aliases, jolpica: e.jolpica ?? undefined }));
