@@ -459,13 +459,16 @@ export async function verifyBank(db: Db, now: number, finalRaceEnd: string | nul
 }
 
 /**
- * Is this the server's own key (the scheduler)? Either the legacy service_role key (eyJ…), or a
- * newer sb_secret_ key — which Supabase Auth must confirm is a real secret key.
+ * Is this the server's own key (the scheduler)? The legacy service_role key (eyJ…) or a newer
+ * sb_secret_ key — anything but the function's own key is confirmed with Supabase Auth, which only
+ * lets a genuine server key list users.
  */
 export async function isServerKey(token: string, url: string, serviceKey: string): Promise<boolean> {
   if (!token) return false;
   if (token === serviceKey) return true;
-  if (!token.startsWith('sb_secret_')) return false;
+  // a legacy service_role key (eyJ…) won't equal the function's own key once the project uses the
+  // newer keys, so any server-looking key is checked with Supabase Auth (a player's token fails it)
+  if (!token.startsWith('sb_secret_') && !token.startsWith('eyJ')) return false;
   const res = await fetch(`${url}/auth/v1/admin/users?per_page=1`, { headers: { apikey: token, Authorization: `Bearer ${token}` } }).catch(() => null);
   return !!res && res.ok;
 }
