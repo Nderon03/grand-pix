@@ -50,8 +50,20 @@ export const db: Record<string, Row[]> = {
 // ── made-up players ──────────────────────────────────────────────────────────────────────────
 const FRIENDS = [ME, ...['Priya', 'Tom', 'Zara', 'Marco', 'Lena'].map(() => id())];
 ['You', 'Priya', 'Tom', 'Zara', 'Marco', 'Lena'].forEach((name, i) => {
-  db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: i === 0, spoiler_free: true, push_token: null, name_set: true });
+  db.profiles.push({ id: FRIENDS[i], display_name: name, username: name.toLowerCase() + (i ? '' : '_demo'), is_admin: i === 0, spoiler_free: true, push_token: null, name_set: true, showcase: i === 0 ? [] : [['send_it', 'podium'], ['push'], ['podium', 'regular', 'send_it'], [], ['regular']][i - 1] });
 });
+// made-up earlier rounds (demo players only), so profiles show different career levels
+const PAST_XP = [26, 120, 60, 90, 18, 45]; // rough points per section for each player
+FRIENDS.forEach((u, i) => {
+  for (let r = 0; r < 40; r++) {
+    const sid = `past-${r}`;
+    const pts = Math.round(PAST_XP[i] * (0.5 + ((r * 7 + i * 3) % 10) / 10));
+    const hit = (k: number) => ({ questionId: `pq${r}-${k}`, optionId: 'o', correct: (r + k + i) % 3 !== 0, isPush: k === 0, void: false, share: k === 1 ? 0.1 : 0.5, points: 0 });
+    db.scores.push({ session_id: sid, weekend_id: `past-w${Math.floor(r / 2)}`, group_id: null, user_id: u, points: pts, correct: 3, bold_correct: 1, exact_podiums: r % 9 === i ? 1 : 0, first_pick_at: '2026-03-01T12:00:00Z', breakdown: [0, 1, 2, 3].map(hit) });
+    if (i === 0) db.reveals.push({ user_id: ME, session_id: sid, revealed_at: '2026-03-01T12:00:00Z' });
+  }
+});
+
 const GROUP = id();
 db.groups.push({ id: GROUP, name: 'The Pit Wall', invite_code: 'PITW4L', created_by: ME, created_at: '2026-02-20T12:00:00Z' });
 FRIENDS.forEach((u, i) => db.memberships.push({ group_id: GROUP, user_id: u, role: i === 0 ? 'owner' : 'member', joined_at: '2026-02-20T12:00:00Z', left_at: null }));

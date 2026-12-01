@@ -23,6 +23,17 @@ describe('security', () => {
     expect(await errorOf(as(u, () => sql(`select apply_settlement($1, '[]', '[]', null)`, [c.session.race])))).toMatch(/permission denied/);
   });
 
+  it('your badge showcase: your own, up to three, badge names only', async () => {
+    const u = await user('shower');
+    const other = await user('victim');
+    await as(u, () => sql(`update profiles set showcase = '{send_it,podium}' where id = $1`, [u]));
+    expect((await sql('select showcase from profiles where id = $1', [u])).rows[0].showcase).toEqual(['send_it', 'podium']);
+    expect(await errorOf(as(u, () => sql(`update profiles set showcase = '{a,b,c,d}' where id = $1`, [u])))).toMatch(/check constraint/);
+    expect(await errorOf(as(u, () => sql(`update profiles set showcase = '{"<b>hi</b>"}' where id = $1`, [u])))).toMatch(/check constraint/);
+    await as(u, () => sql(`update profiles set showcase = '{push}' where id = $1`, [other]));
+    expect((await sql('select showcase from profiles where id = $1', [other])).rows[0].showcase).toEqual([]); // not yours: nothing changes
+  });
+
   it('draft weekends are hidden; signed-out visitors see nothing', async () => {
     const u = await user('viewer');
     const c = await card();

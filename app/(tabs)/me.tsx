@@ -3,11 +3,14 @@ import { Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMyScores } from '@/lib/data';
+import { useMyScores, useSpoilerSafe } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
-import { Avatar, Button, Card, Disclaimer, ErrorText, Input, Label, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
+import { Button, Card, Disclaimer, ErrorText, Input, Label, P, Row, Screen, SectionHeader, Strong } from '@/components/ui';
 import { badgesFor } from '@/lib/badges';
+import { levelFor, totalXp } from '@/lib/progress';
+import { CareerTrack, LevelAvatar } from '@/components/Career';
+import { Pressable } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
 
@@ -17,7 +20,8 @@ export default function Me() {
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const rows = scores.data ?? [];
+  // only sections you've seen (Spoiler Shield), so your level never gives a result away
+  const rows = useSpoilerSafe(scores.data);
   const stats = useMemo(() => {
     const picks = rows.flatMap((r) => r.breakdown.filter((b) => !b.void));
     return {
@@ -31,6 +35,12 @@ export default function Me() {
     };
   }, [rows]);
   const badges = badgesFor(rows);
+  const info = levelFor(totalXp(rows));
+  const showcase = profile?.showcase ?? [];
+  const toggleShow = (key: string) => {
+    const next = showcase.includes(key) ? showcase.filter((k) => k !== key) : [...showcase, key].slice(-3);
+    save({ showcase: next });
+  };
 
   if (!profile) return null;
   async function save(patch: Record<string, unknown>) {
@@ -47,12 +57,17 @@ export default function Me() {
   return (
     <Screen>
       <Row gap={3}>
-        <Avatar name={profile.display_name} size={56} highlight />
+        <LevelAvatar name={profile.display_name} info={info} size={56} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 28, color: c.text }} numberOfLines={1}>{profile.display_name}</Text>
           <P muted>@{profile.username}</P>
         </View>
       </Row>
+
+      <Card style={{ gap: space(2) }}>
+        <CareerTrack info={info} />
+        <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/driver/${userId}`)} />
+      </Card>
 
       <Row gap={2}>
         {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–']] as const).map(([label, v]) => (
@@ -67,18 +82,30 @@ export default function Me() {
       </Row>
 
       <View style={{ gap: space(3) }}>
-        <SectionHeader title="Badges" />
+        <SectionHeader title="Badges" action={<P faint style={{ fontSize: 12 }}>★ = on your profile ({showcase.length}/3)</P>} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {badges.map((b) => (
-            <View key={b.key} style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: b.tier ? `${b.color}88` : c.border, padding: space(3), gap: 4, opacity: b.tier ? 1 : 0.55 }}>
-              <Row gap={2}>
-                <Ionicons name={b.icon as never} size={16} color={b.tier ? b.color : c.faint} />
-                <Strong style={{ fontSize: 14 }}>{b.name}</Strong>
-              </Row>
-              <P muted style={{ fontSize: 12 }}>{b.tier ? `${b.tier} · ` : ''}{b.progress}</P>
-            </View>
-          ))}
+          {badges.map((b) => {
+            const shown = showcase.includes(b.key);
+            return (
+              <Pressable
+                key={b.key}
+                disabled={!b.tier}
+                onPress={() => toggleShow(b.key)}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.name}${b.tier ? `, ${b.tier}` : ', locked'}${shown ? ', on your profile' : ''}`}
+                style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: c.surface, borderRadius: radius.md, borderWidth: shown ? 2 : 1, borderColor: shown ? b.color : b.tier ? `${b.color}88` : c.border, padding: space(3), gap: 4, opacity: b.tier ? 1 : 0.55 }}
+              >
+                <Row gap={2}>
+                  <Ionicons name={b.icon as never} size={16} color={b.tier ? b.color : c.faint} />
+                  <Strong style={{ fontSize: 14, flex: 1 }}>{b.name}</Strong>
+                  {b.tier ? <Ionicons name={shown ? 'star' : 'star-outline'} size={14} color={shown ? c.gold : c.faint} /> : null}
+                </Row>
+                <P muted style={{ fontSize: 12 }}>{b.tier ? `${b.tier} · ` : ''}{b.progress}</P>
+              </Pressable>
+            );
+          })}
         </View>
+        <P faint style={{ fontSize: 12 }}>Tap an earned badge to show it off on your profile — up to three.</P>
       </View>
 
       <View style={{ gap: space(3) }}>

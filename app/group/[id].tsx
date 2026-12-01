@@ -96,11 +96,13 @@ function Members({ groupId, members }: { groupId: string; members: { user_id: st
       <Card style={{ padding: 0, gap: 0 }}>
         {members.map((m, i) => (
           <Row key={m.user_id} gap={3} style={{ paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-            <Avatar name={m.profiles?.display_name ?? '?'} size={32} highlight={m.user_id === userId} />
-            <View style={{ flex: 1 }}>
-              <Strong numberOfLines={1}>{m.profiles?.display_name}{m.role === 'owner' ? ' ★' : ''}</Strong>
-              <P muted style={{ fontSize: 12 }}>@{m.profiles?.username}</P>
-            </View>
+            <Pressable onPress={() => router.push(`/driver/${m.user_id}`)} accessibilityRole="link" accessibilityLabel={`${m.profiles?.display_name}. Open profile`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+              <Avatar name={m.profiles?.display_name ?? '?'} size={32} highlight={m.user_id === userId} />
+              <View style={{ flex: 1 }}>
+                <Strong numberOfLines={1}>{m.profiles?.display_name}{m.role === 'owner' ? ' ★' : ''}</Strong>
+                <P muted style={{ fontSize: 12 }}>@{m.profiles?.username}</P>
+              </View>
+            </Pressable>
             {isHost && m.user_id !== userId ? (
               <Row gap={3}>
                 <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Make ${m.profiles?.display_name} host`} onPress={async () => {

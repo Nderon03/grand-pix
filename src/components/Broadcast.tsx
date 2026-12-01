@@ -7,6 +7,7 @@
  *  - TimingTower: standings as the tower on the left of the broadcast — code, gap to leader
  *  - DriverTag: a driver as the timing screen shows them, team colour bar + three-letter code
  */
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -126,7 +127,9 @@ export function TimingTower({ rows, me, limit = 25, sub }: { rows: LeaderRow[]; 
         const hue = [c.primary, '#4DA3FF', c.gold, c.good, c.push, c.bronze][[...r.display_name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6];
         const code = (r.username || r.display_name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase().padEnd(3, 'X');
         return (
-          <Row key={r.user_id} gap={0} style={{ minHeight: 44, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: mine ? 'rgba(232,65,44,0.14)' : 'transparent' }}>
+          // tap a row: that driver's profile (level, badges, head to head)
+          <Pressable key={r.user_id} accessibilityRole="link" accessibilityLabel={`${r.display_name}, P${pos}, ${r.points} points. Open profile`} onPress={() => router.push(`/driver/${r.user_id}`)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 44, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: pressed ? c.surfaceAlt : mine ? 'rgba(232,65,44,0.14)' : 'transparent' })}>
             <View style={{ width: 38, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: pos === 1 ? c.text : 'transparent' }}>
               <Mono size={15} color={pos === 1 ? c.bg : pos <= 3 ? c.text : c.muted}>{pos}</Mono>
             </View>
@@ -145,7 +148,7 @@ export function TimingTower({ rows, me, limit = 25, sub }: { rows: LeaderRow[]; 
               <Mono size={15}>{r.points}</Mono>
               <Mono size={11} color={pos === 1 ? c.gold : c.faint}>{pos === 1 ? 'LEADER' : `+${leader - r.points}`}</Mono>
             </View>
-          </Row>
+          </Pressable>
         );
       })}
     </View>

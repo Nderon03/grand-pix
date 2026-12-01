@@ -243,6 +243,38 @@ export function useMyScores() {
   });
 }
 
+/** Anyone's global score rows (for driver profiles: level, badges, head to head). */
+export function useScoresOf(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['scores-of', userId],
+    enabled: !!userId,
+    queryFn: () => q<ScoreRow[]>(supabase.from('scores').select('*').eq('user_id', userId!).is('group_id', null)),
+  });
+}
+
+/** Someone's public profile: name, username, showcase. */
+export function useDriverProfile(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['driver', userId],
+    enabled: !!userId,
+    queryFn: () => q<{ id: string; display_name: string; username: string; showcase: string[] | null; created_at: string }>(
+      supabase.from('profiles').select('id, display_name, username, showcase, created_at').eq('id', userId!).single(),
+    ),
+  });
+}
+
+/**
+ * Score rows you're allowed to see without spoilers: with Spoiler Shield on, a section counts only
+ * once you've revealed it (otherwise someone's XP jumping would give the result away).
+ */
+export function useSpoilerSafe(rows: ScoreRow[] | undefined): ScoreRow[] {
+  const { profile } = useAuth();
+  const reveals = useReveals();
+  const shield = profile?.spoiler_free !== false;
+  const seen = reveals.data ?? new Set<string>();
+  return (rows ?? []).filter((r) => !shield || seen.has(r.session_id));
+}
+
 // ── Season picks ──────────────────────────────────────────────────────────────────────────────
 export function useSeasonQuestions(seasonId: string | undefined) {
   return useQuery({
