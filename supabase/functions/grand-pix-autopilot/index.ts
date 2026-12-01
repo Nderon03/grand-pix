@@ -15,7 +15,7 @@
 // POST { dry_run: true }                  (admin: what's due, without writing)
 // POST { settle_session: "<id>", force }  (admin: "Settle now" for one section)
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildCardIfDue, ensureSeasonPicks, fetchEntryList, remind, results, settleSeason, settleSession, syncCalendar, verifyBank, type Db } from '../_shared/io.ts';
+import { buildCardIfDue, ensureSeasonPicks, fetchEntryList, remind, results, settleSeason, settleSession, syncCalendar, verifyBank, isServerKey, type Db } from '../_shared/io.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   const db = createClient(url, serviceKey, { auth: { persistSession: false }, db: { schema: Deno.env.get('GRANDPIX_SCHEMA') ?? 'grandpix' } });
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const body = await req.json().catch(() => ({}));
-  if (token !== serviceKey) {
+  if (!(await isServerKey(token, url, serviceKey))) {
     const { data: u } = await db.auth.getUser(token);
     const { data: p } = u.user ? await db.from('profiles').select('is_admin').eq('id', u.user.id).single() : { data: null };
     if (!p?.is_admin) return json({ error: { code: 'forbidden', message: 'Admins only' } }, 403);

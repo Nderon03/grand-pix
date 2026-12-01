@@ -427,3 +427,15 @@ export async function verifyBank(db: Db, now: number, finalRaceEnd: string | nul
   log.push(`bank check: ${due.length - failed.length}/${due.length} agree`);
   if (failed.length) await notifyAdminsOnce(db, `bank:${new Date(now).toISOString().slice(0, 10)}`, 'OUTSIDE LINE: questions taken out', failed.slice(0, 3).join('\n'));
 }
+
+/**
+ * Is this the server's own key (the scheduler)? Either the legacy service_role key (eyJ…), or a
+ * newer sb_secret_ key — which Supabase Auth must confirm is a real secret key.
+ */
+export async function isServerKey(token: string, url: string, serviceKey: string): Promise<boolean> {
+  if (!token) return false;
+  if (token === serviceKey) return true;
+  if (!token.startsWith('sb_secret_')) return false;
+  const res = await fetch(`${url}/auth/v1/admin/users?per_page=1`, { headers: { apikey: token, Authorization: `Bearer ${token}` } }).catch(() => null);
+  return !!res && res.ok;
+}

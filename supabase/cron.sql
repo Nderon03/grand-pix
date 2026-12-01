@@ -1,7 +1,7 @@
 -- Run ONCE in the Supabase SQL editor, after deploying the function (npm run functions:deploy).
 --
--- 1) Store your service-role key in the encrypted Vault (Project Settings → API Keys → service_role
---    / secret key). Replace the placeholder, run this line once, then delete it from the editor.
+-- 1) Store a server key in the encrypted Vault: the legacy service_role key (eyJ…, Project Settings →
+--    API Keys → Legacy API keys) or a newer secret key (sb_secret_…) — either works. Replace the placeholder, run this line once, then delete it from the editor.
 select vault.create_secret('PASTE_SERVICE_ROLE_KEY_HERE', 'grand_pix_service_key');
 
 -- 2) Your project URL (Project Settings → API). Replace <PROJECT_REF>.
