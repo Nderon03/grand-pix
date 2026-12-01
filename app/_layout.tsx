@@ -89,6 +89,7 @@ function Gate() {
       <Stack.Screen name="group/[id]" options={{ title: 'Group', headerLeft: () => <BackButton fallback="/groups" /> }} />
       <Stack.Screen name="join/[code]" options={{ title: 'Join group', headerLeft: () => <BackButton fallback="/groups" /> }} />
       <Stack.Screen name="friends" options={{ title: 'Friends', headerLeft: () => <BackButton fallback="/groups" /> }} />
+      <Stack.Screen name="survivor" options={{ title: 'Survivor', headerLeft: () => <BackButton fallback="/" /> }} />
       <Stack.Screen name="driver/[id]" options={{ title: '', headerLeft: () => <BackButton fallback="/" /> }} />
       <Stack.Screen name="admin/index" options={{ title: 'Race control', headerLeft: () => <BackButton fallback="/me" /> }} />
     </Stack>

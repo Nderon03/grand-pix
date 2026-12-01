@@ -33,6 +33,7 @@ function filterRows(table: string, params: URLSearchParams): Row[] {
   if (table === 'friendships') rows = rows.filter((r) => r.user_a === ME || r.user_b === ME);
   // what RLS would hide: drafts, other people's picks before the lock
   if (table === 'picks') rows = rows.filter((r) => r.user_id === ME || locked(r.session_id));
+  if (table === 'survivor_picks') rows = rows.filter((r) => r.user_id === ME || locked(db.sessions.find((x) => x.weekend_id === r.weekend_id && x.kind === 'race')?.id));
   if (table === 'season_picks') rows = rows.filter((r) => r.user_id === ME || Date.parse(db.season_questions.find((q) => q.id === r.question_id)!.locks_at as string) <= now());
   const order = params.get('order');
   if (order) {
@@ -104,6 +105,16 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       if (f) { if (fn === 'friend_respond' || f.requested_by !== ME) f.status = 'accepted'; return f.status === 'accepted' ? 'friends' : 'requested'; }
       if (fn === 'friend_request') db.friendships.push({ user_a: ua, user_b: ub, requested_by: ME, status: 'pending' });
       return 'requested';
+    }
+    case 'survivor_pick': {
+      const w = db.weekends.find((x) => x.id === a.p_weekend);
+      const race = db.sessions.find((x) => x.weekend_id === a.p_weekend && x.kind === 'race');
+      if (!w || !race) fail('weekend_not_open');
+      if (locked(race!.id)) fail('picks_locked');
+      if (db.survivor_picks.some((p) => p.user_id === ME && p.season_id === w!.season_id && p.driver_id === a.p_driver && p.weekend_id !== w!.id)) fail('driver_used');
+      db.survivor_picks = db.survivor_picks.filter((p) => !(p.user_id === ME && p.weekend_id === w!.id));
+      db.survivor_picks.push({ user_id: ME, season_id: w!.season_id, weekend_id: w!.id, driver_id: a.p_driver, picked_at: new Date().toISOString() });
+      return null;
     }
     case 'submit_pick': {
       const q = db.questions.find((x) => x.id === a.p_question)!;

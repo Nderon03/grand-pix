@@ -44,7 +44,7 @@ const DRIVERS: Driver[] = GRID.map(([i, name, teamId]) => ({ id: i, name, teamId
 export const db: Record<string, Row[]> = {
   profiles: [], seasons: [], teams: [], drivers: [], weekends: [], weekend_entries: [], sessions: [], questions: [], options: [], picks: [],
   pick_confirmations: [], groups: [], memberships: [], scores: [], reveals: [], season_questions: [], season_options: [], season_picks: [], season_scores: [],
-  autopilot_runs: [], friendships: [],
+  autopilot_runs: [], friendships: [], survivor_picks: [],
 };
 
 // ── made-up players ──────────────────────────────────────────────────────────────────────────
