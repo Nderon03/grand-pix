@@ -175,6 +175,11 @@ export function answerFor(q: QuestionDef, data: WeekendData, teamOf?: (driverId:
       if (!r) return 'void';
       return yn(r.position <= 10);
     }
+    case 'reaches_q2': {
+      const r = rows.find((x) => x.driverId === q.about![0]);
+      if (!r) return 'void';
+      return yn(r.position <= reachesQ2(rows.length));
+    }
     case 'out_in_q1': {
       const cut = reachesQ2(rows.length);
       const out = (q.about ?? []).filter((id) => {
@@ -203,6 +208,13 @@ export function answerFor(q: QuestionDef, data: WeekendData, teamOf?: (driverId:
     }
     case 'safety_car':
       return raceControl(session?.raceControl, isSafetyCar);
+    case 'neutralisation': {
+      const msgs = session?.raceControl;
+      if (!msgs) return null;
+      const sc = msgs.some(isSafetyCar);
+      const vsc = msgs.some(isVsc);
+      return [sc && vsc ? 'both' : sc ? 'sc' : vsc ? 'vsc' : 'none'];
+    }
     case 'virtual_safety_car':
       return raceControl(session?.raceControl, isVsc);
     case 'red_flag':

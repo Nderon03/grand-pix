@@ -52,6 +52,8 @@ export type QuestionKind =
   | 'best_team_quali'
   | 'pole_gap'
   | 'reaches_q3'
+  | 'reaches_q2'
+  | 'neutralisation'
   | 'out_in_q1'
   | 'teammate_quali'
   // race / sprint

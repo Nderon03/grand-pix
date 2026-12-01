@@ -21,8 +21,9 @@ export function nextLock(w: Weekend, now: number): SessionRow | undefined {
 /** How many picks a section needs (the podium counts as 3) and how many you've made. */
 export function sectionProgress(questions: QuestionRow[], picks: PickRow[], sessionId: string) {
   const qs = questions.filter((q) => q.session_id === sessionId && q.status !== 'void');
-  const needed = qs.reduce((n, q) => n + q.picks_allowed, 0);
-  const made = picks.filter((p) => p.session_id === sessionId && qs.some((q) => q.id === p.question_id)).length;
+  // counted in questions (the podium is one question, even though it takes three drivers)
+  const needed = qs.length;
+  const made = qs.filter((q) => picks.filter((p) => p.question_id === q.id).length >= q.picks_allowed).length;
   const push = picks.find((p) => p.session_id === sessionId && p.is_push);
   return { needed, made, done: needed > 0 && made >= needed, push };
 }
@@ -44,8 +45,8 @@ export function gridIsSet(w: Weekend, session: SessionRow, now: number): boolean
 
 /** Short tab names for the questions inside a section. */
 export const STEP_LABEL: Record<string, string> = {
-  pole: 'Pole', front_row_p2: 'P2', best_team_quali: 'Top team', pole_gap: 'Gap', reaches_q3: 'Q3?', out_in_q1: 'Q1 out', teammate_quali: 'Teammates',
-  winner: 'Winner', podium: 'Podium', fastest_lap: 'Fastest lap', pole_wins: 'Pole wins?', winner_grid: 'From where', safety_car: 'Safety car',
+  pole: 'Pole', front_row_p2: 'P2', best_team_quali: 'Top team', pole_gap: 'Gap', reaches_q3: 'Q3?', reaches_q2: 'Q2?', out_in_q1: 'Q1 out', teammate_quali: 'Teammates',
+  winner: 'Winner', podium: 'Podium', fastest_lap: 'Fastest lap', pole_wins: 'Pole wins?', winner_grid: 'From where', safety_car: 'Safety car', neutralisation: 'SC / VSC',
   virtual_safety_car: 'VSC', red_flag: 'Red flag', wet_tyres: 'Inters/wets', non_finishers: 'DNFs', first_retirement: 'First out',
   driver_of_the_day: 'Driver of the Day', teammate_race: 'Teammates', top_ten: 'Top 10?', grand_chelem: 'Grand Chelem', sprint_winner_wins_race: 'Sprint double',
 };

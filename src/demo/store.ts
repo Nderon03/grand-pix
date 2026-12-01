@@ -100,7 +100,7 @@ function addWeekend(seasonId: string, round: number, name: string, circuit: stri
 // ── 2026, round 23 (Jolpica's numbering after the Bahrain and Saudi cancellations): Abu Dhabi, the finale ───────────────────────────────────────────
 const finale = addWeekend(S2026, 23, 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', false,
   { qualifying: '2026-12-05T14:00:00Z', race: '2026-12-06T13:00:00Z' },
-  { teammateBattles: [['leclerc', 'hamilton'], ['russell', 'antonelli']], q3Watch: ['alonso'], q1Watch: ['stroll', 'colapinto', 'bottas', 'perez'], topTenWatch: ['hadjar'] });
+  { teammateBattles: [['leclerc', 'hamilton'], ['russell', 'antonelli']], q3Watch: ['alonso'], stageWatch: { id: 'alonso', stage: 'q2' }, q1Watch: ['stroll', 'colapinto', 'bottas', 'perez'], topTenWatch: ['hadjar'] });
 // your friends have started: four have qualifying picks in, two have confirmed
 const rnd = (s: number) => { const x = Math.sin(s * 12.9898) * 43758.5453; return x - Math.floor(x); };
 for (const [ui, u] of FRIENDS.slice(1).entries()) {

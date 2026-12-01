@@ -3,21 +3,30 @@ import { PUSH_MIN_PENALTY } from '../types';
 import { weekend } from './fixtures';
 
 describe('Weekend Card', () => {
-  it('a normal weekend has Qualifying and Race sections, weekend questions locking with Qualifying', () => {
+  it('Qualifying: pole, gap, one bubble driver, one teammate battle. Race: ten questions', () => {
     const card = buildWeekendCard(weekend(false));
     expect(new Set(card.map((q) => q.section))).toEqual(new Set(['qualifying', 'race']));
-    for (const q of card.filter((x) => x.weekend)) {
-      expect(q.section).toBe('qualifying');
-      expect(scoringSection(q)).toBe('race'); // needs the race result
-    }
-    expect(card.some((q) => q.kind === 'sprint_winner_wins_race')).toBe(false);
+    expect(card.filter((q) => q.section === 'qualifying').map((q) => q.kind)).toEqual(['pole', 'pole_gap', 'reaches_q3', 'teammate_quali']);
+    expect(card.filter((q) => q.section === 'race').map((q) => q.kind)).toEqual([
+      'podium', 'neutralisation', 'wet_tyres', 'fastest_lap', 'driver_of_the_day', 'top_ten', 'teammate_race', 'non_finishers', 'first_retirement', 'red_flag',
+    ]);
+    expect(card.some((q) => q.weekend)).toBe(false);
+    // different teammate pairs in qualifying and the race
+    expect(card.find((q) => q.kind === 'teammate_quali')!.about).not.toEqual(card.find((q) => q.kind === 'teammate_race')!.about);
+  });
+
+  it('the bubble question can be about Q2 instead of Q3', () => {
+    const card = buildWeekendCard({ ...weekend(false), stageWatch: { id: 'd16', stage: 'q2' } });
+    const q = card.find((x) => x.kind === 'reaches_q2')!;
+    expect(q.prompt).toBe('Will Driver 16 reach Q2?');
+    expect(q.about).toEqual(['d16']);
   });
 
   it('a sprint weekend adds Sprint Qualifying and Sprint as their own sections', () => {
     const card = buildWeekendCard(weekend(true));
     expect(new Set(card.map((q) => q.section))).toEqual(new Set(['sprint_qualifying', 'sprint', 'qualifying', 'race']));
-    for (const q of card.filter((x) => x.weekend)) expect(q.section).toBe('sprint_qualifying');
-    expect(card.some((q) => q.kind === 'sprint_winner_wins_race')).toBe(true);
+    expect(card.filter((q) => q.section === 'sprint_qualifying')).toHaveLength(4);
+    expect(card.filter((q) => q.section === 'sprint')).toHaveLength(5);
   });
 
   it('every section has something to Push on, keys are unique, every wrong Push costs at least the minimum', () => {
@@ -37,10 +46,10 @@ describe('Weekend Card', () => {
   it('Driver of the Day always needs an admin; tyre/race-control/lap questions need one source', () => {
     const card = buildWeekendCard(weekend());
     expect(card.find((q) => q.kind === 'driver_of_the_day')!.adminConfirmOnly).toBe(true);
-    for (const k of ['safety_car', 'virtual_safety_car', 'red_flag', 'wet_tyres', 'fastest_lap'] as const) {
+    for (const k of ['neutralisation', 'red_flag', 'wet_tyres', 'fastest_lap'] as const) {
       expect(card.find((q) => q.kind === k)!.minSources).toBe(1);
     }
-    expect(card.find((q) => q.kind === 'winner')!.minSources).toBe(2);
+    expect(card.find((q) => q.kind === 'podium')!.minSources).toBe(2);
   });
 
   it('yes/no: the likely answer is worth less and costs more when Pushed and wrong', () => {

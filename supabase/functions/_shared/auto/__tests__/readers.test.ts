@@ -44,11 +44,10 @@ describe('Jolpica', () => {
     const card = buildWeekendCard(weekend());
     const q = (k: string) => card.find((x) => x.kind === k && x.section === 'race')!;
     const data = { race: { classification: rows } };
-    expect(answerFor(q('winner'), data)).toEqual(['d2']);
-    expect(answerFor(q('winner_grid'), data)).toEqual(['p2_3']);
+    expect(answerFor(q('podium'), data)).toEqual(['d2', 'd1', 'd3']);
     expect(answerFor(q('fastest_lap'), data)).toEqual(['d1']);
     expect(answerFor(q('first_retirement'), data)).toEqual(['d3']);
-    expect(answerFor(q('safety_car'), data)).toBeNull(); // this source has no race control: the other one answers
+    expect(answerFor(q('neutralisation'), data)).toBeNull(); // this source has no race control: the other one answers
   });
 
   it('qualifying, teams, drivers, champions, winners', () => {
@@ -93,9 +92,8 @@ describe('OpenF1', () => {
     const card = buildWeekendCard(weekend());
     const q = (k: string) => card.find((x) => x.kind === k && x.section === 'race')!;
     expect(answerFor(q('fastest_lap'), { race: data })).toEqual(['d1']); // same time, set first
-    expect(answerFor(q('safety_car'), { race: data })).toEqual(['yes']);
+    expect(answerFor(q('neutralisation'), { race: data })).toEqual(['sc']);
     expect(answerFor(q('wet_tyres'), { race: data })).toEqual(['yes']);
-    expect(answerFor(q('pole_wins'), { race: data })).toEqual(['no']);
   });
 
   it('qualifying durations become Q1/Q2/Q3; an unknown car means "can’t tell"', () => {

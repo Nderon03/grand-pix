@@ -63,7 +63,12 @@ export function watchLists(entries: { id: string; teamId: string }[], form: Map<
   const take = Math.min(2, pairs.length);
   const pool = pairs.slice(0, Math.min(pairs.length, 6));
   const teammateBattles = Array.from({ length: take }, (_, i) => pool[(round * take + i) % pool.length]).filter((p, i, a) => a.indexOf(p) === i);
-  return { q3Watch, q1Watch, topTenWatch, teammateBattles };
+  // one "Will X reach Q2/Q3?": alternate bubbles week to week, and rotate between the three
+  // drivers closest to it, so it isn't always the same name
+  const stage: 'q2' | 'q3' = round % 2 ? 'q3' : 'q2';
+  const near = closest(q, stage === 'q3' ? 10.5 : reachesQ2(n) + 0.5, 3);
+  const stageWatch = near.length ? { id: near[Math.floor(round / 2) % near.length], stage } : undefined;
+  return { q3Watch, q1Watch, topTenWatch, teammateBattles, stageWatch };
 }
 
 /** Only reports whose answer changed since that source last said something are written again. */

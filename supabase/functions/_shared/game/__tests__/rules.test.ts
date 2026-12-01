@@ -1,10 +1,18 @@
 import { absentDriverOptions, answerFor, reachesQ2, type WeekendData } from '../rules';
 import { buildWeekendCard } from '../templates';
-import type { QuestionKind } from '../types';
+import type { QuestionDef, QuestionKind } from '../types';
 import { classify, ids, teamOf, weekend } from './fixtures';
 
-const card = buildWeekendCard(weekend(true));
-const Q = (kind: QuestionKind, section?: string) => card.find((q) => q.kind === kind && (!section || q.section === section))!;
+const card = buildWeekendCard(weekend(false));
+// kinds no longer on the card (the rules still answer them) are built here
+const QUALI = ['front_row_p2', 'best_team_quali', 'out_in_q1'];
+const ABOUT: Partial<Record<QuestionKind, string[]>> = { out_in_q1: ['d15', 'd17', 'd19', 'd21'] };
+const Q = (kind: QuestionKind, section?: string): QuestionDef =>
+  card.find((q) => q.kind === kind && (!section || q.section === section)) ?? {
+    key: kind, kind, prompt: '', section: (section ?? (QUALI.includes(kind) ? 'qualifying' : 'race')) as QuestionDef['section'],
+    options: [...order.map((id) => ({ key: id, label: id, points: 10, pushPenalty: 5 }))], pushable: true, adminConfirmOnly: false, minSources: 2,
+    about: ABOUT[kind], weekend: kind === 'grand_chelem' || kind === 'sprint_winner_wins_race',
+  };
 const order = ids();
 
 describe('qualifying', () => {
@@ -70,6 +78,23 @@ describe('race', () => {
     expect(answerFor(Q('safety_car', 'race'), race())).toBeNull(); // source has no messages
   });
 
+  it('safety car or VSC: one question, four answers', () => {
+    const sc = { at: 't', category: 'SafetyCar', message: 'SAFETY CAR DEPLOYED' };
+    const vsc = { at: 't', category: 'SafetyCar', message: 'VIRTUAL SAFETY CAR DEPLOYED' };
+    const n = Q('neutralisation', 'race');
+    expect(answerFor(n, race({}, { raceControl: [] }))).toEqual(['none']);
+    expect(answerFor(n, race({}, { raceControl: [vsc] }))).toEqual(['vsc']);
+    expect(answerFor(n, race({}, { raceControl: [sc] }))).toEqual(['sc']);
+    expect(answerFor(n, race({}, { raceControl: [vsc, sc] }))).toEqual(['both']);
+    expect(answerFor(n, race())).toBeNull();
+  });
+
+  it('reach Q2: the cut follows the field size', () => {
+    const q2 = { ...Q('reaches_q3'), kind: 'reaches_q2' as const, about: ['d16'] };
+    expect(answerFor(q2, { qualifying: { classification: classify(order) } })).toEqual(['yes']); // P16 of 22
+    expect(answerFor(q2, { qualifying: { classification: classify(order.slice(0, 20)) } })).toEqual(['no']); // P16 of 20
+  });
+
   it('inters/wets: any racing stint on them counts', () => {
     const dry = [{ driverId: 'd1', compound: 'MEDIUM', lapStart: 1, lapEnd: 30 }];
     expect(answerFor(Q('wet_tyres', 'race'), race({}, { stints: dry }))).toEqual(['no']);
@@ -92,10 +117,10 @@ describe('race', () => {
   });
 
   it('teammate battles: classification order, DSQ last, both missing → void', () => {
-    const tm = Q('teammate_race', 'race'); // d1 vs d2
-    expect(answerFor(tm, race())).toEqual(['d1']);
-    expect(answerFor(tm, race({ d1: { status: 'dsq' } }))).toEqual(['d2']);
-    expect(answerFor(tm, race({ d1: { status: 'dns' }, d2: { status: 'dns' } }))).toBe('void');
+    const tm = Q('teammate_race', 'race'); // d5 vs d6
+    expect(answerFor(tm, race())).toEqual(['d5']);
+    expect(answerFor(tm, race({ d5: { status: 'dsq' } }))).toEqual(['d6']);
+    expect(answerFor(tm, race({ d5: { status: 'dns' }, d6: { status: 'dns' } }))).toBe('void');
   });
 
   it('top ten for a named driver', () => {

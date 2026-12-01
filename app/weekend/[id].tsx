@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,8 @@ import {
   useReveal, useReveals, useSplit, useSubmitPick, useWeekend, useWeekendScores,
 } from '@/lib/data';
 import { Button, Card, Chequer, Chip, Disclaimer, Display, Empty, ErrorText, H2, Label, LoadError, Loading, Mono, P, Pill, ProgressBar, Row, Screen, Strong, Tag } from '@/components/ui';
-import { LightsCelebration, LightsOut } from '@/components/StartLights';
+import { LightsCelebration } from '@/components/StartLights';
+import { ChequeredFlag } from '@/components/ChequeredFlag';
 import { Receipt } from '@/components/Receipt';
 import { DriverPicker } from '@/components/DriverPicker';
 import { DriverTag, LapBar, PointsBadge, SessionClock } from '@/components/Broadcast';
@@ -160,7 +161,7 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
             <View style={{ gap: space(1.5) }}>
               <ProgressBar value={progress.made / progress.needed} color={progress.done ? c.good : color} />
               <Row style={{ justifyContent: 'space-between' }}>
-                <P muted style={{ fontSize: 13 }}>{progress.made} of {progress.needed} picked</P>
+                <P muted style={{ fontSize: 13 }}>{progress.made} of {progress.needed} answered</P>
                 <Pressable onPress={() => setShowHelp((v) => !v)} accessibilityRole="button" hitSlop={8}>
                   <Row gap={1}><Ionicons name="help-circle-outline" size={15} color={c.muted} /><P muted style={{ fontSize: 13 }}>How points work</P></Row>
                 </Pressable>
@@ -179,7 +180,8 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
         </Card>
       ) : null}
 
-      {locked && !settled ? <LightsOut caption="Picks are locked. Results are checked against the timing data a few hours after the session." /> : null}
+      {locked && !settled ? <ChequeredFlag title="Parc fermé" caption="Picks are locked. Results are checked against the timing data a few hours after the session." /> : null}
+      {settled && !hidden ? <ChequeredFlag title="Chequered flag" caption={`${sectionLabel(session.kind)} results are in. Here's how you did.`} /> : null}
 
       {locked && (groups.data?.length ?? 0) > 0 && !hidden ? (
         <Row style={{ flexWrap: 'wrap' }}>
@@ -298,7 +300,7 @@ function HowItWorks() {
 }
 
 /**
- * One section = one compact card. Its questions sit behind small tabs; pick an answer and it slides
+ * One section = one compact card. A bar of segments shows every question; pick an answer and it slides
  * on to the next one you haven't answered. When everything's picked the card folds into a
  * one-line-per-pick summary (tap to change). No endless scrolling.
  */
@@ -313,10 +315,7 @@ function Stepper({ questions, picks, render }: { questions: QuestionRow[]; picks
   const fade = useRef(new Animated.Value(1)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touched = useRef(false);
-  const tabs = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const tabX = useRef<number[]>([]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  useEffect(() => { tabs.current?.scrollTo({ x: Math.max(0, (tabX.current[step] ?? 0) - 24), animated: true }); }, [step]);
   // picks arrive after the first render: start on the first unanswered question (until you tap around)
   useEffect(() => {
     if (touched.current) return;
@@ -325,17 +324,38 @@ function Stepper({ questions, picks, render }: { questions: QuestionRow[]; picks
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picks.length]);
 
+  // slide the current question out, the next one in from the side you're heading to
   const go = (to: number) => {
     touched.current = true;
     if (to === step || to < 0 || to >= live.length) return;
-    x.setValue((to > step ? 1 : -1) * 36);
-    fade.setValue(0);
-    setStep(to);
+    const dir = to > step ? 1 : -1;
     Animated.parallel([
-      Animated.timing(x, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
-      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: native }),
-    ]).start();
+      Animated.timing(x, { toValue: -dir * 60, duration: 130, easing: Easing.in(Easing.quad), useNativeDriver: native }),
+      Animated.timing(fade, { toValue: 0, duration: 130, useNativeDriver: native }),
+    ]).start(() => {
+      setStep(to);
+      x.setValue(dir * 60);
+      Animated.parallel([
+        Animated.timing(x, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+        Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: native }),
+      ]).start();
+    });
   };
+  // swipe left / right between questions
+  const goRef = useRef(go);
+  goRef.current = go;
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const swipe = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderMove: (_, g) => x.setValue(g.dx * 0.35),
+    onPanResponderRelease: (_, g) => {
+      if (g.dx < -50) goRef.current(stepRef.current + 1);
+      else if (g.dx > 50) goRef.current(stepRef.current - 1);
+      else Animated.spring(x, { toValue: 0, useNativeDriver: native }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: native }).start(),
+  }), [x]);
   const onPicked = (index: number) => () => {
     touched.current = true;
     if (timer.current) clearTimeout(timer.current);
@@ -372,37 +392,35 @@ function Stepper({ questions, picks, render }: { questions: QuestionRow[]; picks
   if (!q) return null;
   return (
     <Card style={{ gap: 0, padding: 0, overflow: 'hidden' }}>
-      <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: space(4), paddingTop: space(3.5) }}>
-        {live.map((qq, i) => {
-          const done = answered(qq);
-          const on = i === step;
-          return (
-            <Pressable
-              key={qq.id}
-              onLayout={(e) => { tabX.current[i] = e.nativeEvent.layout.x; }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => go(i)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : 'transparent' }}
-            >
-              {done ? <Ionicons name="checkmark" size={12} color={on ? c.text : c.good} /> : <Text style={{ fontFamily: font.bodySemi, fontSize: 11, color: c.faint }}>{i + 1}</Text>}
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 12, color: on ? c.text : done ? c.muted : c.faint }}>{STEP_LABEL[qq.kind] ?? `Q${i + 1}`}</Text>
-              {picks.some((p) => p.question_id === qq.id && p.is_push) ? <Ionicons name="flash" size={11} color={c.push} /> : null}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      <Animated.View style={{ opacity: fade, transform: [{ translateX: x }] }}>{render(q, onPicked(step))}</Animated.View>
+      {/* one segment per question: green = picked, purple = your Push Lap, outlined = where you are */}
+      <View style={{ paddingHorizontal: space(4), paddingTop: space(3.5), gap: space(2) }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Mono size={11.5} color={c.muted}>{(STEP_LABEL[q.kind] ?? 'Pick').toUpperCase()}</Mono>
+          <Mono size={11.5} color={c.faint}>{step + 1}/{live.length}</Mono>
+        </Row>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {live.map((qq, i) => {
+            const push = picks.some((p) => p.question_id === qq.id && p.is_push);
+            const bg = push ? c.push : answered(qq) ? c.good : c.borderStrong;
+            return (
+              <Pressable key={qq.id} accessibilityRole="tab" accessibilityLabel={`${i + 1}. ${STEP_LABEL[qq.kind] ?? ''}`} accessibilityState={{ selected: i === step }} onPress={() => go(i)} hitSlop={{ top: 10, bottom: 10 }} style={{ flex: 1, paddingVertical: 4 }}>
+                <View style={{ height: i === step ? 6 : 4, marginTop: i === step ? 0 : 1, borderRadius: 3, backgroundColor: bg, borderWidth: i === step ? 1 : 0, borderColor: c.text }} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <Animated.View {...swipe.panHandlers} style={{ opacity: fade, transform: [{ translateX: x }] }}>{render(q, onPicked(step))}</Animated.View>
       <Row style={{ justifyContent: 'space-between', paddingHorizontal: space(4), paddingBottom: space(3) }}>
         <Pressable onPress={() => go(step - 1)} disabled={step === 0} hitSlop={8} style={{ opacity: step === 0 ? 0.3 : 1 }}>
           <Row gap={1}><Ionicons name="chevron-back" size={14} color={c.muted} /><P muted style={{ fontSize: 12.5 }}>Back</P></Row>
         </Pressable>
-        <P faint style={{ fontSize: 12 }}>{step + 1} of {live.length}</P>
+        <P faint style={{ fontSize: 12 }}>Swipe or tap a bar</P>
         {allPicked ? (
           <Pressable onPress={() => { touched.current = true; setEditing(false); }} hitSlop={8}><Row gap={1}><P style={{ fontSize: 12.5, color: c.good }}>Done</P><Ionicons name="checkmark" size={14} color={c.good} /></Row></Pressable>
         ) : (
           <Pressable onPress={() => go(step + 1)} disabled={step >= live.length - 1} hitSlop={8} style={{ opacity: step >= live.length - 1 ? 0.3 : 1 }}>
-            <Row gap={1}><P muted style={{ fontSize: 12.5 }}>Skip</P><Ionicons name="chevron-forward" size={14} color={c.muted} /></Row>
+            <Row gap={1}><P muted style={{ fontSize: 12.5 }}>Next</P><Ionicons name="chevron-forward" size={14} color={c.muted} /></Row>
           </Pressable>
         )}
       </Row>
@@ -673,7 +691,7 @@ function SectionResult({ score, all, session, weekend, questions, everythingReve
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 34, color: c.text }}>{score.points > 0 ? '+' : ''}{score.points} pts</Text>
           <P muted>#{rank} of {rows.length}</P>
         </Row>
-        <P muted style={{ fontSize: 13 }}>{score.correct} of {live.length} right{score.bold_correct ? ` · ${score.bold_correct} Send It${score.bold_correct > 1 ? 's' : ''}` : ''}</P>
+        <P muted style={{ fontSize: 13 }}>{score.correct} of {live.length} picks right{score.bold_correct ? ` · ${score.bold_correct} Send It${score.bold_correct > 1 ? 's' : ''}` : ''}</P>
       </Card>
     );
   }

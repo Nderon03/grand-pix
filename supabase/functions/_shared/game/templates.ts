@@ -12,8 +12,10 @@ export interface WeekendDef {
   teams: Team[];
   /** teammate battles to ask about, as [driverId, driverId] (2–3 per section) */
   teammateBattles: [string, string][];
-  /** drivers near the Q3 cut-off: "Will X reach Q3?" (1–2) */
+  /** drivers near the Q3 cut-off (fallback for stageWatch) */
   q3Watch: string[];
+  /** the one "Will X reach Q2/Q3?" question: a driver on that knockout bubble */
+  stageWatch?: { id: string; stage: 'q2' | 'q3' };
   /** 4–5 drivers who could be caught out in Q1 */
   q1Watch: string[];
   /** drivers near the points: "Top-10 finish for X?" (1–2) */
@@ -55,110 +57,76 @@ function q(def: Omit<QuestionDef, 'pushable' | 'adminConfirmOnly' | 'minSources'
 }
 
 function qualifyingSection(w: WeekendDef, section: Section): QuestionDef[] {
+  // four questions: pole, the gap behind it, one driver on a knockout bubble, one teammate battle
   const sprint = section === 'sprint_qualifying';
   const s = sprint ? 'sq' : 'q';
-  const label = sprint ? 'Sprint pole' : 'Pole';
   const out: QuestionDef[] = [
-    q({ key: `${s}_pole`, section, kind: 'pole', prompt: `${label}: who takes it?`, options: driverOptions(w.drivers, 15) }),
-    q({ key: `${s}_p2`, section, kind: 'front_row_p2', prompt: 'Who joins them on the front row?', options: driverOptions(w.drivers, 15) }),
+    q({ key: `${s}_pole`, section, kind: 'pole', prompt: `${sprint ? 'Sprint pole' : 'Pole'}: who takes it?`, options: driverOptions(w.drivers, 15) }),
+    q({
+      key: `${s}_gap`, section, kind: 'pole_gap', prompt: 'Gap from pole to P2?',
+      options: [band('lt100', 'Under 0.1s', 15, 15), band('100_250', '0.1s – 0.25s', 15, 10), band('gt250', 'Over 0.25s', 25)],
+    }),
   ];
-  if (!sprint) {
-    out.push(
-      q({
-        key: `${s}_best_team`, section, kind: 'best_team_quali', prompt: 'Which team qualifies highest?',
-        options: [...w.teams].sort((a, b) => a.name.localeCompare(b.name)).map((t) => ({ key: t.id, label: t.name, points: 10, pushPenalty: pen(0) })),
-      }),
-      q({
-        key: `${s}_gap`, section, kind: 'pole_gap', prompt: 'Gap from pole to P2?',
-        options: [band('lt100', 'Under 0.1s', 15, 15), band('100_250', '0.1s – 0.25s', 15, 10), band('gt250', 'Over 0.25s', 25)],
-      }),
-      q({
-        key: `${s}_out_q1`, section, kind: 'out_in_q1', multiCorrect: true, pushable: false,
-        prompt: 'Which of these is knocked out in Q1?',
-        options: [...w.q1Watch.map((id) => ({ key: id, label: nameOf(w, id), points: 20, pushPenalty: pen(0) })), band('none', 'None of them', 10)],
-        about: w.q1Watch,
-      }),
-    );
-    for (const id of w.q3Watch) {
-      out.push(q({ key: `${s}_q3_${id}`, section, kind: 'reaches_q3', prompt: `Will ${nameOf(w, id)} reach Q3?`, options: yesNo(10, 0.5), about: [id] }));
-    }
+  const watch = w.stageWatch ?? (w.q3Watch[0] ? { id: w.q3Watch[0], stage: 'q3' as const } : null);
+  if (watch) {
+    const part = sprint ? `S${watch.stage.toUpperCase()}` : watch.stage.toUpperCase();
+    out.push(q({
+      key: `${s}_${watch.stage}_${watch.id}`, section, kind: watch.stage === 'q3' ? 'reaches_q3' : 'reaches_q2',
+      prompt: `Will ${nameOf(w, watch.id)} reach ${part}?`, options: yesNo(10, 0.5), about: [watch.id],
+    }));
   }
-  for (const [a, b] of w.teammateBattles) {
-    out.push(
-      q({
-        key: `${s}_tm_${a}_${b}`, section, kind: 'teammate_quali', prompt: `Teammates: who qualifies ahead?`,
-        options: [a, b].map((id) => ({ key: id, label: nameOf(w, id), points: 10, pushPenalty: pen(0) })), about: [a, b],
-      }),
-    );
-  }
+  const pair = w.teammateBattles[0];
+  if (pair) out.push(teammates(w, section, `${s}_tm_${pair[0]}_${pair[1]}`, pair, 'teammate_quali', 'Teammates: who qualifies ahead?'));
   return out;
+}
+
+function teammates(w: WeekendDef, section: Section, key: string, pair: [string, string], kind: 'teammate_quali' | 'teammate_race', prompt: string): QuestionDef {
+  return q({ key, section, kind, prompt, options: pair.map((id) => ({ key: id, label: nameOf(w, id), points: 10, pushPenalty: pen(0) })), about: pair });
 }
 
 function raceSection(w: WeekendDef, section: Section): QuestionDef[] {
+  // the race: ten questions (the Sprint: the first five that fit a short race)
   const sprint = section === 'sprint';
   const s = sprint ? 'sr' : 'r';
-  const out: QuestionDef[] = [
-    q({ key: `${s}_winner`, section, kind: 'winner', prompt: sprint ? 'Who wins the Sprint?' : 'Who wins the race?', options: driverOptions(w.drivers, 10) }),
+  const pair = w.teammateBattles[1] ?? w.teammateBattles[0];
+  const top10 = w.topTenWatch[0];
+  const podium = q({
+    key: `${s}_podium`, section, kind: 'podium', prompt: sprint ? 'Sprint podium: winner, P2, P3' : 'Podium: winner, P2, P3',
+    options: driverOptions(w.drivers, 10), picks: 3, ordered: true, orderBonus: 30, multiCorrect: true, pushable: false,
+  });
+  const neutral = q({
+    key: `${s}_sc`, section, kind: 'neutralisation', prompt: 'Safety car or virtual safety car?', minSources: 1,
+    options: [band('none', 'Neither', 20, 0), band('vsc', 'VSC only', 25), band('sc', 'Safety car only', 15, 5), band('both', 'Both', 15, 5)],
+  });
+  const wet = q({ key: `${s}_wet`, section, kind: 'wet_tyres', prompt: 'Will inters or wets be used?', options: yesNo(15, 0.15), minSources: 1 });
+  const topTen = top10 ? q({ key: `${s}_top10_${top10}`, section, kind: 'top_ten', prompt: `Top-10 finish for ${nameOf(w, top10)}?`, options: yesNo(10, 0.5), about: [top10] }) : null;
+  const tm = pair ? teammates(w, section, `${s}_tm_${pair[0]}_${pair[1]}`, pair, 'teammate_race', 'Teammates: who finishes ahead?') : null;
+  if (sprint) return [podium, neutral, wet, topTen, tm].filter((x): x is QuestionDef => !!x);
+  return [
+    podium,
+    neutral,
+    wet,
+    q({ key: `${s}_fastest`, section, kind: 'fastest_lap', prompt: 'Fastest lap?', options: driverOptions(w.drivers, 15), minSources: 1 }),
+    // the official one: F1's fan vote, announced on the world feed after the race; an admin confirms it
+    q({ key: `${s}_dotd`, section, kind: 'driver_of_the_day', prompt: 'Driver of the Day (the fans\u2019 vote)?', options: driverOptions(w.drivers, 15), adminConfirmOnly: true, minSources: 1 }),
+    topTen,
+    tm,
     q({
-      key: `${s}_podium`, section, kind: 'podium', prompt: 'Call the podium: P1, P2, P3',
-      options: driverOptions(w.drivers, 10), picks: 3, ordered: true, orderBonus: 30, multiCorrect: true, pushable: false,
+      key: `${s}_dnf_count`, section, kind: 'non_finishers', prompt: 'How many cars fail to finish?',
+      options: [band('0', 'None', 25), band('1_2', '1 – 2', 15, 10), band('3_4', '3 – 4', 15, 10), band('5', '5 or more', 25)],
     }),
-    q({ key: `${s}_pole_wins`, section, kind: 'pole_wins', prompt: 'Does the pole sitter win?', options: yesNo(10, sprint ? 0.5 : 0.45) }),
-    q({ key: `${s}_sc`, section, kind: 'safety_car', prompt: 'Safety car?', options: yesNo(10, sprint ? 0.35 : 0.6), minSources: 1 }),
-    q({ key: `${s}_wet`, section, kind: 'wet_tyres', prompt: 'Will inters or wets be used?', options: yesNo(15, 0.15), minSources: 1 }),
-  ];
-  if (!sprint) {
-    out.push(
-      q({ key: `${s}_fastest`, section, kind: 'fastest_lap', prompt: 'Fastest lap?', options: driverOptions(w.drivers, 15), minSources: 1 }),
-      q({
-        key: `${s}_winner_grid`, section, kind: 'winner_grid', prompt: "Where does the winner start?",
-        options: [band('p1', 'Pole', 10, 15), band('p2_3', 'P2 – P3', 10, 10), band('p4_10', 'P4 – P10', 25), band('p11', 'P11 or lower', 40)],
-      }),
-      q({ key: `${s}_vsc`, section, kind: 'virtual_safety_car', prompt: 'Virtual safety car?', options: yesNo(10, 0.5), minSources: 1 }),
-      q({ key: `${s}_red`, section, kind: 'red_flag', prompt: 'Red flag?', options: yesNo(15, 0.15), minSources: 1 }),
-      q({
-        key: `${s}_dnf_count`, section, kind: 'non_finishers', prompt: 'How many cars fail to finish?',
-        options: [band('0', 'None', 25), band('1_2', '1 – 2', 15, 10), band('3_4', '3 – 4', 15, 10), band('5', '5 or more', 25)],
-      }),
-      q({
-        key: `${s}_first_out`, section, kind: 'first_retirement', prompt: 'First retirement?',
-        options: driverOptions(w.drivers, 20, [band('nobody', 'Nobody retires', 25)]),
-      }),
-      q({ key: `${s}_dotd`, section, kind: 'driver_of_the_day', prompt: 'Driver of the Day?', options: driverOptions(w.drivers, 15), adminConfirmOnly: true, minSources: 1 }),
-    );
-    for (const id of w.topTenWatch) {
-      out.push(q({ key: `${s}_top10_${id}`, section, kind: 'top_ten', prompt: `Top-10 finish for ${nameOf(w, id)}?`, options: yesNo(10, 0.5), about: [id] }));
-    }
-  }
-  for (const [a, b] of w.teammateBattles) {
-    out.push(
-      q({
-        key: `${s}_tm_${a}_${b}`, section, kind: 'teammate_race', prompt: 'Teammates: who finishes ahead?',
-        options: [a, b].map((id) => ({ key: id, label: nameOf(w, id), points: 10, pushPenalty: pen(0) })), about: [a, b],
-      }),
-    );
-  }
-  return out;
-}
-
-function weekendQuestions(w: WeekendDef, first: Section): QuestionDef[] {
-  const out = [
-    q({ key: 'w_chelem', section: first, scoredWith: 'race', kind: 'grand_chelem', weekend: true, prompt: 'Will one driver take pole, the win and fastest lap?', options: yesNo(15, 0.12), minSources: 1 }),
-  ];
-  if (w.sprint) {
-    out.push(q({ key: 'w_sprint_double', section: first, scoredWith: 'race', kind: 'sprint_winner_wins_race', weekend: true, prompt: 'Will the Sprint winner also win the race?', options: yesNo(10, 0.35) }));
-  }
-  return out;
+    q({ key: `${s}_first_out`, section, kind: 'first_retirement', prompt: 'First retirement?', options: driverOptions(w.drivers, 20, [band('nobody', 'Nobody retires', 25)]) }),
+    q({ key: `${s}_red`, section, kind: 'red_flag', prompt: 'Red flag?', options: yesNo(15, 0.15), minSources: 1 }),
+  ].filter((x): x is QuestionDef => !!x);
 }
 
 /** The section a question is settled and scored with. */
 export const scoringSection = (q: QuestionDef): Section => q.scoredWith ?? q.section;
 
-/** Every question on the card, weekend questions first, then section by section in session order. */
+/** Every question on the card, section by section in session order. */
 export function buildWeekendCard(w: WeekendDef): QuestionDef[] {
   const sections: Section[] = w.sprint ? ['sprint_qualifying', 'sprint', 'qualifying', 'race'] : ['qualifying', 'race'];
   return [
-    ...weekendQuestions(w, sections[0]),
     ...sections.flatMap((s) => (s === 'sprint_qualifying' || s === 'qualifying' ? qualifyingSection(w, s) : raceSection(w, s))),
   ];
 }
