@@ -2,19 +2,19 @@
  * Reads a real, finished race weekend from both results sources and prints how GRAND PIX would
  * answer every question — the check to run before trusting the Autopilot with a live weekend.
  *
- *   npm run check:sources              (defaults to 2025, round 1)
+ *   npm run check:sources              (the most recent round that has been raced)
  *   npm run check:sources -- 2026 22   (any season and round that has finished)
  *
  * Needs internet access to api.jolpi.ca and api.openf1.org. Writes nothing anywhere.
  */
-import { JOLPICA, fetchEntry, parseQualifying, parseRaceResults, parseSchedule } from './sources-lib';
+import { JOLPICA, parseEntryFromResults, parseQualifying, parseRaceResults, parseSchedule } from './sources-lib';
 import { OPENF1, driverMap, sectionOf, sessionData } from '../supabase/functions/_shared/auto/openf1';
 import { answerFor, type WeekendData } from '../supabase/functions/_shared/game/rules';
 import { resolveQuestion } from '../supabase/functions/_shared/game/consensus';
 import { buildWeekendCard } from '../supabase/functions/_shared/game/templates';
 import type { Section } from '../supabase/functions/_shared/game/types';
 
-const [year = 2025, round = 1] = process.argv.slice(2).map(Number);
+const args = process.argv.slice(2).map(Number);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Polite fetch: free APIs allow a few requests a second, so space them out and retry when told to wait. */
 const get = async (url: string) => {
@@ -29,6 +29,7 @@ const get = async (url: string) => {
       continue;
     }
     if (res.ok) return res.json();
+    if (res.status === 404 && url.includes('openf1')) return []; // OpenF1: no rows yet
     if (res.status === 429 || res.status >= 500) { console.log(`  (${new URL(url).host} said wait — retrying in ${2 * attempt}s)`); await sleep(2000 * attempt); continue; }
     throw new Error(`${new URL(url).host} answered HTTP ${res.status} for ${url}`);
   }
@@ -36,10 +37,17 @@ const get = async (url: string) => {
 };
 
 (async () => {
-  const weekend = parseSchedule(await get(`${JOLPICA}/${year}.json`)).find((w) => w.round === round);
+  const year = args[0] || new Date().getUTCFullYear();
+  const calendar = parseSchedule(await get(`${JOLPICA}/${year}.json`));
+  const raced = calendar.filter((w) => Date.parse(w.sessions.at(-1)!.end) < Date.now());
+  const round = args[1] || raced.at(-1)?.round || 1;
+  const weekend = calendar.find((w) => w.round === round);
   if (!weekend) throw new Error(`No round ${round} in ${year}`);
+  if (Date.parse(weekend.sessions.at(-1)!.end) > Date.now()) {
+    throw new Error(`${weekend.name} (round ${round}) hasn't been raced yet — try a finished round, e.g. npm run check:sources -- ${year} ${raced.at(-1)?.round ?? 1}`);
+  }
   console.log(`\n${weekend.name} ${year} (round ${round})${weekend.sprint ? ' — sprint weekend' : ''}\n`);
-  const entries = await fetchEntry(year, get);
+  const entries = parseEntryFromResults(await get(`${JOLPICA}/${year}/${round}/results.json`));
   console.log(`Entry list: ${entries.length} drivers in ${new Set(entries.map((e) => e.teamId)).size} teams`);
 
   const jolpica: WeekendData = {

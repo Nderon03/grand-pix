@@ -38,42 +38,78 @@ export async function fetchAllPages(base: string, path: string, fetchJson: (url:
 
 const fullName = (d: Json) => `${d?.givenName ?? ''} ${d?.familyName ?? ''}`.trim();
 const races = (j: Json): Json[] => j?.MRData?.RaceTable?.Races ?? [];
-const within = (season: number, from?: number, to?: number) => (from === undefined || season >= from) && (to === undefined || season <= to);
+const FIRST_SEASON = 1950;
+const FIRST_CONSTRUCTORS = 1958;
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+
+/** P1 in a season's final standings (Jolpica wants a season for standings, so we go year by year). */
+async function standingsP1(get: Get, season: number, kind: 'driver' | 'constructor'): Promise<Json | null> {
+  const j = await get(`/${season}/${kind === 'driver' ? 'driverStandings' : 'constructorStandings'}.json`);
+  const rows: Json[] = j?.MRData?.StandingsTable?.StandingsLists?.[0]?.[kind === 'driver' ? 'DriverStandings' : 'ConstructorStandings'] ?? [];
+  return rows.find((r) => String(r.position) === '1') ?? null;
+}
+
+/** Every race of a season with its winner (driver, team, circuit). */
+async function winners(get: Get, season: number): Promise<{ driver: Json; constructor: Json; circuit: string }[]> {
+  let rs: Json[];
+  try {
+    rs = races(await get(`/${season}/results/1.json`));
+  } catch {
+    rs = races(await get(`/${season}/results.json`)); // no position filter: take P1 ourselves
+  }
+  const out = new Map<string, { driver: Json; constructor: Json; circuit: string }>();
+  for (const r of rs) {
+    const win = (r.Results ?? []).find((x: Json) => String(x.position) === '1');
+    if (win) out.set(`${r.season}-${r.round}`, { driver: win.Driver, constructor: win.Constructor, circuit: String(r.Circuit?.circuitId ?? '') });
+  }
+  return [...out.values()];
+}
+
+/** Winners over many seasons, one request at a time (the free API allows a few a second). */
+async function winnersOver(get: Get, seasons: number[]) {
+  const out: Awaited<ReturnType<typeof winners>> = [];
+  for (const y of seasons) out.push(...(await winners(get, y)));
+  return out;
+}
 
 /** What the history database says, as raw names/ids (before matching to the bank's entities). */
 export async function computeRaw(check: Check, get: Get, lastCompleteSeason: number): Promise<{ kind: 'driver' | 'team' | 'circuit'; names: string[] }> {
   switch (check.t) {
     case 'champions': {
-      const lists: Json[] = (await get('/driverStandings/1.json'))?.MRData?.StandingsTable?.StandingsLists ?? [];
       const titles = new Map<string, number>();
-      for (const l of lists) {
-        if (Number(l.season) > lastCompleteSeason) continue; // a season still running has no champion yet
-        const p1 = l.DriverStandings?.[0];
+      for (const y of range(FIRST_SEASON, lastCompleteSeason)) {
+        const p1 = await standingsP1(get, y, 'driver');
         if (!p1) continue;
         if (check.nationality && p1.Driver?.nationality !== check.nationality) continue;
         if (check.team && !(p1.Constructors ?? []).some((c: Json) => c.constructorId === check.team)) continue;
         titles.set(fullName(p1.Driver), (titles.get(fullName(p1.Driver)) ?? 0) + 1);
       }
-      return { kind: 'driver', names: [...titles].filter(([, n]) => n >= (check.minTitles ?? 1)).map(([name]) => name) };
+      return { kind: 'driver', names: [...titles].filter(([, k]) => k >= (check.minTitles ?? 1)).map(([name]) => name) };
     }
     case 'constructor_champions': {
-      const lists: Json[] = (await get('/constructorStandings/1.json'))?.MRData?.StandingsTable?.StandingsLists ?? [];
-      return { kind: 'team', names: lists.filter((l) => Number(l.season) <= lastCompleteSeason && within(Number(l.season), check.from, check.to)).map((l) => l.ConstructorStandings?.[0]?.Constructor?.name).filter(Boolean) };
+      const names: string[] = [];
+      for (const y of range(Math.max(FIRST_CONSTRUCTORS, check.from ?? 0), Math.min(lastCompleteSeason, check.to ?? 9999))) {
+        const p1 = await standingsP1(get, y, 'constructor');
+        if (p1?.Constructor?.name) names.push(String(p1.Constructor.name));
+      }
+      return { kind: 'team', names };
     }
     case 'season_winners':
-      return { kind: 'driver', names: races(await get(`/${check.season}/results/1.json`)).map((r) => fullName(r.Results?.[0]?.Driver)) };
+      return { kind: 'driver', names: (await winners(get, check.season)).map((w) => fullName(w.driver)) };
     case 'gp_winners': {
-      const rs = races(await get(`/circuits/${check.circuit}/results/1.json`)).filter((r) => within(Number(r.season), check.from, check.to));
-      return check.by === 'driver'
-        ? { kind: 'driver', names: rs.map((r) => fullName(r.Results?.[0]?.Driver)) }
-        : { kind: 'team', names: rs.map((r) => r.Results?.[0]?.Constructor?.name) };
+      const all = (await winnersOver(get, range(check.from, check.to))).filter((w) => w.circuit === check.circuit);
+      return check.by === 'driver' ? { kind: 'driver', names: all.map((w) => fullName(w.driver)) } : { kind: 'team', names: all.map((w) => String(w.constructor?.name ?? '')) };
     }
-    case 'team_race_winners':
-      return { kind: 'driver', names: races(await get(`/constructors/${check.team}/results/1.json`)).filter((r) => within(Number(r.season), check.from, check.to)).map((r) => fullName(r.Results?.[0]?.Driver)) };
-    case 'nationality_winners':
-      return { kind: 'driver', names: races(await get('/results/1.json')).filter((r) => within(Number(r.season), undefined, check.to)).map((r) => r.Results?.[0]?.Driver).filter((d) => d?.nationality === check.nationality).map(fullName) };
+    case 'team_race_winners': {
+      const all = (await winnersOver(get, range(check.from ?? FIRST_SEASON, Math.min(check.to ?? 9999, lastCompleteSeason))));
+      return { kind: 'driver', names: all.filter((w) => w.constructor?.constructorId === check.team).map((w) => fullName(w.driver)) };
+    }
+    case 'nationality_winners': {
+      const all = (await winnersOver(get, range(FIRST_SEASON, Math.min(check.to ?? 9999, lastCompleteSeason))));
+      return { kind: 'driver', names: all.filter((w) => w.driver?.nationality === check.nationality).map((w) => fullName(w.driver)) };
+    }
     case 'driver_teams':
-      return { kind: 'team', names: races(await get(`/drivers/${check.driver}/results.json`)).filter((r) => within(Number(r.season), undefined, check.to)).map((r) => r.Results?.[0]?.Constructor?.name) };
+      return { kind: 'team', names: races(await get(`/drivers/${check.driver}/results.json`)).filter((r) => check.to === undefined || Number(r.season) <= check.to).flatMap((r) => (r.Results ?? []).map((x: Json) => x.Constructor?.name)) };
     case 'calendar':
       return { kind: 'circuit', names: ((await get(`/${check.season}/circuits.json`))?.MRData?.CircuitTable?.Circuits ?? []).map((c: Json) => String(c.circuitId)) };
   }

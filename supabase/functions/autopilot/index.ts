@@ -71,7 +71,7 @@ async function run(db: Db, now: number, log: string[]) {
     const upcoming = (w: { id: string }) => (starts ?? []).some((s) => s.weekend_id === w.id && Date.parse(s.ends_at) > now);
     const next = (weekends ?? []).find((w) => w.status === 'draft' && !w.cancelled && upcoming(w));
     const needEntries = !!next || now < Date.parse(firstRace);
-    const entries = needEntries ? await fetchEntryList(y).catch(() => []) : [];
+    const entries = needEntries ? await fetchEntryList(y, next?.round ?? 1).catch(() => []) : [];
     if (now < Date.parse(firstRace)) await ensureSeasonPicks(db, season!.id, y, entries, firstRace, now, log);
     if (next && entries.length) await buildCardIfDue(db, next, entries, y, now, log);
     for (const w of weekends ?? []) {

@@ -97,8 +97,8 @@ function addWeekend(seasonId: string, round: number, name: string, circuit: stri
   return { wid, sessionIds, stored };
 }
 
-// ── 2026, round 24: Abu Dhabi, the finale (this week) ───────────────────────────────────────────
-const finale = addWeekend(S2026, 24, 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', false,
+// ── 2026, round 23 (Jolpica's numbering after the Bahrain and Saudi cancellations): Abu Dhabi, the finale ───────────────────────────────────────────
+const finale = addWeekend(S2026, 23, 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', false,
   { qualifying: '2026-12-05T14:00:00Z', race: '2026-12-06T13:00:00Z' },
   { teammateBattles: [['leclerc', 'hamilton'], ['russell', 'antonelli']], q3Watch: ['alonso'], q1Watch: ['stroll', 'colapinto', 'bottas', 'perez'], topTenWatch: ['hadjar'] });
 // your friends have started: four have qualifying picks in, two have confirmed
@@ -145,7 +145,7 @@ for (const group of [null, GROUP]) {
 // the OUTSIDE LINE bank as the admin sees it: every question checked against the history database
 db.ol_questions = QUESTIONS.map((q) => ({ key: q.key, active: true, verified_at: iso(NOW - 3 * H), verify_note: q.pending?.length ? `Pending until the season is final: ${q.pending.join(', ')}` : null }));
 
-db.autopilot_runs = [{ ran_at: iso(NOW - 6 * 60_000), ok: true, log: ['calendar 2026: 24 rounds', 'R24 Abu Dhabi Grand Prix: card built and published', 'calendar 2027: 24 rounds', 'bank check: 27/27 agree'] }];
+db.autopilot_runs = [{ ran_at: iso(NOW - 6 * 60_000), ok: true, log: ['calendar 2026: 23 rounds', 'R23 Abu Dhabi Grand Prix: card built and published', 'calendar 2027: 24 rounds', 'bank check: 27/27 agree'] }];
 
 /**
  * "Simulate the weekend" (Race control, demo only): play out Abu Dhabi with a made-up result so

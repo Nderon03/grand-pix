@@ -1,7 +1,7 @@
 // Server-side I/O for the autopilot Edge Function (Deno). Every decision is made by the pure,
 // tested code in ./game and ./auto; this file only fetches, reads and writes.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { JOLPICA, distinctWinners, parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
+import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
@@ -30,7 +30,15 @@ export async function fetchJson(url: string, timeoutMs = 20_000): Promise<Row> {
     clearTimeout(t);
   }
 }
-const list = async (url: string) => (await fetchJson(url)) as unknown as Row[];
+/** OpenF1 lists. OpenF1 answers 404 when a query has no rows yet (a session not run) — that's an empty list, not an error. */
+const list = async (url: string): Promise<Row[]> => {
+  try {
+    return (await fetchJson(url)) as unknown as Row[];
+  } catch (e) {
+    if (/HTTP 404/.test((e as Error).message)) return [];
+    throw e;
+  }
+};
 
 /** Run a step at most once (notifications, admin alerts). */
 export async function once(db: Db, key: string): Promise<boolean> {
@@ -92,7 +100,16 @@ export async function syncCalendar(db: Db, year: number, now: number, log: strin
   return plan;
 }
 
-export async function fetchEntryList(year: number): Promise<EntryDriver[]> {
+/**
+ * The entry list for a weekend: who raced the most recent round of this season (the drivers per
+ * constructor list also has reserves and practice-only drivers). Before round 1, the season's
+ * constructor lists are all there is.
+ */
+export async function fetchEntryList(year: number, beforeRound = 99): Promise<EntryDriver[]> {
+  for (let r = Math.min(beforeRound - 1, 30); r >= Math.max(1, beforeRound - 4); r--) {
+    const raced = parseEntryFromResults(await fetchJson(`${JOLPICA}/${year}/${r}/results.json`).catch(() => ({})));
+    if (raced.length) return raced;
+  }
   const teams = parseConstructors(await fetchJson(`${JOLPICA}/${year}/constructors.json`));
   const out: EntryDriver[] = [];
   for (const t of teams) out.push(...parseDrivers(await fetchJson(`${JOLPICA}/${year}/constructors/${t.id}/drivers.json`), t));
@@ -381,13 +398,17 @@ export async function settleSeason(db: Db, season: Row, year: number, lastRaceEn
  */
 export async function verifyBank(db: Db, now: number, finalRaceEnd: string | null, log: string[]) {
   const { data: rows } = await db.from('ol_questions').select('*');
-  const due = (rows ?? []).filter((q) => q.check && (!q.verified_at || now - Date.parse(q.verified_at) > 20 * 3_600_000));
+  // Jolpica's free tier allows a few hundred requests an hour, and a history check can take ~80:
+  // two questions per run (every 15 minutes), each re-checked weekly (the history only changes when
+  // a season ends), never-checked ones first
+  const due = (rows ?? []).filter((q) => q.check && (!q.verified_at || now - Date.parse(q.verified_at) > 6 * 86_400_000))
+    .sort((a, b) => (a.verified_at ? Date.parse(a.verified_at) : 0) - (b.verified_at ? Date.parse(b.verified_at) : 0)).slice(0, 2);
   if (!due.length) return;
   const { data: ents } = await db.from('ol_entities').select('*');
   const entities: Entity[] = (ents ?? []).map((e) => ({ id: e.id, kind: e.kind, name: e.name, fame: e.fame, aliases: e.aliases, jolpica: e.jolpica ?? undefined }));
   const cache = new Map<string, Promise<Row>>();
   const get = (path: string) => {
-    if (!cache.has(path)) cache.set(path, fetchAllPages(JOLPICA, path, fetchJson));
+    if (!cache.has(path)) cache.set(path, fetchAllPages(JOLPICA, path, async (url) => { await new Promise((r) => setTimeout(r, 300)); return fetchJson(url); }));
     return cache.get(path)!;
   };
   const season = lastCompleteSeason(new Date(now), finalRaceEnd);

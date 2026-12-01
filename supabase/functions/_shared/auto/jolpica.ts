@@ -125,3 +125,17 @@ export function distinctWinners(json: Json): string[] {
   const races: Json[] = json?.MRData?.RaceTable?.Races ?? [];
   return [...new Set(races.map((r) => r.Results?.[0]?.Driver?.driverId).filter(Boolean))];
 }
+
+/**
+ * The entry list from a race classification: exactly the drivers who raced, with the team they
+ * raced for. (The "drivers per constructor" lists also include reserves and practice-only drivers.)
+ */
+export function parseEntryFromResults(json: Json): EntryDriver[] {
+  const rows: Json[] = json?.MRData?.RaceTable?.Races?.[0]?.Results ?? [];
+  return rows.map((r) => ({
+    id: String(r.Driver?.driverId), name: `${r.Driver?.givenName} ${r.Driver?.familyName}`,
+    number: r.Driver?.permanentNumber ? Number(r.Driver.permanentNumber) : r.number ? Number(r.number) : null,
+    code: r.Driver?.code ? String(r.Driver.code) : null,
+    teamId: String(r.Constructor?.constructorId), team: String(r.Constructor?.name ?? ''),
+  }));
+}

@@ -104,3 +104,17 @@ describe('OpenF1', () => {
     expect(sessionData('race', { drivers, results: [{ driver_number: 77, position: 1 }] }).classification).toBeNull();
   });
 });
+
+describe('entry list', () => {
+  it('comes from who actually raced — reserves and practice-only drivers aren’t in it', () => {
+    const { parseEntryFromResults } = require('../jolpica');
+    const json = { MRData: { RaceTable: { Races: [{ Results: [
+      { number: '4', Driver: { driverId: 'norris', givenName: 'Lando', familyName: 'Norris', code: 'NOR', permanentNumber: '4' }, Constructor: { constructorId: 'mclaren', name: 'McLaren' } },
+      { number: '81', Driver: { driverId: 'piastri', givenName: 'Oscar', familyName: 'Piastri', code: 'PIA' }, Constructor: { constructorId: 'mclaren', name: 'McLaren' } },
+    ] }] } } };
+    expect(parseEntryFromResults(json)).toEqual([
+      { id: 'norris', name: 'Lando Norris', number: 4, code: 'NOR', teamId: 'mclaren', team: 'McLaren' },
+      { id: 'piastri', name: 'Oscar Piastri', number: 81, code: 'PIA', teamId: 'mclaren', team: 'McLaren' },
+    ]);
+  });
+});

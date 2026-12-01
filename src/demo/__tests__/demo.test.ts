@@ -5,7 +5,7 @@ import { demoQuery, demoRpc } from '../server';
 describe('demo data', () => {
   it('this weekend is the 2026 finale in Abu Dhabi, with the real 22-driver grid', () => {
     const w = db.weekends.find((x) => x.status === 'published')!;
-    expect(w).toMatchObject({ round: 24, name: 'Abu Dhabi Grand Prix' });
+    expect(w).toMatchObject({ round: 23, name: 'Abu Dhabi Grand Prix' });
     expect(db.weekend_entries.filter((e) => e.weekend_id === w.id)).toHaveLength(22);
     expect(new Set(db.weekend_entries.map((e) => e.team_id)).size).toBe(11);
   });
