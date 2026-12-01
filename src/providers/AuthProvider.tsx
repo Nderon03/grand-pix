@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { isDemo } from '@/lib/env';
 import { demoSession } from '@/demo/store';
 import { q, rpc } from '@/lib/api';
-import type { Profile } from '@/lib/types';
+import { PROFILE_COLUMNS, type Profile } from '@/lib/types';
 
 interface AuthCtx {
   session: Session | null;
@@ -40,11 +40,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryKey: ['profile', userId],
     enabled: !!userId,
     queryFn: async () => {
-      const first = await q<Profile | null>(supabase.from('profiles').select('*').eq('id', userId!).maybeSingle());
+      const first = await q<Profile | null>(supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId!).maybeSingle());
       if (first) return first;
       // an account from the app we share a project with, made before GRAND PIX: give it a profile
       await rpc('ensure_profile');
-      return q<Profile>(supabase.from('profiles').select('*').eq('id', userId!).single());
+      return q<Profile>(supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId!).single());
     },
   });
 

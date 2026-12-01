@@ -1,4 +1,5 @@
 import { as, card, db, errorOf, sql, user } from './helpers';
+import { PROFILE_COLUMNS } from '../../src/lib/types';
 
 beforeAll(() => db.connect());
 afterAll(() => db.end());
@@ -57,5 +58,15 @@ describe('security', () => {
     const c = await card();
     await sql(`insert into result_reports (question_id, source, answer) values ($1, 'openf1', '"void"')`, [c.q.r_fastest]);
     expect((await as(u, () => sql('select * from result_reports'))).rows).toHaveLength(0);
+  });
+
+  it('push tokens are private, but the app\'s columns and push updates still work', async () => {
+    const [a, b] = [await user('pusha'), await user('pushb')];
+    await as(a, () => sql(`update profiles set push_token = 'ExponentPushToken[secret]' where id = $1`, [a]));
+    expect(await errorOf(as(b, () => sql('select push_token from profiles where id = $1', [a])))).toMatch(/permission denied/);
+    expect(await errorOf(as(b, () => sql('select * from profiles where id = $1', [a])))).toMatch(/permission denied/);
+    const { rows: [p] } = await as(a, () => sql(`select ${PROFILE_COLUMNS} from profiles where id = $1`, [a]));
+    expect(p.id).toBe(a);
+    expect((await sql('select push_token from profiles where id = $1', [a])).rows[0].push_token).toBe('ExponentPushToken[secret]');
   });
 });
