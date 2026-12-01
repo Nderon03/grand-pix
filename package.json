@@ -19,7 +19,8 @@
     "build:demo": "cross-env EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo",
     "bank:sql": "tsx scripts/outside-line-sql.ts",
     "functions:deploy": "npx supabase functions deploy autopilot --no-verify-jwt",
-    "check:sources": "tsx scripts/check-sources.ts"
+    "check:sources": "tsx scripts/check-sources.ts",
+    "bank:verify": "tsx scripts/verify-bank.ts"
   },
   "dependencies": {
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",

@@ -5,6 +5,8 @@ import { JOLPICA, distinctWinners, parseChampion, parseConstructors, parseDriver
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
+import { fetchAllPages, lastCompleteSeason, verifyQuestion } from './auto/verify.ts';
+import type { BankQuestion, Entity } from './game/bankTypes.ts';
 import { reportsFromSource, settleSection, type StoredQuestion } from './game/settle.ts';
 import { scoreCard } from './game/scoring.ts';
 import type { ResultReport } from './game/consensus.ts';
@@ -369,4 +371,38 @@ export async function settleSeason(db: Db, season: Row, year: number, lastRaceEn
   });
   if (error) throw new Error(`apply_season_settlement: ${error.message}`);
   log.push(`${year}: season picks settled`);
+}
+
+// ── OUTSIDE LINE: the daily two-source check ──────────────────────────────────────────────────
+/**
+ * Once a day, every question's answers are worked out again from the history database and
+ * compared with the hand-checked list. Agree → in the daily lap. Disagree → out, with the reason,
+ * and the admin is told. A check that can't reach the database changes nothing.
+ */
+export async function verifyBank(db: Db, now: number, finalRaceEnd: string | null, log: string[]) {
+  const { data: rows } = await db.from('ol_questions').select('*');
+  const due = (rows ?? []).filter((q) => q.check && (!q.verified_at || now - Date.parse(q.verified_at) > 20 * 3_600_000));
+  if (!due.length) return;
+  const { data: ents } = await db.from('ol_entities').select('*');
+  const entities: Entity[] = (ents ?? []).map((e) => ({ id: e.id, kind: e.kind, name: e.name, fame: e.fame, aliases: e.aliases, jolpica: e.jolpica ?? undefined }));
+  const cache = new Map<string, Promise<Row>>();
+  const get = (path: string) => {
+    if (!cache.has(path)) cache.set(path, fetchAllPages(JOLPICA, path, fetchJson));
+    return cache.get(path)!;
+  };
+  const season = lastCompleteSeason(new Date(now), finalRaceEnd);
+  const failed: string[] = [];
+  for (const q of due) {
+    try {
+      const v = await verifyQuestion({ key: q.key, difficulty: q.difficulty, category: q.category, kind: q.kind, prompt: q.prompt, answers: q.answers, pending: q.pending, check: q.check } as BankQuestion, entities, get, season);
+      const note = v.ok ? (v.nowConfirmed.length ? `Now confirmed by the database: ${v.nowConfirmed.join(', ')} (pending can be cleared)` : null)
+        : [v.missing.length && `missing ${v.missing.join(', ')}`, v.extra.length && `not confirmed: ${v.extra.join(', ')}`, v.unknown.length && `unknown to the bank: ${v.unknown.join(', ')}`].filter(Boolean).join(' · ') || 'no data';
+      await db.from('ol_questions').update({ active: v.ok, verified_at: new Date(now).toISOString(), verify_note: note }).eq('id', q.id);
+      if (!v.ok) failed.push(`${q.key}: ${note}`);
+    } catch (e) {
+      log.push(`bank check ${q.key}: couldn't reach the database (${(e as Error).message}) — unchanged`);
+    }
+  }
+  log.push(`bank check: ${due.length - failed.length}/${due.length} agree`);
+  if (failed.length) await notifyAdminsOnce(db, `bank:${new Date(now).toISOString().slice(0, 10)}`, 'OUTSIDE LINE: questions taken out', failed.slice(0, 3).join('\n'));
 }

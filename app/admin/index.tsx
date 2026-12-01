@@ -26,6 +26,7 @@ export default function Admin() {
     <Screen>
       <AutopilotHealth />
       <Queue />
+      <BankStatus />
       <UpcomingLocks />
     </Screen>
   );
@@ -143,6 +144,31 @@ function UpcomingLocks() {
         </Card>
       ))}
       <ErrorText error={lock.error} />
+    </View>
+  );
+}
+
+/** OUTSIDE LINE: which questions both sources agree on (in the daily lap) and which are out, and why. */
+function BankStatus() {
+  const bank = useQuery({
+    queryKey: ['admin-bank'],
+    queryFn: () => q<{ key: string; active: boolean; verified_at: string | null; verify_note: string | null }[]>(supabase.from('ol_questions').select('key, active, verified_at, verify_note').order('key')),
+  });
+  const rows = bank.data ?? [];
+  const out = rows.filter((r) => !r.active);
+  return (
+    <View style={{ gap: space(3) }}>
+      <SectionHeader title="Outside Line bank" action={<Mono size={12} color={out.length ? c.caution : c.good}>{rows.length - out.length}/{rows.length} CHECKED</Mono>} />
+      <Card style={{ gap: space(2) }}>
+        <P muted style={{ fontSize: 13 }}>Every question is checked daily against the F1 history database. Only questions where it agrees with the hand-checked answers go into the daily lap.</P>
+        {out.map((r) => (
+          <View key={r.key} style={{ gap: 2 }}>
+            <Mono size={12} color={c.caution}>{r.key}</Mono>
+            <P muted style={{ fontSize: 12.5 }}>{r.verify_note ?? (r.verified_at ? 'Out of rotation' : 'Not checked yet — the Autopilot checks it on its next run')}</P>
+          </View>
+        ))}
+        {!out.length && rows.length ? <P style={{ fontSize: 13, color: c.good }}>All questions agree.</P> : null}
+      </Card>
     </View>
   );
 }

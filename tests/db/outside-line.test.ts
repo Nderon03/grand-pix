@@ -18,8 +18,8 @@ describe('OUTSIDE LINE', () => {
     expect(JSON.stringify(t)).not.toMatch(/"answers"/);
     const { rows } = await sql(`select q.difficulty from ol_days d join ol_questions q on q.id = d.question_id where d.day = ol_today_date() order by corner`);
     expect(rows.map((r) => r.difficulty)).toEqual(['easy', 'easy', 'medium', 'medium', 'hard']);
-    // players can't read the bank or other people's answers directly
-    expect(await errorOf(as(u, () => sql('select answers from ol_questions')))).toMatch(/permission denied/);
+    // players can't read the bank (only admins see it, for its check status)
+    expect((await as(u, () => sql('select answers from ol_questions'))).rows).toHaveLength(0);
   });
 
   it('accepts typed names, surnames and accents; one go per corner', async () => {
@@ -58,6 +58,16 @@ describe('OUTSIDE LINE', () => {
     expect(all[0].count).toBeGreaterThanOrEqual(6);
     const nope = await user('olnope');
     expect(await errorOf(as(nope, () => sql('select ol_all_answers(ol_today_date(), 4)')))).toMatch(/answer_first/);
+  });
+
+  it('questions out of rotation (the two sources disagree) never make the lap', async () => {
+    await sql(`update ol_questions set active = false where key = 'champions'`);
+    await sql(`delete from ol_answers where day = ol_today_date() + 1`);
+    await sql(`delete from ol_days where day = ol_today_date() + 1`);
+    await sql('select ol_ensure_day(ol_today_date() + 1)');
+    const { rows } = await sql(`select q.key from ol_days d join ol_questions q on q.id = d.question_id where d.day = ol_today_date() + 1`);
+    expect(rows.map((r) => r.key)).not.toContain('champions');
+    await sql(`update ol_questions set active = true where key = 'champions'`);
   });
 
   it('the Final Corner is worth double; the week table ranks your best days', async () => {

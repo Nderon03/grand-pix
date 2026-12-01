@@ -8,12 +8,14 @@
 //                (two sources agree, 3-hour cool-down, admin for Driver of the Day) and publish;
 //                re-check hourly for 7 days and rescore on any official change
 //  6. Season:    a week after the last race, settle the season picks from the final standings
+//  7. Trivia:    once a day, re-check every OUTSIDE LINE question against the history database;
+//                only questions where both sources agree go into the daily lap
 //
 // POST {}                                 (service-role key: the scheduler)
 // POST { dry_run: true }                  (admin: what's due, without writing)
 // POST { settle_session: "<id>", force }  (admin: "Settle now" for one section)
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildCardIfDue, ensureSeasonPicks, fetchEntryList, remind, results, settleSeason, settleSession, syncCalendar, type Db } from '../_shared/io.ts';
+import { buildCardIfDue, ensureSeasonPicks, fetchEntryList, remind, results, settleSeason, settleSession, syncCalendar, verifyBank, type Db } from '../_shared/io.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -78,5 +80,6 @@ async function run(db: Db, now: number, log: string[]) {
     for (const w of (weekends ?? []).filter((x) => x.status === 'settled')) await results(db, w, y, now, log);
     const lastRace = plan.at(-1)!.sessions.find((s) => s.kind === 'race')!.end;
     await settleSeason(db, season!, y, lastRace, now, log);
+    if (y === year) await verifyBank(db, now, lastRace, log).catch((e) => log.push(`bank check: ${e.message}`));
   }
 }

@@ -10,6 +10,9 @@
       ],
       "@game/*": [
         "./supabase/functions/_shared/game/*"
+      ],
+      "@auto/*": [
+        "./supabase/functions/_shared/auto/*"
       ]
     },
     "types": [

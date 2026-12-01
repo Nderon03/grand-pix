@@ -1,6 +1,6 @@
 /** Jest projects: pure game-logic unit tests, and database tests against a throwaway local Postgres. */
 const transform = { '^.+\\.[jt]sx?$': 'babel-jest' };
-const moduleNameMapper = { '^@/(.*)$': '<rootDir>/src/$1', '^@game/(.*)$': '<rootDir>/supabase/functions/_shared/game/$1' };
+const moduleNameMapper = { '^@/(.*)$': '<rootDir>/src/$1', '^@game/(.*)$': '<rootDir>/supabase/functions/_shared/game/$1', '^@auto/(.*)$': '<rootDir>/supabase/functions/_shared/auto/$1' };
 module.exports = {
   projects: [
     {
