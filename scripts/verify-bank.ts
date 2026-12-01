@@ -9,14 +9,24 @@ import { aliasesFor } from '../src/outsideline/logic';
 import { fetchAllPages, lastCompleteSeason, verifyQuestion } from '../supabase/functions/_shared/auto/verify';
 import { JOLPICA } from '../supabase/functions/_shared/auto/jolpica';
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Polite fetch: space requests out and retry when the free API says wait. */
 const fetchJson = async (url: string) => {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    await sleep(350);
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'GrandPix-check/1.0' } });
+    } catch (e) {
+      if (attempt === 6) throw new Error(`Can't reach ${new URL(url).host} — check your internet connection (${(e as Error).message})`);
+      await sleep(2000 * attempt);
+      continue;
+    }
     if (res.ok) return res.json();
-    if (res.status === 429) { await new Promise((r) => setTimeout(r, 4000)); continue; } // be polite to a free API
-    throw new Error(`HTTP ${res.status} for ${url}`);
+    if (res.status === 429 || res.status >= 500) { console.log(`  (${new URL(url).host} said wait — retrying in ${3 * attempt}s)`); await sleep(3000 * attempt); continue; }
+    throw new Error(`${new URL(url).host} answered HTTP ${res.status} for ${url}`);
   }
-  throw new Error(`Rate-limited: ${url}`);
+  throw new Error(`${url} is still busy after 6 tries — wait a minute and run it again`);
 };
 const cache = new Map<string, Promise<any>>(); // eslint-disable-line @typescript-eslint/no-explicit-any
 const get = (path: string) => {
@@ -39,4 +49,4 @@ const get = (path: string) => {
   }
   console.log(`\n${QUESTIONS.length - bad}/${QUESTIONS.length} agree.${bad ? ' The ✗ questions stay out of the daily lap until fixed — send me these lines.' : ''}`);
   process.exit(bad ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error(`\nStopped: ${(e as Error).message}\n`); process.exit(1); });

@@ -15,10 +15,24 @@ import { buildWeekendCard } from '../supabase/functions/_shared/game/templates';
 import type { Section } from '../supabase/functions/_shared/game/types';
 
 const [year = 2025, round = 1] = process.argv.slice(2).map(Number);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Polite fetch: free APIs allow a few requests a second, so space them out and retry when told to wait. */
 const get = async (url: string) => {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.json();
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await sleep(350);
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'GrandPix-check/1.0' } });
+    } catch (e) {
+      if (attempt === 5) throw new Error(`Can't reach ${new URL(url).host} — check your internet connection (${(e as Error).message})`);
+      await sleep(2000 * attempt);
+      continue;
+    }
+    if (res.ok) return res.json();
+    if (res.status === 429 || res.status >= 500) { console.log(`  (${new URL(url).host} said wait — retrying in ${2 * attempt}s)`); await sleep(2000 * attempt); continue; }
+    throw new Error(`${new URL(url).host} answered HTTP ${res.status} for ${url}`);
+  }
+  throw new Error(`${url} is still busy after 5 tries — wait a minute and run it again`);
 };
 
 (async () => {
@@ -72,4 +86,4 @@ const get = async (url: string) => {
     console.log(`${`[${q.section}] ${q.prompt}`.slice(0, 45).padEnd(46)} ${label(q, a).slice(0, 23).padEnd(24)} ${label(q, b).slice(0, 23).padEnd(24)} ${verdict}`);
   }
   console.log('\nCompare these with the real results. Anything wrong or "→ admin" that should have settled: tell Claude which line.\n');
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error(`\nStopped: ${(e as Error).message}\n`); process.exit(1); });
