@@ -28,14 +28,14 @@ describe('security', () => {
     const c = await card();
     await sql(`update weekends set status = 'draft' where id = $1`, [c.weekendId]);
     expect((await as(u, () => sql('select id from questions where weekend_id = $1', [c.weekendId]))).rows).toHaveLength(0);
-    expect(await errorOf(as(u, () => sql('select submit_pick($1, $2)', [c.q.r_winner, c.o['r_winner:d1']])))).toMatch(/question_not_found/);
+    expect(await errorOf(as(u, () => sql('select submit_pick($1, $2)', [c.q.r_fastest, c.o['r_fastest:d1']])))).toMatch(/question_not_found/);
     expect(await errorOf(as(null, () => sql('select * from weekends')))).toMatch(/permission denied/);
   });
 
   it('only admins see result reports', async () => {
     const u = await user('peek');
     const c = await card();
-    await sql(`insert into result_reports (question_id, source, answer) values ($1, 'openf1', '"void"')`, [c.q.r_winner]);
+    await sql(`insert into result_reports (question_id, source, answer) values ($1, 'openf1', '"void"')`, [c.q.r_fastest]);
     expect((await as(u, () => sql('select * from result_reports'))).rows).toHaveLength(0);
   });
 });

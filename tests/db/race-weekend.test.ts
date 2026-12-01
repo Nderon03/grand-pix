@@ -21,7 +21,7 @@ const data: WeekendData = {
     stints: [{ driverId: 'd1', compound: 'MEDIUM', lapStart: 1, lapEnd: 57 }],
   },
 };
-const SINGLE = ['safety_car', 'virtual_safety_car', 'red_flag', 'wet_tyres', 'fastest_lap'];
+const SINGLE = ['neutralisation', 'red_flag', 'wet_tyres', 'fastest_lap'];
 
 async function settle(c: Card, section: Section, extraReports: { key: string; option: string }[] = []) {
   const defs = buildWeekendCard(weekend(false)).filter((d) => scoringSection(d) === section);
@@ -79,15 +79,13 @@ describe('a race weekend', () => {
     const pick = (u: string, key: string, opt: string, push = false, slot = 1) =>
       as(u, () => sql('select submit_pick($1, $2, $3, $4)', [c.q[key], c.o[`${key}:${opt}`], push, slot]));
 
-    // everyone has d1 on pole; only Ana backs d2 to win the race, and she Pushes it
+    // everyone has d1 on pole; only Ana backs d2 for fastest lap, and she Pushes it
     for (const u of [ana, ben, cal]) await pick(u, 'q_pole', 'd1');
-    await pick(ana, 'r_winner', 'd2', true);
-    await pick(ben, 'r_winner', 'd1', true);
-    await pick(cal, 'r_winner', 'd1');
+    await pick(ana, 'r_fastest', 'd2', true);
+    await pick(ben, 'r_fastest', 'd1', true);
+    await pick(cal, 'r_fastest', 'd1');
     // Cal calls the exact podium
     for (const [i, d] of ['d2', 'd1', 'd3'].entries()) await pick(cal, 'r_podium', d, false, i + 1);
-    // weekend question, picked before qualifying: no Grand Chelem
-    for (const u of [ana, ben, cal]) await pick(u, 'w_chelem', 'no');
 
     await lockNow(c.session.qualifying);
     const quali = await settle(c, 'qualifying');

@@ -22,9 +22,9 @@ describe('weekend helpers', () => {
     expect(defaultSection(w, T + 40 * 3_600_000)!.id).toBe('race');
     expect(nextLock(w, T + 40 * 3_600_000)).toBeUndefined();
   });
-  it('counts the podium as three picks', () => {
+  it('counts the podium as one question, answered once all three are in', () => {
     const qs = [q('win', 'race'), q('pod', 'race', 3)];
-    expect(sectionProgress(qs, [p('win', 'race', 1, true), p('pod', 'race', 1)], 'race')).toMatchObject({ needed: 4, made: 2, done: false });
+    expect(sectionProgress(qs, [p('win', 'race', 1, true), p('pod', 'race', 1)], 'race')).toMatchObject({ needed: 2, made: 1, done: false });
     expect(sectionProgress(qs, [p('win', 'race'), p('pod', 'race', 1), p('pod', 'race', 2), p('pod', 'race', 3)], 'race').done).toBe(true);
   });
   it('"the grid’s set" once qualifying has finished and the race is still open — never before', () => {

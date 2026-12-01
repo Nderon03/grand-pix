@@ -15,23 +15,24 @@ describe('Parc Fermé', () => {
     const u = await user('pf1');
     const c = await card({ qualifying: -5, race: 60 });
     expect(await errorOf(pick(u, c.q.q_pole, c.o['q_pole:d1']))).toMatch(/parc_ferme/);
-    await pick(u, c.q.r_winner, c.o['r_winner:d1']);
-    await pick(u, c.q.r_winner, c.o['r_winner:d3']); // change of mind after seeing the grid
+    await pick(u, c.q.r_fastest, c.o['r_fastest:d1']);
+    await pick(u, c.q.r_fastest, c.o['r_fastest:d3']); // change of mind after seeing the grid
     const { rows } = await sql('select option_id from picks where user_id = $1', [u]);
-    expect(rows).toEqual([{ option_id: c.o['r_winner:d3'] }]);
+    expect(rows).toEqual([{ option_id: c.o['r_fastest:d3'] }]);
   });
 
-  it('weekend questions lock with the first section', async () => {
+  it('Sprint Qualifying locks on its own; the later sections stay open', async () => {
     const u = await user('pf2');
     const c = await card({ sprint_qualifying: -1, sprint: 60, qualifying: 120, race: 180 }, true);
-    expect(await errorOf(pick(u, c.q.w_chelem, c.o['w_chelem:yes']))).toMatch(/parc_ferme/);
+    expect(await errorOf(pick(u, c.q.sq_pole, c.o['sq_pole:d1']))).toMatch(/parc_ferme/);
+    expect(await errorOf(pick(u, c.q.q_pole, c.o['q_pole:d1']))).toBeNull();
   });
 
   it('an admin emergency lock closes a section at once', async () => {
     const u = await user('pf3');
     const c = await card();
     await sql('update sessions set locked_early_at = now() where id = $1', [c.session.race]);
-    expect(await errorOf(pick(u, c.q.r_winner, c.o['r_winner:d1']))).toMatch(/parc_ferme/);
+    expect(await errorOf(pick(u, c.q.r_fastest, c.o['r_fastest:d1']))).toMatch(/parc_ferme/);
   });
 
   it('a delayed session keeps its lock; one brought forward locks earlier', async () => {
@@ -46,7 +47,7 @@ describe('Parc Fermé', () => {
     const c = await card();
     const err = await errorOf(as(u, () => sql(
       `insert into picks (user_id, question_id, option_id, weekend_id, session_id) values ($1, $2, $3, $4, $5)`,
-      [u, c.q.r_winner, c.o['r_winner:d1'], c.weekendId, c.session.race],
+      [u, c.q.r_fastest, c.o['r_fastest:d1'], c.weekendId, c.session.race],
     )));
     expect(err).toMatch(/permission denied/);
   });
@@ -57,7 +58,7 @@ describe('Push Lap', () => {
     const u = await user('push1');
     const c = await card();
     await pick(u, c.q.q_pole, c.o['q_pole:d1'], true);
-    await pick(u, c.q.r_winner, c.o['r_winner:d1'], true);
+    await pick(u, c.q.r_fastest, c.o['r_fastest:d1'], true);
     const { rows } = await sql('select count(*)::int as n from picks where user_id = $1 and is_push', [u]);
     expect(rows[0].n).toBe(2);
   });
@@ -65,20 +66,12 @@ describe('Push Lap', () => {
   it('pushing another question in the same section moves it', async () => {
     const u = await user('push2');
     const c = await card();
-    await pick(u, c.q.r_winner, c.o['r_winner:d1'], true);
-    await pick(u, c.q.r_sc, c.o['r_sc:yes'], true);
+    await pick(u, c.q.r_fastest, c.o['r_fastest:d1'], true);
+    await pick(u, c.q.r_red, c.o['r_red:yes'], true);
     const { rows } = await sql(`select q.key from picks p join questions q on q.id = p.question_id where p.user_id = $1 and p.is_push`, [u]);
-    expect(rows).toEqual([{ key: 'r_sc' }]);
+    expect(rows).toEqual([{ key: 'r_red' }]);
   });
 
-  it('the first section can Push on a weekend question', async () => {
-    const u = await user('push3');
-    const c = await card();
-    await pick(u, c.q.w_chelem, c.o['w_chelem:yes'], true);
-    expect(await errorOf(pick(u, c.q.q_pole, c.o['q_pole:d2'], true))).toBeNull(); // moves it to pole
-    const { rows } = await sql(`select q.key from picks p join questions q on q.id = p.question_id where p.user_id = $1 and p.is_push`, [u]);
-    expect(rows).toEqual([{ key: 'q_pole' }]);
-  });
 
   it('never on the podium', async () => {
     const u = await user('push4');
@@ -131,7 +124,7 @@ describe('the reveal', () => {
     const b = await user('rv2');
     const c = await card();
     await pick(a, c.q.q_pole, c.o['q_pole:d1']);
-    await pick(a, c.q.r_winner, c.o['r_winner:d1']);
+    await pick(a, c.q.r_fastest, c.o['r_fastest:d1']);
     const seen = () => as(b, () => sql('select question_id from picks where user_id = $1', [a]));
     expect((await seen()).rows).toHaveLength(0);
     expect(await errorOf(as(b, () => sql('select * from pick_split($1)', [c.session.qualifying])))).toMatch(/not_locked_yet/);

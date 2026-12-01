@@ -13,7 +13,7 @@ describe('groups', () => {
     expect(preview).toMatchObject({ name: 'Pit Wall', members: '1' });
     await as(friend, () => sql('select join_group($1)', [g.invite_code]));
     const c = await card();
-    await as(friend, () => sql('select submit_pick($1, $2, true)', [c.q.r_winner, c.o['r_winner:d1']]));
+    await as(friend, () => sql('select submit_pick($1, $2, true)', [c.q.r_fastest, c.o['r_fastest:d1']]));
     const { rows } = await as(host, () => sql('select * from group_pick_progress($1, $2) order by picks desc', [g.id, c.session.race]));
     expect(rows[0]).toMatchObject({ user_id: friend, picks: 1, has_push: true, confirmed: false });
   });

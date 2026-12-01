@@ -11,7 +11,7 @@ describe('admin tools', () => {
     const c = await card();
     await sql('update questions set needs_admin = true where id = $1', [c.q.r_dotd]);
     expect(await errorOf(as(player, () => sql('select admin_answer($1, $2)', [c.q.r_dotd, [c.o['r_dotd:d1']]])))).toMatch(/admins_only/);
-    expect(await errorOf(as(admin, () => sql('select admin_answer($1, $2)', [c.q.r_dotd, [c.o['r_winner:d1']]])))).toMatch(/invalid_option/);
+    expect(await errorOf(as(admin, () => sql('select admin_answer($1, $2)', [c.q.r_dotd, [c.o['r_fastest:d1']]])))).toMatch(/invalid_option/);
     await as(admin, () => sql('select admin_answer($1, $2)', [c.q.r_dotd, [c.o['r_dotd:d1']]]));
     const { rows: [r] } = await sql(`select answer, is_admin from result_reports where question_id = $1`, [c.q.r_dotd]);
     expect(r).toEqual({ answer: [c.o['r_dotd:d1']], is_admin: true });
