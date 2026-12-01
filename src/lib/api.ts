@@ -55,6 +55,11 @@ export async function invoke<T = unknown>(name: string, body: Record<string, unk
   }
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
+    // the browser couldn't reach it at all: almost always "not deployed yet" (a missing function
+    // answers without CORS headers, so the browser hides the real 404)
+    if ((error as { name?: string }).name === 'FunctionsFetchError') {
+      throw new AppError('unreachable', `Can't reach the ${name} function. Is it deployed? Run: npm run functions:deploy`);
+    }
     const ctx = (error as { context?: Response }).context;
     const payload = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
     throw new AppError(payload?.error?.code ?? 'error', payload?.error?.message ?? error.message);
