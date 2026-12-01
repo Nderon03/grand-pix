@@ -15,8 +15,8 @@
     "test:db": "./scripts/test-db.sh",
     "functions:check": "tsc -p supabase/functions/tsconfig.json",
     "preview": "expo export --platform web && node scripts/preview-server.mjs dist 8081",
-    "demo": "EXPO_PUBLIC_DEMO=1 expo start --web",
-    "build:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo",
+    "demo": "cross-env EXPO_PUBLIC_DEMO=1 expo start --web",
+    "build:demo": "cross-env EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo",
     "bank:sql": "tsx scripts/outside-line-sql.ts",
     "functions:deploy": "npx supabase functions deploy autopilot --no-verify-jwt",
     "check:sources": "tsx scripts/check-sources.ts"
@@ -57,6 +57,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "~19.3.0",
     "babel-preset-expo": "^58.0.23",
+    "cross-env": "^10.1.0",
     "jest": "^30.5.2",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
