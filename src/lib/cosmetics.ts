@@ -23,12 +23,16 @@ export const LIVERIES: Livery[] = [
   { key: 'chequered', name: 'Chequered', colors: ['#F2F2F5', '#0B0B0E'], accent: '#E8412C', unlock: 10 },
 ];
 
+/** Your DESIGN: painted on whichever art you show (helmet, car or roundel). Stored as `helmet`. */
 export const HELMETS: HelmetDesign[] = [
   { key: 'stripe', name: 'Stripe', unlock: 1 },
   { key: 'split', name: 'Split', unlock: 1 },
   { key: 'arrow', name: 'Arrow', unlock: 3 },
+  { key: 'flames', name: 'Flames', unlock: 4 },
   { key: 'star', name: 'Star', unlock: 5 },
+  { key: 'bolt', name: 'Lightning', unlock: 6 },
   { key: 'halo', name: 'Halo', unlock: 7 },
+  { key: 'tiger', name: 'Tiger', unlock: 8 },
   { key: 'crown', name: 'Crown', unlock: 9 },
   { key: 'chequer', name: 'Chequer', unlock: 10 },
 ];
@@ -131,7 +135,7 @@ export function lookFor(choices: CardChoices | null | undefined, level: number, 
 export function nextUnlock(level: number): { level: number; items: string[] } | null {
   const items = [
     ...LIVERIES.filter((l) => l.unlock > level).map((l) => ({ at: l.unlock, name: `${l.name} livery` })),
-    ...HELMETS.filter((h) => h.unlock > level).map((h) => ({ at: h.unlock, name: `${h.name} helmet` })),
+    ...HELMETS.filter((h) => h.unlock > level).map((h) => ({ at: h.unlock, name: `${h.name} design` })),
     ...ARTS.filter((x) => x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} art` })),
     ...PATTERNS.filter((x) => x.event === undefined && x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} pattern` })),
     ...EFFECTS.filter((x) => x.event === undefined && x.unlock > level).map((x) => ({ at: x.unlock, name: `${x.name} effect` })),
@@ -158,7 +162,7 @@ export function lockedChoices(choices: CardChoices, level: number, badges: { key
     if (x && !isOpen(x, level, eventTier)) out.push({ field, name: `${x.name} ${kind}`, why: x.event !== undefined ? EVENT_WHY[x.event] : `level ${x.unlock}` });
   };
   lvl('livery', LIVERIES, 'livery');
-  lvl('helmet', HELMETS, 'helmet');
+  lvl('helmet', HELMETS, 'design');
   lvl('card_art', ARTS, 'art');
   lvl('card_pattern', PATTERNS, 'pattern');
   lvl('card_effect', EFFECTS, 'effect');

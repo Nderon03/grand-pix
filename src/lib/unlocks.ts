@@ -14,7 +14,7 @@ const between = (x: { unlock: number; event?: number }, a: Snapshot, b: Snapshot
 export function unlockNews(before: Snapshot, now: Snapshot): UnlockNews | null {
   const items: Unlock[] = [
     ...LIVERIES.filter((x) => between(x, before, now)).map((x) => ({ kind: 'livery' as const, key: x.key, name: `${x.name} livery` })),
-    ...HELMETS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'helmet' as const, key: x.key, name: `${x.name} helmet` })),
+    ...HELMETS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'helmet' as const, key: x.key, name: `${x.name} design` })),
     ...ARTS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'art' as const, key: x.key, name: `${x.name} art` })),
     ...PATTERNS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'pattern' as const, key: x.key, name: `${x.name} pattern` })),
     ...EFFECTS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'effect' as const, key: x.key, name: `${x.name} effect` })),

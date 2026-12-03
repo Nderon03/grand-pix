@@ -8,7 +8,8 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { PixMark } from './Logo';
-import { Car, CardEffect, CardPattern, Roundel } from './CardFx';
+import { CardEffect, CardPattern } from './CardFx';
+import { Car, Helmet, Roundel } from './Art';
 import type { Look } from '@/lib/cosmetics';
 import { BORDER_COLOR, type LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
@@ -17,39 +18,7 @@ import { c, font, radius, space } from '@/theme/tokens';
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
 const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 
-/** A helmet in your livery with your design on it, side-on-ish: shell, design, visor with your initials. */
-export function Helmet({ name, look, size = 56 }: { name: string; look: Pick<Look, 'livery' | 'helmet'>; size?: number }) {
-  const id = useSvgId();
-  const [a, b] = look.livery.colors;
-  const acc = look.livery.accent;
-  const d = look.helmet.key;
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={`${name}'s helmet`}>
-      <Defs>
-        <ClipPath id={`h${id}`}><Circle cx={50} cy={50} r={49} /></ClipPath>
-        <LinearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient>
-      </Defs>
-      <G clipPath={`url(#h${id})`}>
-        <Rect x={0} y={0} width={100} height={100} fill={`url(#g${id})`} />
-        {d === 'stripe' ? <Rect x={0} y={26} width={100} height={12} fill={acc} opacity={0.9} /> : null}
-        {d === 'split' ? <Rect x={50} y={0} width={50} height={100} fill={b} /> : null}
-        {d === 'split' ? <Rect x={47} y={0} width={6} height={100} fill={acc} /> : null}
-        {d === 'arrow' ? <Polygon points="0,10 50,40 100,10 100,24 50,54 0,24" fill={acc} opacity={0.9} /> : null}
-        {d === 'star' ? <Polygon points="50,6 57,24 76,24 61,35 67,53 50,42 33,53 39,35 24,24 43,24" fill={acc} /> : null}
-        {d === 'halo' ? <Circle cx={50} cy={50} r={40} stroke={acc} strokeWidth={6} fill="none" /> : null}
-        {d === 'crown' ? <Polygon points="22,36 30,12 42,28 50,8 58,28 70,12 78,36" fill={acc} /> : null}
-        {d === 'chequer'
-          ? Array.from({ length: 25 }, (_, k) => ((k % 5) + Math.floor(k / 5)) % 2 ? <Rect key={k} x={(k % 5) * 20} y={Math.floor(k / 5) * 20 - 40} width={20} height={20} fill={acc === '#E8412C' ? '#0B0B0E' : acc} opacity={0.85} /> : null)
-          : null}
-        {/* the visor */}
-        <Rect x={14} y={54} width={72} height={22} rx={11} fill="#0B0B0E" opacity={0.92} />
-        <Path d="M20 58 H58" stroke="#FFFFFF" strokeOpacity={0.25} strokeWidth={3} strokeLinecap="round" />
-        <SvgText x={50} y={71} fontSize={13} fontWeight="bold" fill={acc === '#14151B' ? a : acc} textAnchor="middle">{initials(name)}</SvgText>
-      </G>
-      <Circle cx={50} cy={50} r={48.5} stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth={1.5} fill="none" />
-    </Svg>
-  );
-}
+export { Helmet } from './Art';
 
 /** The card's background: the livery as a diagonal gradient with racing stripes, or a chequered flag for a Legend. */
 function Livery({ look, width, height }: { look: Look; width: number; height: number }) {
@@ -126,7 +95,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
           <View>
             {look.art.key === 'car' ? <Car look={look} width={Math.round(width * 0.46)} />
               : look.art.key === 'roundel' ? <Roundel look={look} label={initials(name)} size={Math.round(height * 0.38)} />
-              : <Helmet name={name} look={look} size={Math.round(height * 0.36)} />}
+              : <Helmet name={name} look={look} size={Math.round(height * 0.46)} backdrop={false} />}
             {streak >= 2 ? (
               <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
                 <Ionicons name="flame" size={11} color="#fff" />
