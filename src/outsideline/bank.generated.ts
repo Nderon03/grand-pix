@@ -1420,6 +1420,26 @@ export const ENTITIES: Entity[] = [
   "aliases": []
  },
  {
+  "id": "madring",
+  "kind": "circuit",
+  "name": "Madring",
+  "fame": 3,
+  "aliases": [
+   "madrid"
+  ],
+  "jolpica": "madring"
+ },
+ {
+  "id": "sepang",
+  "kind": "circuit",
+  "name": "Sepang International Circuit",
+  "fame": 3,
+  "aliases": [
+   "kuala lumpur"
+  ],
+  "jolpica": "sepang"
+ },
+ {
   "id": "nelson_piquet_jr",
   "kind": "driver",
   "name": "Nelson Piquet Jr.",
@@ -1452,16 +1472,6 @@ export const ENTITIES: Entity[] = [
    "istanbul"
   ],
   "jolpica": "istanbul"
- },
- {
-  "id": "sepang",
-  "kind": "circuit",
-  "name": "Sepang International Circuit",
-  "fame": 3,
-  "aliases": [
-   "kuala lumpur"
-  ],
-  "jolpica": "sepang"
  },
  {
   "id": "valencia",
@@ -1986,7 +1996,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "minTitles": 4,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fangio",
@@ -2006,7 +2016,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "minTitles": 2,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fangio",
@@ -2038,7 +2048,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "champions",
    "minTitles": 1,
    "maxTitles": 1,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "farina",
@@ -2070,7 +2080,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "nationality": "British",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "hawthorn",
@@ -2095,7 +2105,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "nationality": "German",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "michael_schumacher",
@@ -2112,7 +2122,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "nationality": "Brazilian",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fittipaldi",
@@ -2129,7 +2139,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "nationality": "Finnish",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "keke_rosberg",
@@ -2146,7 +2156,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "team": "ferrari",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "ascari",
@@ -2169,7 +2179,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "team": "mclaren",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fittipaldi",
@@ -2191,7 +2201,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "champions",
    "team": "williams",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "jones",
@@ -2268,11 +2278,11 @@ export const QUESTIONS: BankQuestion[] = [
   "difficulty": "medium",
   "category": "champions",
   "kind": "driver",
-  "prompt": "Name a driver who finished runner-up in the championship between 2010 and 2025.",
+  "prompt": "Name a driver who finished runner-up in the championship since 2010.",
   "check": {
    "t": "runner_up",
    "from": 2010,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "alonso",
@@ -2318,7 +2328,7 @@ export const QUESTIONS: BankQuestion[] = [
   "prompt": "Name a team that has won the Constructors’ Championship.",
   "check": {
    "t": "constructor_champions",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "vanwall",
@@ -2371,7 +2381,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "career",
    "stat": "wins",
    "min": 30,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "prost",
@@ -2395,7 +2405,7 @@ export const QUESTIONS: BankQuestion[] = [
    "stat": "wins",
    "min": 10,
    "max": 20,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "ascari",
@@ -2431,7 +2441,7 @@ export const QUESTIONS: BankQuestion[] = [
    "stat": "wins",
    "min": 1,
    "max": 1,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "johnnie_parsons",
@@ -2481,7 +2491,7 @@ export const QUESTIONS: BankQuestion[] = [
    "stat": "wins",
    "min": 5,
    "noTitle": true,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "stirling_moss",
@@ -2521,7 +2531,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "career",
    "stat": "podiums",
    "min": 100,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "prost",
@@ -2544,7 +2554,7 @@ export const QUESTIONS: BankQuestion[] = [
    "stat": "podiums",
    "min": 5,
    "noWin": true,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "luigi_villoresi",
@@ -2568,7 +2578,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "career",
    "stat": "poles",
    "min": 20,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fangio",
@@ -2601,7 +2611,7 @@ export const QUESTIONS: BankQuestion[] = [
    "stat": "poles",
    "min": 1,
    "max": 1,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "walt_faulkner",
@@ -2652,7 +2662,7 @@ export const QUESTIONS: BankQuestion[] = [
    "stat": "wins",
    "min": 10,
    "nationality": "British",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "stirling_moss",
@@ -2677,7 +2687,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "German",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "wolfgang_von_trips",
@@ -2698,7 +2708,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "Finnish",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "keke_rosberg",
@@ -2717,7 +2727,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "Brazilian",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fittipaldi",
@@ -2737,7 +2747,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "French",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "maurice_trintignant",
@@ -2765,7 +2775,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "Australian",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "brabham",
@@ -2784,7 +2794,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "Italian",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "farina",
@@ -2811,7 +2821,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "Austrian",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "rindt",
@@ -2828,7 +2838,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "nationality_winners",
    "nationality": "Swedish",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "jo_bonnier",
@@ -2845,7 +2855,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "first_win",
    "from": 2020,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "pierre_gasly",
@@ -2882,11 +2892,11 @@ export const QUESTIONS: BankQuestion[] = [
   "difficulty": "medium",
   "category": "teams",
   "kind": "team",
-  "prompt": "Name a team that won a Grand Prix between 2010 and 2025.",
+  "prompt": "Name a team that won a Grand Prix since 2010.",
   "check": {
    "t": "winning_teams",
    "from": 2010,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "ferrari",
@@ -2919,6 +2929,102 @@ export const QUESTIONS: BankQuestion[] = [
    "ligier",
    "jordan",
    "stewart_2"
+  ]
+ },
+ {
+  "key": "winners_now",
+  "difficulty": "easy",
+  "category": "this season",
+  "kind": "driver",
+  "prompt": "Name a driver who has won a race this season.",
+  "check": {
+   "t": "season_winners",
+   "season": "current"
+  },
+  "answers": [
+   "russell",
+   "antonelli",
+   "hamilton",
+   "leclerc",
+   "norris",
+   "verstappen"
+  ]
+ },
+ {
+  "key": "podiums_now",
+  "difficulty": "easy",
+  "category": "this season",
+  "kind": "driver",
+  "prompt": "Name a driver who has finished on the podium this season.",
+  "check": {
+   "t": "season_podiums",
+   "season": "current"
+  },
+  "answers": [
+   "russell",
+   "antonelli",
+   "hamilton",
+   "leclerc",
+   "norris",
+   "verstappen",
+   "piastri",
+   "isack_hadjar"
+  ]
+ },
+ {
+  "key": "poles_now",
+  "difficulty": "medium",
+  "category": "this season",
+  "kind": "driver",
+  "prompt": "Name a driver who has started a race from pole this season.",
+  "check": {
+   "t": "season_poles",
+   "season": "current"
+  },
+  "answers": [
+   "russell",
+   "antonelli",
+   "norris",
+   "pierre_gasly",
+   "verstappen",
+   "hamilton"
+  ]
+ },
+ {
+  "key": "calendar_now",
+  "difficulty": "easy",
+  "category": "this season",
+  "kind": "circuit",
+  "prompt": "Name a circuit on this season’s F1 calendar.",
+  "check": {
+   "t": "calendar",
+   "season": "current"
+  },
+  "answers": [
+   "albert_park",
+   "cota",
+   "baku",
+   "barcelona",
+   "hungaroring",
+   "interlagos",
+   "jeddah",
+   "lusail",
+   "madring",
+   "marina_bay",
+   "miami",
+   "monaco",
+   "monza",
+   "red_bull_ring",
+   "mexico_city",
+   "sepang",
+   "shanghai",
+   "silverstone",
+   "spa",
+   "suzuka",
+   "las_vegas",
+   "montreal",
+   "yas_marina",
+   "zandvoort"
   ]
  },
  {
@@ -3261,7 +3367,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "monaco",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3315,7 +3421,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "monaco",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "team"
   },
   "answers": [
@@ -3348,7 +3454,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_poles",
    "circuit": "monaco",
    "from": 2000,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "michael_schumacher",
@@ -3380,7 +3486,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "silverstone",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3429,7 +3535,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_podiums",
    "circuit": "silverstone",
    "from": 2010,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "webber",
@@ -3459,7 +3565,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "monza",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3515,7 +3621,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "monza",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "team"
   },
   "answers": [
@@ -3552,7 +3658,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "spa",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3597,7 +3703,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_poles",
    "circuit": "spa",
    "from": 2000,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "hakkinen",
@@ -3627,7 +3733,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "suzuka",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3660,7 +3766,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_podiums",
    "circuit": "suzuka",
    "from": 1950,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "gerhard_berger",
@@ -3717,7 +3823,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "interlagos",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3759,7 +3865,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "villeneuve",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3800,7 +3906,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "hungaroring",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3837,7 +3943,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_podiums",
    "circuit": "hungaroring",
    "from": 2010,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "webber",
@@ -3870,7 +3976,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "catalunya",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3903,7 +4009,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "albert_park",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3936,7 +4042,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "bahrain",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3963,7 +4069,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "marina_bay",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -3987,7 +4093,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_podiums",
    "circuit": "marina_bay",
    "from": 1950,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "alonso",
@@ -4019,7 +4125,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "americas",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4041,7 +4147,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "red_bull_ring",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4083,7 +4189,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "baku",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4106,7 +4212,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "yas_marina",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4129,7 +4235,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_poles",
    "circuit": "yas_marina",
    "from": 1950,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "hamilton",
@@ -4151,7 +4257,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "shanghai",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4178,7 +4284,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "imola",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4210,7 +4316,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "hockenheimring",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4249,7 +4355,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "nurburgring",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4292,7 +4398,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "sepang",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4319,7 +4425,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "istanbul",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4341,7 +4447,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "zandvoort",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4379,7 +4485,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "gp_winners",
    "circuit": "magny_cours",
    "from": 1950,
-   "to": 2025,
+   "to": 9999,
    "by": "driver"
   },
   "answers": [
@@ -4405,7 +4511,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_race_winners",
    "team": "ferrari",
    "from": 2000,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "michael_schumacher",
@@ -4427,7 +4533,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "mclaren",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "bruce_mclaren",
@@ -4463,7 +4569,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "williams",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "clay_regazzoni",
@@ -4493,7 +4599,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "mercedes",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "fangio",
@@ -4513,7 +4619,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "red_bull",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "vettel",
@@ -4532,7 +4638,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "renault",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "jean_pierre_jabouille",
@@ -4556,7 +4662,7 @@ export const QUESTIONS: BankQuestion[] = [
     "lotus",
     "lotus_f1"
    ],
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "stirling_moss",
@@ -4583,7 +4689,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "benetton",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "gerhard_berger",
@@ -4602,7 +4708,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "brabham",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "dan_gurney",
@@ -4625,7 +4731,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "cooper",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "stirling_moss",
@@ -4645,7 +4751,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_race_winners",
    "team": "brm",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "jo_bonnier",
@@ -4669,7 +4775,7 @@ export const QUESTIONS: BankQuestion[] = [
     "sauber",
     "bmw_sauber"
    ],
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "perez",
@@ -4691,7 +4797,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_podiums",
    "team": "toro_rosso",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "vettel",
@@ -4708,7 +4814,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "team_podiums",
    "team": "jordan",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "damon_hill",
@@ -4730,7 +4836,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_podiums",
    "team": "williams",
    "from": 2014,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "bottas",
@@ -4750,7 +4856,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "red_bull",
    "from": 2005,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "coulthard",
@@ -4779,7 +4885,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "mercedes",
    "from": 2010,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "nico_rosberg",
@@ -4795,12 +4901,12 @@ export const QUESTIONS: BankQuestion[] = [
   "difficulty": "medium",
   "category": "teams",
   "kind": "driver",
-  "prompt": "Name a driver who raced for Ferrari between 2000 and 2025.",
+  "prompt": "Name a driver who raced for Ferrari since 2000.",
   "check": {
    "t": "team_drivers",
    "team": "ferrari",
    "from": 2000,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "michael_schumacher",
@@ -4827,7 +4933,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "mclaren",
    "from": 2010,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "hamilton",
@@ -4852,7 +4958,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "haas",
    "from": 2016,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "romain_grosjean",
@@ -4876,7 +4982,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "alpine",
    "from": 2021,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "ocon",
@@ -4896,7 +5002,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "aston_martin",
    "from": 2021,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "lance_stroll",
@@ -4915,7 +5021,7 @@ export const QUESTIONS: BankQuestion[] = [
    "t": "team_drivers",
    "team": "williams",
    "from": 2014,
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "bottas",
@@ -4972,7 +5078,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "alonso",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "minardi",
@@ -4992,7 +5098,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "hamilton",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "mclaren",
@@ -5009,7 +5115,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "raikkonen",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "sauber",
@@ -5028,7 +5134,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "vettel",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "bmw_sauber",
@@ -5047,7 +5153,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "perez",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "sauber",
@@ -5066,7 +5172,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "hulkenberg",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "williams",
@@ -5087,7 +5193,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "ricciardo",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "hrt",
@@ -5108,7 +5214,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "sainz",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "toro_rosso",
@@ -5127,7 +5233,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "button",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "williams",
@@ -5148,7 +5254,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "driver_teams",
    "driver": "michael_schumacher",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "jordan",
@@ -5166,7 +5272,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "hamilton",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "alonso",
@@ -5187,7 +5293,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "alonso",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "tarso_marques",
@@ -5216,7 +5322,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "max_verstappen",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "sainz",
@@ -5238,7 +5344,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "vettel",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "nick_heidfeld",
@@ -5263,7 +5369,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "leclerc",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "marcus_ericsson",
@@ -5282,7 +5388,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "norris",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "sainz",
@@ -5299,7 +5405,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "russell",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "robert_kubica",
@@ -5319,7 +5425,7 @@ export const QUESTIONS: BankQuestion[] = [
   "check": {
    "t": "teammates",
    "driver": "michael_schumacher",
-   "to": 2025
+   "to": 9999
   },
   "answers": [
    "piquet",

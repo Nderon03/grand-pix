@@ -5,7 +5,7 @@ import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseCo
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
-import { dueForCheck, fetchAllPages, lastCompleteSeason, verifyQuestion } from './auto/verify.ts';
+import { dueForCheck, fetchAllPages, isLive, lastCompleteSeason, newEntity, verifyQuestion } from './auto/verify.ts';
 import type { BankQuestion, Entity } from './game/bankTypes.ts';
 import { reportsFromSource, settleSection, type StoredQuestion } from './game/settle.ts';
 import { scoreCard } from './game/scoring.ts';
@@ -430,7 +430,9 @@ export async function verifyBank(db: Db, now: number, finalRaceEnd: string | nul
       const { data: hit } = await db.from('history_cache').select('body, fetched_at').eq('path', path).maybeSingle();
       const year = Number(path.match(/^\/(\d{4})\//)?.[1] ?? 0);
       const final = year > 0 && year <= season;
-      if (hit && (final || now - Date.parse(hit.fetched_at) < 6 * 86_400_000)) return hit.body as Row;
+      // the season being raced: fresh after every race; everything else that can change: weekly
+      const fresh = year > season ? 12 * 3_600_000 : 6 * 86_400_000;
+      if (hit && (final || now - Date.parse(hit.fetched_at) < fresh)) return hit.body as Row;
       const body = await fetchAllPages(JOLPICA, path, page);
       await db.from('history_cache').upsert({ path, body, fetched_at: new Date(now).toISOString() });
       return body;
@@ -440,13 +442,55 @@ export async function verifyBank(db: Db, now: number, finalRaceEnd: string | nul
   let agree = 0;
   let waiting = 0;
   const failed: string[] = [];
+  const updated: string[] = [];
+  const nameOf = (id: string) => entities.find((e) => e.id === id)?.name ?? id;
+  /** names the bank doesn't know yet (a new driver, team or circuit) become entities */
+  const learn = async (kind: Entity['kind'], names: string[]) => {
+    const circuits: Row[] = kind === 'circuit' ? ((await get('/circuits.json')) as Row)?.MRData?.CircuitTable?.Circuits ?? [] : [];
+    const fresh = names.map((n) => {
+      const e = newEntity(kind, n, entities, kind === 'circuit' ? 3 : 2, circuits.find((c) => c.circuitId === n));
+      entities.push(e);
+      return e;
+    });
+    const { error } = await db.from('ol_entities').insert(fresh.map((e) => ({ id: e.id, kind: e.kind, name: e.name, fame: e.fame, aliases: e.aliases ?? [], jolpica: e.jolpica ?? null })));
+    if (error) throw new Error(`could not add ${names.join(', ')}: ${error.message}`);
+  };
   for (const q of due) {
     if (budget <= 0) { waiting++; continue; }
     try {
-      const v = await verifyQuestion({ key: q.key, difficulty: q.difficulty, category: q.category, kind: q.kind, prompt: q.prompt, answers: q.answers, pending: q.pending, check: q.check } as BankQuestion, entities, get, season);
+      const bq = { key: q.key, difficulty: q.difficulty, category: q.category, kind: q.kind, prompt: q.prompt, answers: q.answers, pending: q.pending, check: q.check } as BankQuestion;
+      const live = isLive(q.check);
+      let v = await verifyQuestion(bq, entities, get, season);
+      const at = new Date(now).toISOString();
+      // Keep the bank up to date by itself. A "this season so far" question simply takes the
+      // database's answers after every race. Any other question only ever GAINS answers (a new
+      // winner, a driver's first podium) — if the database disagrees with an answer we already
+      // have, that needs a person, so it's taken out as before.
+      if (v.unknown.length && (live || !v.extra.length)) {
+        await learn(v.kind, v.unknown);
+        v = await verifyQuestion(bq, entities, get, season);
+      }
+      if (live && !v.unknown.length) {
+        const answers = v.computed;
+        const changed = answers.length !== q.answers.length || answers.some((a) => !q.answers.includes(a));
+        const enough = answers.length >= 3; // too few early in a season to make a good question
+        const added = answers.filter((a) => !q.answers.includes(a));
+        const note = enough ? (added.length ? `Updated after the latest race: added ${added.map(nameOf).join(', ')}` : null) : `Waiting for more races this season (${answers.length} answer${answers.length === 1 ? '' : 's'} so far)`;
+        await db.from('ol_questions').update({ answers, active: enough, verified_at: at, verify_note: note }).eq('id', q.id);
+        if (changed && added.length) updated.push(`${q.key} +${added.map(nameOf).join(', ')}`);
+        if (enough) agree++;
+        continue;
+      }
+      if (!v.ok && v.missing.length && !v.extra.length && !v.unknown.length) {
+        const answers = [...q.answers, ...v.missing];
+        await db.from('ol_questions').update({ answers, active: true, verified_at: at, verify_note: `Updated automatically: added ${v.missing.map(nameOf).join(', ')}` }).eq('id', q.id);
+        updated.push(`${q.key} +${v.missing.map(nameOf).join(', ')}`);
+        agree++;
+        continue;
+      }
       const note = v.ok ? (v.nowConfirmed.length ? `Now confirmed by the database: ${v.nowConfirmed.join(', ')} (pending can be cleared)` : null)
         : [v.missing.length && `missing ${v.missing.join(', ')}`, v.extra.length && `not confirmed: ${v.extra.join(', ')}`, v.unknown.length && `unknown to the bank: ${v.unknown.join(', ')}`].filter(Boolean).join(' · ') || 'no data';
-      await db.from('ol_questions').update({ active: v.ok, verified_at: new Date(now).toISOString(), verify_note: note }).eq('id', q.id);
+      await db.from('ol_questions').update({ active: v.ok, verified_at: at, verify_note: note }).eq('id', q.id);
       if (v.ok) agree++;
       else failed.push(`${q.key}: ${note}`);
     } catch (e) {
@@ -454,7 +498,7 @@ export async function verifyBank(db: Db, now: number, finalRaceEnd: string | nul
       if (!(e instanceof OutOfBudget)) log.push(`Outside Line ${q.key}: history database unreachable (${(e as Error).message.replace(/ for https?:\/\/\S+/, '')}), will retry`);
     }
   }
-  log.push(`Outside Line check: ${agree} agree${failed.length ? `, ${failed.length} taken out` : ''}${waiting ? `, ${waiting} still downloading history (continues next run)` : ''}`);
+  log.push(`Outside Line check: ${agree} agree${updated.length ? ` (${updated.length} updated: ${updated.slice(0, 5).join('; ')})` : ''}${failed.length ? `, ${failed.length} taken out` : ''}${waiting ? `, ${waiting} still downloading history (continues next run)` : ''}`);
   if (failed.length) await notifyAdminsOnce(db, `bank:${new Date(now).toISOString().slice(0, 10)}`, 'OUTSIDE LINE: questions taken out', failed.slice(0, 3).join('\n'));
 }
 

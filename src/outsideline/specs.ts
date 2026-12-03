@@ -2,8 +2,8 @@
  * OUTSIDE LINE questions, written as RULES rather than answer lists. scripts/build-bank.ts works
  * every answer out from the Jolpica history database with the same checker the Autopilot uses each
  * week (supabase/functions/_shared/auto/verify.ts), so the bank can never disagree with the record
- * books. Facts run to the end of the 2025 season (`to: 2025`) so they don't change mid-season;
- * re-run the builder after a season ends to bring them forward.
+ * books. All-time facts run to the end of the last complete season so they don’t change mid-race-weekend;
+ * the Autopilot extends them by itself when a season ends, and keeps the "this season" ones current.
  *
  * Variety rule: no two questions should feel the same. Each angle (champions, seasons, circuits,
  * teams, teammates, records…) gets a handful of questions, never a ladder of year ranges.
@@ -13,7 +13,11 @@ import type { BankQuestion, Check, EntityKind } from '@game/bankTypes.ts';
 export type Spec = Omit<BankQuestion, 'answers'> & { pending?: string[] };
 const q = (key: string, difficulty: BankQuestion['difficulty'], category: string, kind: EntityKind, prompt: string, check: Check, pending?: string[]): Spec =>
   ({ key, difficulty, category, kind, prompt, check, ...(pending ? { pending } : {}) });
-const T = 2025; // facts to the end of this season
+/**
+ * All-time questions run to the last COMPLETE season and extend themselves when a season ends (the
+ * Autopilot adds the new answers). Questions with a year in them are fixed to it.
+ */
+const T = 9999;
 
 export const SPECS: Spec[] = [
   // ── Champions ─────────────────────────────────────────────────────────────────────────────
@@ -33,7 +37,7 @@ export const SPECS: Spec[] = [
   q('champions_70s', 'hard', 'eras', 'driver', 'Name a driver who won the World Championship in the 1970s.', { t: 'champions', from: 1970, to: 1979 }),
   q('champions_80s', 'medium', 'eras', 'driver', 'Name a driver who won the World Championship in the 1980s.', { t: 'champions', from: 1980, to: 1989 }),
   q('champions_2000s', 'easy', 'eras', 'driver', 'Name a World Champion from the 2000s (2000–2009).', { t: 'champions', from: 2000, to: 2009 }),
-  q('runner_up_2010s', 'medium', 'champions', 'driver', 'Name a driver who finished runner-up in the championship between 2010 and 2025.', { t: 'runner_up', from: 2010, to: T }),
+  q('runner_up_2010s', 'medium', 'champions', 'driver', 'Name a driver who finished runner-up in the championship since 2010.', { t: 'runner_up', from: 2010, to: T }),
   q('runner_up_90s', 'hard', 'eras', 'driver', 'Name a driver who finished runner-up in a 1990s championship.', { t: 'runner_up', from: 1990, to: 1999 }),
   q('constructors_champions', 'easy', 'teams', 'team', 'Name a team that has won the Constructors’ Championship.', { t: 'constructor_champions', to: T }),
   q('constructors_pre_2000', 'hard', 'eras', 'team', 'Name a team that won the Constructors’ title before 1990.', { t: 'constructor_champions', to: 1989 }),
@@ -59,8 +63,14 @@ export const SPECS: Spec[] = [
   q('swedish_winners', 'hard', 'nations', 'driver', 'Name a Swedish Grand Prix winner.', { t: 'nationality_winners', nationality: 'Swedish', to: T }),
   q('first_win_2020s', 'medium', 'records', 'driver', 'Name a driver who took their first Grand Prix win in 2020 or later.', { t: 'first_win', from: 2020, to: T }),
   q('first_win_2010s', 'hard', 'records', 'driver', 'Name a driver whose first Grand Prix win came in the 2010s.', { t: 'first_win', from: 2010, to: 2019 }),
-  q('winning_teams_2010s', 'medium', 'teams', 'team', 'Name a team that won a Grand Prix between 2010 and 2025.', { t: 'winning_teams', from: 2010, to: T }),
+  q('winning_teams_2010s', 'medium', 'teams', 'team', 'Name a team that won a Grand Prix since 2010.', { t: 'winning_teams', from: 2010, to: T }),
   q('winning_teams_90s', 'hard', 'eras', 'team', 'Name a team that won a race in the 1990s.', { t: 'winning_teams', from: 1990, to: 1999 }),
+
+  // ── This season so far: the Autopilot refreshes these after every race ───────────────────
+  q('winners_now', 'easy', 'this season', 'driver', 'Name a driver who has won a race this season.', { t: 'season_winners', season: 'current' }),
+  q('podiums_now', 'easy', 'this season', 'driver', 'Name a driver who has finished on the podium this season.', { t: 'season_podiums', season: 'current' }),
+  q('poles_now', 'medium', 'this season', 'driver', 'Name a driver who has started a race from pole this season.', { t: 'season_poles', season: 'current' }),
+  q('calendar_now', 'easy', 'this season', 'circuit', 'Name a circuit on this season’s F1 calendar.', { t: 'calendar', season: 'current' }),
 
   // ── Seasons ───────────────────────────────────────────────────────────────────────────────
   q('winners_2025', 'easy', 'seasons', 'driver', 'Name a driver who won a race in 2025.', { t: 'season_winners', season: 2025 }),
@@ -133,7 +143,7 @@ export const SPECS: Spec[] = [
   q('williams_podiums_hybrid', 'medium', 'teams', 'driver', 'Name a driver who scored a podium for Williams since 2014.', { t: 'team_podiums', team: 'williams', from: 2014, to: T }),
   q('red_bull_drivers', 'medium', 'teams', 'driver', 'Name a driver who has raced for Red Bull Racing.', { t: 'team_drivers', team: 'red_bull', from: 2005, to: T }),
   q('mercedes_drivers', 'medium', 'teams', 'driver', 'Name a driver who raced for Mercedes since 2010.', { t: 'team_drivers', team: 'mercedes', from: 2010, to: T }),
-  q('ferrari_drivers_2000s', 'medium', 'teams', 'driver', 'Name a driver who raced for Ferrari between 2000 and 2025.', { t: 'team_drivers', team: 'ferrari', from: 2000, to: T }),
+  q('ferrari_drivers_2000s', 'medium', 'teams', 'driver', 'Name a driver who raced for Ferrari since 2000.', { t: 'team_drivers', team: 'ferrari', from: 2000, to: T }),
   q('mclaren_drivers_2010s', 'medium', 'teams', 'driver', 'Name a driver who raced for McLaren since 2010.', { t: 'team_drivers', team: 'mclaren', from: 2010, to: T }),
   q('haas_drivers', 'hard', 'teams', 'driver', 'Name a driver who has raced for Haas.', { t: 'team_drivers', team: 'haas', from: 2016, to: T }),
   q('alpine_drivers', 'medium', 'teams', 'driver', 'Name a driver who has raced for Alpine.', { t: 'team_drivers', team: 'alpine', from: 2021, to: T }),

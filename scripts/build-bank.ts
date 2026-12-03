@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BASE_ENTITIES } from '../src/outsideline/bank';
 import { SPECS } from '../src/outsideline/specs';
-import { computeRaw, fetchAllPages, matchEntity, norm, verifyQuestion } from '../supabase/functions/_shared/auto/verify';
+import { computeRaw, fetchAllPages, matchEntity, newEntity, norm, verifyQuestion } from '../supabase/functions/_shared/auto/verify';
 import type { BankQuestion, Entity } from '../supabase/functions/_shared/game/bankTypes';
 
 const CACHE = process.argv[2] ?? '.bank-cache';
@@ -48,7 +48,6 @@ const get = (p: string) => {
   return memo.get(p)! as Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 
-const slug = (s: string) => norm(s).replace(/ /g, '_').slice(0, 40);
 
 async function main() {
   // career numbers, for how famous (obvious) each driver and team is
@@ -75,26 +74,12 @@ async function main() {
   const fameTeam = (name: string) => Math.max(1, Math.min(10, Math.round(1 + 2.2 * Math.log10(1 + (teamWins.get(norm(name)) ?? 0)))));
 
   const entities: Entity[] = [...BASE_ENTITIES];
-  const ids = new Set(entities.map((e) => e.id));
-  const uniqueId = (base: string) => { let id = base; let k = 2; while (ids.has(id)) id = `${base}_${k++}`; ids.add(id); return id; };
   /** a database name → an entity, adding one if the bank doesn't know it yet */
   const entityFor = (kind: Entity['kind'], raw: string): Entity => {
     const hit = matchEntity(kind, raw, entities);
     if (hit) return hit;
-    let e: Entity;
-    if (kind === 'driver') e = { id: uniqueId(slug(raw)), kind, name: raw, fame: fameDriver(raw), aliases: [] };
-    else if (kind === 'team') {
-      const name = raw.replace(/ F1 Team$/i, '').replace(/-[A-Z][\w ]*$/, '').trim() || raw;
-      e = { id: uniqueId(slug(name)), kind, name, fame: fameTeam(raw), aliases: name === raw ? [] : [norm(raw)] };
-    } else {
-      const c = circuits.find((x) => x.circuitId === raw);
-      const name = c?.circuitName ?? raw;
-      // the town only (not the country: several countries have more than one circuit), and never a
-      // name another circuit already answers to
-      const taken = new Set(entities.filter((x) => x.kind === 'circuit').flatMap((x) => [norm(x.name), ...(x.aliases ?? []).map(norm)]));
-      const aliases = [c?.Location?.locality].filter(Boolean).map((x: string) => norm(x)).filter((a: string) => !taken.has(a));
-      e = { id: uniqueId(slug(raw)), kind, name, fame: 3, aliases, jolpica: raw };
-    }
+    const fame = kind === 'driver' ? fameDriver(raw) : kind === 'team' ? fameTeam(raw) : 3;
+    const e = newEntity(kind, raw, entities, fame, circuits.find((x) => x.circuitId === raw));
     entities.push(e);
     return e;
   };

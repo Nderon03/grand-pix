@@ -1,5 +1,5 @@
 import { ENTITIES, QUESTIONS } from '../bank';
-import { dueForCheck, lastCompleteSeason, matchEntity, verifyQuestion, type Get } from '../verify';
+import { computeRaw, dueForCheck, isLive, lastCompleteSeason, matchEntity, newEntity, verifyQuestion, yearOf, type Get } from '../verify';
 
 // A tiny slice of the history database, in Jolpica's shapes.
 const D = (givenName: string, familyName: string, nationality = 'British') => ({ givenName, familyName, nationality });
@@ -151,5 +151,58 @@ describe('new checks', () => {
     };
     expect((await computeRaw({ t: 'career', stat: 'wins', min: 2, to: 2025 }, get(data), 2025)).names).toEqual(['Ann A']);
     expect((await computeRaw({ t: 'career', stat: 'podiums', min: 3, noWin: true, to: 2025 }, get(data), 2025)).names).toEqual(['Bob B']);
+  });
+});
+
+describe('keeping the bank up to date by itself', () => {
+  const race = (season: number, round: number, givenName: string, familyName: string) => ({ season: String(season), round: String(round), Circuit: { circuitId: 'x' }, Results: [{ position: '1', Driver: { driverId: familyName.toLowerCase(), givenName, familyName }, Constructor: { constructorId: 'mclaren', name: 'McLaren' } }] });
+  const page = (rs: unknown[]) => ({ MRData: { RaceTable: { Races: rs } } });
+
+  it('"this season" means the season after the last complete one', async () => {
+    expect(yearOf('current', 2025)).toBe(2026);
+    expect(yearOf(2012, 2025)).toBe(2012);
+    expect(isLive({ t: 'season_winners', season: 'current' })).toBe(true);
+    expect(isLive({ t: 'season_winners', season: 2025 })).toBe(false);
+    const data = { '/2026/results/1.json': page([race(2026, 1, 'Lando', 'Norris'), race(2026, 2, 'George', 'Russell')]) };
+    const raw = await computeRaw({ t: 'season_winners', season: 'current' }, get(data), 2025);
+    expect(raw.names.sort()).toEqual(['George Russell', 'Lando Norris']);
+  });
+
+  it('a this-season question is re-checked daily, the rest weekly', () => {
+    const now = Date.parse('2026-12-03T12:00:00Z');
+    const at = (h: number) => new Date(now - h * 3_600_000).toISOString();
+    const rows = [
+      { key: 'live', active: true, verified_at: at(21), check: { t: 'season_winners', season: 'current' } },
+      { key: 'old', active: true, verified_at: at(21), check: { t: 'season_winners', season: 2012 } },
+    ];
+    expect(dueForCheck(rows, now).map((r) => r.key)).toEqual(['live']);
+  });
+
+  it('never asks for seasons that have not happened, however far a question runs', async () => {
+    const asked: string[] = [];
+    const spy: Get = async (p) => { asked.push(p); return {} as never; };
+    await computeRaw({ t: 'gp_winners', circuit: 'monaco', from: 2020, to: 9999, by: 'driver' }, spy, 2025);
+    await computeRaw({ t: 'team_drivers', team: 'ferrari', from: 2020, to: 9999 }, spy, 2025);
+    await computeRaw({ t: 'champions', from: 2020, to: 9999 }, spy, 2025);
+    const years = asked.map((p) => Number(p.match(/^\/(\d{4})\//)?.[1] ?? 0)).filter(Boolean);
+    expect(Math.max(...years)).toBe(2025);
+  });
+
+  it('new drivers, teams and circuits get a fresh id, tidy names and a town alias', () => {
+    const d = newEntity('driver', 'Arvid Lindblad', ENTITIES, 2);
+    expect(d).toMatchObject({ id: 'arvid_lindblad', kind: 'driver', name: 'Arvid Lindblad' });
+    expect(matchEntity('driver', 'Arvid Lindblad', [...ENTITIES, d])?.id).toBe('arvid_lindblad');
+    const t = newEntity('team', 'Cadillac F1 Team', ENTITIES, 2);
+    expect(t).toMatchObject({ name: 'Cadillac', aliases: ['cadillac f1 team'] });
+    const taken = newEntity('driver', 'Lando Norris', [...ENTITIES, { id: 'lando_norris', kind: 'driver', name: 'x', fame: 1 }], 2);
+    expect(taken.id).toBe('lando_norris_2');
+    const c = newEntity('circuit', 'newring', ENTITIES, 3, { circuitId: 'newring', circuitName: 'New Ring', Location: { locality: 'Newtown' } });
+    expect(c).toMatchObject({ name: 'New Ring', jolpica: 'newring', aliases: ['newtown'] });
+    expect(newEntity('circuit', 'x', ENTITIES, 3, { circuitName: 'X', Location: { locality: 'Monaco' } }).aliases).toEqual([]); // already a circuit's name
+  });
+
+  it('every bank question with a this-season check has a prompt without a year', () => {
+    for (const q of QUESTIONS.filter((x) => isLive(x.check))) expect(q.prompt).not.toMatch(/\b20\d\d\b/);
+    expect(QUESTIONS.filter((x) => isLive(x.check)).length).toBeGreaterThanOrEqual(4);
   });
 });

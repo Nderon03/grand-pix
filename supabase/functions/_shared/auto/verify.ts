@@ -6,7 +6,7 @@
  * `get(path)` fetches one Jolpica path with every page merged (see fetchAllPages); it's passed in
  * so this runs in the app's tests, a local script and the Autopilot alike.
  */
-import type { BankQuestion, Check, Entity, Team } from '../game/bankTypes.ts';
+import type { BankQuestion, Check, Entity, Season, Team } from '../game/bankTypes.ts';
 
 /** Same rules as norm() in src/outsideline/logic.ts and ol_norm() in the database. */
 export function norm(s: string): string {
@@ -80,7 +80,14 @@ async function winnersOver(get: Get, seasons: number[]) {
 }
 
 /** What the history database says, as raw names/ids (before matching to the bank's entities). */
+/** The year a check's season means: 'current' is the season after the last complete one. */
+export const yearOf = (season: Season, lastCompleteSeason: number) => (season === 'current' ? lastCompleteSeason + 1 : season);
+
+/** Is this a "this season so far" question, whose answers change after every race? */
+export const isLive = (check: unknown) => (check as { season?: unknown } | null)?.season === 'current';
+
 export async function computeRaw(check: Check, get: Get, lastCompleteSeason: number): Promise<{ kind: 'driver' | 'team' | 'circuit'; names: string[] }> {
+  const S = 'season' in check ? yearOf(check.season, lastCompleteSeason) : 0;
   switch (check.t) {
     case 'champions': {
       const titles = new Map<string, number>();
@@ -102,9 +109,9 @@ export async function computeRaw(check: Check, get: Get, lastCompleteSeason: num
       return { kind: 'team', names };
     }
     case 'season_winners':
-      return { kind: 'driver', names: (await winners(get, check.season)).map((w) => fullName(w.driver)) };
+      return { kind: 'driver', names: (await winners(get, S)).map((w) => fullName(w.driver)) };
     case 'gp_winners': {
-      const all = (await winnersOver(get, range(check.from, check.to))).filter((w) => w.circuit === check.circuit);
+      const all = (await winnersOver(get, range(check.from, Math.min(check.to, lastCompleteSeason)))).filter((w) => w.circuit === check.circuit);
       return check.by === 'driver' ? { kind: 'driver', names: all.map((w) => fullName(w.driver)) } : { kind: 'team', names: all.map((w) => String(w.constructor?.name ?? '')) };
     }
     case 'team_race_winners': {
@@ -116,13 +123,13 @@ export async function computeRaw(check: Check, get: Get, lastCompleteSeason: num
       return { kind: 'driver', names: all.filter((w) => w.driver?.nationality === check.nationality).map((w) => fullName(w.driver)) };
     }
     case 'driver_teams':
-      return { kind: 'team', names: races(await get(`/drivers/${check.driver}/results.json`)).filter((r) => check.to === undefined || Number(r.season) <= check.to).flatMap((r) => (r.Results ?? []).map((x: Json) => x.Constructor?.name)) };
+      return { kind: 'team', names: races(await get(`/drivers/${check.driver}/results.json`)).filter((r) => Number(r.season) <= Math.min(check.to ?? 9999, lastCompleteSeason)).flatMap((r) => (r.Results ?? []).map((x: Json) => x.Constructor?.name)) };
     case 'calendar':
-      return { kind: 'circuit', names: ((await get(`/${check.season}/circuits.json`))?.MRData?.CircuitTable?.Circuits ?? []).map((c: Json) => String(c.circuitId)) };
+      return { kind: 'circuit', names: ((await get(`/${S}/circuits.json`))?.MRData?.CircuitTable?.Circuits ?? []).map((c: Json) => String(c.circuitId)) };
     case 'season_podiums':
-      return { kind: 'driver', names: (await finishers(get, `/${check.season}`, [1, 2, 3])).map((x) => fullName(x.driver)) };
+      return { kind: 'driver', names: (await finishers(get, `/${S}`, [1, 2, 3])).map((x) => fullName(x.driver)) };
     case 'season_poles':
-      return { kind: 'driver', names: (await gridOnes(get, `/${check.season}`)).map((x) => fullName(x.driver)) };
+      return { kind: 'driver', names: (await gridOnes(get, `/${S}`)).map((x) => fullName(x.driver)) };
     case 'gp_podiums':
       return { kind: 'driver', names: (await finishers(get, `/circuits/${check.circuit}`, [1, 2, 3])).filter((x) => x.season >= check.from && x.season <= Math.min(check.to, lastCompleteSeason)).map((x) => fullName(x.driver)) };
     case 'gp_poles':
@@ -266,9 +273,10 @@ export function matchEntity(kind: Entity['kind'], raw: string, entities: Entity[
  */
 export function dueForCheck<T extends { check?: unknown; active?: boolean | null; verified_at?: string | null }>(rows: T[], now: number): T[] {
   const WEEK = 6 * 86_400_000;
+  const DAY = 20 * 3_600_000; // "this season so far" questions: after every race
   const rank = (q: T) => (!q.verified_at ? 0 : q.active === false ? 1 : 2);
   return rows
-    .filter((q) => q.check && (!q.verified_at || q.active === false || now - Date.parse(q.verified_at) > WEEK))
+    .filter((q) => q.check && (!q.verified_at || q.active === false || now - Date.parse(q.verified_at) > (isLive(q.check) ? DAY : WEEK)))
     .sort((a, b) => rank(a) - rank(b) || (a.verified_at ? Date.parse(a.verified_at) : 0) - (b.verified_at ? Date.parse(b.verified_at) : 0));
 }
 
@@ -283,6 +291,9 @@ export interface Verdict {
   unknown: string[];
   /** pending answers the database now has — the `pending` note can be removed */
   nowConfirmed: string[];
+  /** every answer the database gives, as bank ids (names it doesn't know are in `unknown`) */
+  computed: string[];
+  kind: Entity['kind'];
 }
 
 export async function verifyQuestion(q: BankQuestion, entities: Entity[], get: Get, lastCompleteSeason: number): Promise<Verdict> {
@@ -299,11 +310,32 @@ export async function verifyQuestion(q: BankQuestion, entities: Entity[], get: G
   const missing = [...computed].filter((id) => !curated.has(id) && !pending.has(id));
   const extra = [...curated].filter((id) => !computed.has(id));
   const nowConfirmed = [...pending].filter((id) => computed.has(id));
-  return { key: q.key, ok: !missing.length && !extra.length && !unknown.length && computed.size > 0, missing, extra, unknown, nowConfirmed };
+  return { key: q.key, ok: !missing.length && !extra.length && !unknown.length && computed.size > 0, missing, extra, unknown, nowConfirmed, computed: [...computed], kind: raw.kind };
 }
 
 /** The last season whose results are final: last year until this year's last race is a week old. */
 export function lastCompleteSeason(now: Date, thisSeasonFinalRaceEnd?: string | null): number {
   const y = now.getUTCFullYear();
   return thisSeasonFinalRaceEnd && now.getTime() > Date.parse(thisSeasonFinalRaceEnd) + 7 * 86_400_000 ? y : y - 1;
+}
+
+export const slug = (s: string) => norm(s).replace(/ /g, '_').slice(0, 40);
+
+/**
+ * A new bank entity for a name the history database gave (a new driver, team or circuit), with an
+ * id no other entity has. Teams lose " F1 Team" and engine suffixes ("Lotus-Climax" → "Lotus");
+ * circuits answer to their town too, unless another circuit already does.
+ */
+export function newEntity(kind: Entity['kind'], raw: string, entities: Entity[], fame: number, circuit?: Json): Entity {
+  const ids = new Set(entities.map((e) => e.id));
+  const uniqueId = (base: string) => { let id = base || kind; let k = 2; while (ids.has(id)) id = `${base}_${k++}`; return id; };
+  if (kind === 'driver') return { id: uniqueId(slug(raw)), kind, name: raw, fame, aliases: [] };
+  if (kind === 'team') {
+    const name = raw.replace(/ F1 Team$/i, '').replace(/-[A-Z][\w ]*$/, '').trim() || raw;
+    return { id: uniqueId(slug(name)), kind, name, fame, aliases: name === raw ? [] : [norm(raw)] };
+  }
+  const name = String(circuit?.circuitName ?? raw);
+  const taken = new Set(entities.filter((x) => x.kind === 'circuit').flatMap((x) => [norm(x.name), ...(x.aliases ?? []).map(norm)]));
+  const aliases = [circuit?.Location?.locality].filter(Boolean).map((x) => norm(String(x))).filter((a) => !taken.has(a));
+  return { id: uniqueId(slug(raw)), kind, name, fame, aliases, jolpica: raw };
 }

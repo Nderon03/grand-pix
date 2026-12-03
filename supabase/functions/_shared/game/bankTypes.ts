@@ -15,20 +15,23 @@ export interface Entity { id: string; kind: EntityKind; name: string; fame: numb
  */
 export type Team = string | string[];
 
+/** A season: a year, or 'current' — the season being raced now (kept up to date after every race). */
+export type Season = number | 'current';
+
 export type Check =
   | { t: 'champions'; nationality?: string; team?: Team; minTitles?: number; maxTitles?: number; from?: number; to?: number }
   | { t: 'constructor_champions'; from?: number; to?: number }
-  | { t: 'season_winners'; season: number }
+  | { t: 'season_winners'; season: Season }
   | { t: 'gp_winners'; circuit: string; from: number; to: number; by: 'driver' | 'team' }
   | { t: 'team_race_winners'; team: Team; from?: number; to?: number }
   | { t: 'nationality_winners'; nationality: string; to?: number }
   | { t: 'driver_teams'; driver: string; to?: number }
-  | { t: 'calendar'; season: number }
+  | { t: 'calendar'; season: Season }
   // ── added with the big bank ──
   /** finished on the podium in a season */
-  | { t: 'season_podiums'; season: number }
+  | { t: 'season_podiums'; season: Season }
   /** started a race of a season from pole (first on the grid) */
-  | { t: 'season_poles'; season: number }
+  | { t: 'season_poles'; season: Season }
   /** podium finishers at a circuit, between two years */
   | { t: 'gp_podiums'; circuit: string; from: number; to: number }
   /** started from pole at a circuit, between two years */
