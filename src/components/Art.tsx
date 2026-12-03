@@ -6,7 +6,7 @@
  */
 import React, { useId } from 'react';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import type { Look } from '@/lib/cosmetics';
+import { materialFor, type Look } from '@/lib/cosmetics';
 
 const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
@@ -16,6 +16,10 @@ const inkOn = (hex: string) => {
   const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
   return l > 0.6 ? '#0B0B0E' : '#FFFFFF';
 };
+/** a four-point glint, for sparkle on the best finishes */
+const glint = (cx: number, cy: number, r: number) => `M${cx} ${cy - r} L${cx + r * 0.22} ${cy - r * 0.22} L${cx + r} ${cy} L${cx + r * 0.22} ${cy + r * 0.22} L${cx} ${cy + r} L${cx - r * 0.22} ${cy + r * 0.22} L${cx - r} ${cy} L${cx - r * 0.22} ${cy - r * 0.22} Z`;
+/** text that reads on anything: light fill, dark outline */
+const OUTLINE = { stroke: '#000000', strokeOpacity: 0.75, strokeLinejoin: 'round' as const };
 const star = (cx: number, cy: number, r: number) =>
   Array.from({ length: 10 }, (_, i) => {
     const a = (Math.PI / 5) * i - Math.PI / 2;
@@ -104,18 +108,20 @@ const VISOR = 'M47 42 C59 35 84 35 95 44 C96.5 50 96.5 56 94.5 62 C81 65.5 60 65
 const BAND = 'M42 37 C57 28 84 28 94 37 L95 43 C84 34 59 34 47 42 Z';
 
 /** A side-on helmet in your livery and design. `backdrop` puts it on a round dark plate (for avatars). */
-export function Helmet({ name, look, size = 56, backdrop = true }: { name: string; look: Pick<Look, 'livery' | 'helmet'>; size?: number; backdrop?: boolean }) {
+export function Helmet({ name, look, size = 56, backdrop = true }: { name: string; look: Pick<Look, 'livery' | 'helmet'> & { level?: number }; size?: number; backdrop?: boolean }) {
   const id = useSvgId();
   const [a, b] = look.livery.colors;
   const acc = look.livery.accent;
+  const mat = materialFor(look.level ?? 1);
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={`${name}'s helmet`}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={`${name}'s helmet, ${mat.name} finish`}>
       <Defs>
         <RadialGradient id={`bd${id}`} cx="50%" cy="40%" r="65%"><Stop offset="0" stopColor="#2B2D38" /><Stop offset="1" stopColor="#0B0B0E" /></RadialGradient>
         <LinearGradient id={`sh${id}`} x1="0.1" y1="0" x2="0.6" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient>
         <RadialGradient id={`hl${id}`} cx="38%" cy="28%" r="45%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
         <LinearGradient id={`dk${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.45" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.55} /></LinearGradient>
-        <LinearGradient id={`vs${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#3A4150" /><Stop offset="0.5" stopColor="#0B0D12" /><Stop offset="1" stopColor="#1C2230" /></LinearGradient>
+        <LinearGradient id={`vs${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={mat.visor[0]} /><Stop offset="0.55" stopColor={mat.visor[1]} /><Stop offset="1" stopColor={mat.visor[2]} /></LinearGradient>
+        <LinearGradient id={`mt${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={mat.metal[0]} /><Stop offset="0.5" stopColor={mat.metal[1]} /><Stop offset="1" stopColor={mat.metal[2]} /></LinearGradient>
         <ClipPath id={`cl${id}`}><Path d={SHELL} /></ClipPath>
       </Defs>
       {backdrop ? <Circle cx={50} cy={50} r={50} fill={`url(#bd${id})`} /> : null}
@@ -130,16 +136,22 @@ export function Helmet({ name, look, size = 56, backdrop = true }: { name: strin
         <Rect x={0} y={0} width={100} height={100} fill={`url(#hl${id})`} />
       </G>
       <Path d={SHELL} stroke="#000" strokeOpacity={0.35} strokeWidth={1.2} fill="none" />
+      {/* the rim trim, in your level's metal */}
+      <Path d="M15 72 C17 81 26 87 38 87 L59 87 C70 87 79 85 85 80" stroke={`url(#mt${id})`} strokeWidth={2.6} fill="none" strokeLinecap="round" />
       {/* sponsor band, visor, reflection */}
       <Path d={BAND} fill={acc} />
-      <Path d={VISOR} fill={`url(#vs${id})`} stroke="#000" strokeOpacity={0.5} strokeWidth={1} />
+      <Path d={VISOR} fill={`url(#vs${id})`} stroke={`url(#mt${id})`} strokeWidth={1.4} />
       <Path d="M53 45 C64 41 80 41 91 46" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2.4} strokeLinecap="round" fill="none" />
       <Path d="M56 50 C64 48 72 48 78 49" stroke="#9FD4FF" strokeOpacity={0.25} strokeWidth={1.4} strokeLinecap="round" fill="none" />
       {/* rear spoiler, top vent, chin vent, and your initials on the back */}
       <Path d="M22 26 L40 17 L38 25 Z" fill="#0F1015" opacity={0.9} />
       <Rect x={46} y={16} width={11} height={3} rx={1.5} fill="#000" opacity={0.4} />
       {[0, 1, 2].map((i) => <Rect key={i} x={72 + i * 5} y={74} width={3} height={7} rx={1.2} fill="#000" opacity={0.45} />)}
-      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={30} y={64} fontSize={10} fontWeight="bold" fill={inkOn(a)} opacity={0.85} textAnchor="middle">{initials(name)}</SvgText>
+      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={30} y={64} fontSize={10.5} fontWeight="bold" fill="#FFFFFF" {...OUTLINE} strokeWidth={2.2} textAnchor="middle">{initials(name)}</SvgText>
+      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={30} y={64} fontSize={10.5} fontWeight="bold" fill="#FFFFFF" textAnchor="middle">{initials(name)}</SvgText>
+      {/* gems on the sponsor band, sparkle on the shell */}
+      {Array.from({ length: mat.gems }, (_, i) => <Circle key={i} cx={58 + i * 6} cy={35.6 - Math.sin((i / 6) * Math.PI) * 1.5} r={1.5} fill={mat.key === 'diamond' ? '#FFFFFF' : ['#FF5F7A', '#5FD4FF', '#7DFF9E'][i % 3]} stroke="#000" strokeOpacity={0.3} strokeWidth={0.4} />)}
+      {mat.sparkle ? [[30, 30, 4.5], [22, 50, 3], [40, 22, 2.5]].map(([x, y, r]) => <Path key={`${x}${y}`} d={glint(x, y, r)} fill="#FFFFFF" opacity={0.9} />) : null}
     </Svg>
   );
 }
@@ -152,6 +164,7 @@ export function Car({ look, width }: { look: Look; width: number }) {
   const id = useSvgId();
   const [a, b] = look.livery.colors;
   const acc = look.livery.accent;
+  const mat = materialFor(look.level ?? 1);
   return (
     <Svg width={width} height={width * 0.34} viewBox="0 0 250 85" accessibilityLabel="Car in your livery">
       <Defs>
@@ -159,6 +172,7 @@ export function Car({ look, width }: { look: Look; width: number }) {
         <LinearGradient id={`gl${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.4} /><Stop offset="0.35" stopColor="#FFFFFF" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.45} /></LinearGradient>
         <RadialGradient id={`ty${id}`} cx="45%" cy="40%" r="60%"><Stop offset="0" stopColor="#3A3B44" /><Stop offset="1" stopColor="#060608" /></RadialGradient>
         <ClipPath id={`cb${id}`}><Path d={BODY} /></ClipPath>
+        <LinearGradient id={`mt${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={mat.metal[0]} /><Stop offset="0.5" stopColor={mat.metal[1]} /><Stop offset="1" stopColor={mat.metal[2]} /></LinearGradient>
       </Defs>
       <Ellipse cx={130} cy={77} rx={118} ry={5} fill="#000" opacity={0.45} />
       {/* rear wing */}
@@ -179,17 +193,23 @@ export function Car({ look, width }: { look: Look; width: number }) {
       {/* the driver: a small helmet in your colours, under the halo */}
       <Circle cx={117} cy={25} r={7.5} fill={`url(#bd${id})`} stroke="#000" strokeOpacity={0.4} />
       <Path d="M114 24 C118 22 122 22 124.5 24 L124.5 27 C121 28 117 28 114 27 Z" fill="#0B0D12" />
-      <Path d="M100 24 C108 11 126 11 134 22" stroke="#1A1B21" strokeWidth={3.5} fill="none" strokeLinecap="round" />
+      <Path d="M100 24 C108 11 126 11 134 22" stroke={mat.key === 'brass' || mat.key === 'bronze' ? '#1A1B21' : `url(#mt${id})`} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+      {mat.sparkle ? [[70, 34, 3.5], [180, 44, 3], [124, 12, 2.5]].map(([x, y, r]) => <Path key={`${x}${y}`} d={glint(x, y, r)} fill="#FFFFFF" opacity={0.9} />) : null}
       {/* front wing and nose */}
       <Path d="M206 58 L247 58 L247 63 L200 63 Z" fill={b} />
       <Rect x={232} y={49} width={3} height={11} fill={acc} />
-      {look.number ? <SvgText fontFamily="Helvetica, Arial, sans-serif" x={160} y={52} fontSize={14} fontWeight="bold" fontStyle="italic" fill={acc} stroke="#000" strokeOpacity={0.35} strokeWidth={0.6} textAnchor="middle">{look.number}</SvgText> : null}
+      {look.number ? (
+        <G>
+          <SvgText fontFamily="Helvetica, Arial, sans-serif" x={160} y={52} fontSize={14} fontWeight="bold" fontStyle="italic" fill="#FFFFFF" {...OUTLINE} strokeWidth={2.4} textAnchor="middle">{look.number}</SvgText>
+          <SvgText fontFamily="Helvetica, Arial, sans-serif" x={160} y={52} fontSize={14} fontWeight="bold" fontStyle="italic" fill="#FFFFFF" textAnchor="middle">{look.number}</SvgText>
+        </G>
+      ) : null}
       {/* wheels */}
       {[52, 196].map((cx) => (
         <G key={cx}>
           <Circle cx={cx} cy={60} r={17} fill={`url(#ty${id})`} />
-          <Circle cx={cx} cy={60} r={10} fill="#2A2B33" stroke={acc} strokeWidth={1.8} />
-          <Circle cx={cx} cy={60} r={3} fill={acc} />
+          <Circle cx={cx} cy={60} r={10} fill="#2A2B33" stroke={`url(#mt${id})`} strokeWidth={2.6} />
+          <Circle cx={cx} cy={60} r={3.2} fill={`url(#mt${id})`} />
           <Path d={`M${cx - 12} ${52} A14 14 0 0 1 ${cx + 6} ${46}`} stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth={2} fill="none" />
         </G>
       ))}
@@ -204,10 +224,11 @@ export function Roundel({ look, label, size }: { look: Look; label: string; size
   const [a, b] = look.livery.colors;
   const acc = look.livery.accent;
   const text = look.number ? String(look.number) : label;
+  const mat = materialFor(look.level ?? 1);
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={look.number ? `Race number ${look.number}` : `${label} roundel`}>
       <Defs>
-        <LinearGradient id={`rim${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#FFFFFF" /><Stop offset="1" stopColor="#8A8E99" /></LinearGradient>
+        <LinearGradient id={`rim${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={mat.metal[0]} /><Stop offset="0.5" stopColor={mat.metal[1]} /><Stop offset="1" stopColor={mat.metal[2]} /></LinearGradient>
         <LinearGradient id={`face${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient>
         <RadialGradient id={`hl${id}`} cx="35%" cy="28%" r="55%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.45} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
         <ClipPath id={`cf${id}`}><Circle cx={50} cy={50} r={40} /></ClipPath>
@@ -221,8 +242,13 @@ export function Roundel({ look, label, size }: { look: Look; label: string; size
       </G>
       <Circle cx={50} cy={50} r={40} stroke="#000" strokeOpacity={0.35} strokeWidth={1.5} fill="none" />
       <Circle cx={50} cy={50} r={44} stroke={acc} strokeWidth={2.5} fill="none" />
-      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={51.5} y={text.length > 2 ? 62 : 66.5} fontSize={text.length > 2 ? 30 : 42} fontWeight="bold" fontStyle="italic" fill="#000" opacity={0.35} textAnchor="middle">{text}</SvgText>
-      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={50} y={text.length > 2 ? 60 : 64.5} fontSize={text.length > 2 ? 30 : 42} fontWeight="bold" fontStyle="italic" fill={inkOn(a) === '#FFFFFF' ? '#FFFFFF' : '#0B0B0E'} textAnchor="middle">{text}</SvgText>
+      {Array.from({ length: mat.gems * 2 }, (_, i) => {
+        const ang = (i / (mat.gems * 2)) * Math.PI * 2 - Math.PI / 2;
+        return <Circle key={i} cx={50 + Math.cos(ang) * 46} cy={50 + Math.sin(ang) * 46} r={1.8} fill={mat.key === 'diamond' ? '#FFFFFF' : ['#FF5F7A', '#5FD4FF', '#7DFF9E'][i % 3]} stroke="#000" strokeOpacity={0.3} strokeWidth={0.4} />;
+      })}
+      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={50} y={text.length > 2 ? 60 : 64.5} fontSize={text.length > 2 ? 30 : 42} fontWeight="bold" fontStyle="italic" fill="#FFFFFF" {...OUTLINE} strokeWidth={4} textAnchor="middle">{text}</SvgText>
+      <SvgText fontFamily="Helvetica, Arial, sans-serif" x={50} y={text.length > 2 ? 60 : 64.5} fontSize={text.length > 2 ? 30 : 42} fontWeight="bold" fontStyle="italic" fill="#FFFFFF" textAnchor="middle">{text}</SvgText>
+      {mat.sparkle ? <Path d={glint(30, 26, 5)} fill="#FFFFFF" opacity={0.95} /> : null}
     </Svg>
   );
 }

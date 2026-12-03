@@ -1,4 +1,5 @@
 import React from 'react';
+import { useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo } from '@/components/Logo';
@@ -8,6 +9,7 @@ type Icon = React.ComponentProps<typeof Ionicons>['name'];
 const icon = (on: Icon, off: Icon) => ({ color, focused, size }: { color: string; focused: boolean; size: number }) => <Ionicons name={focused ? on : off} color={color} size={size - 2} />;
 
 export default function TabsLayout() {
+  const narrow = useWindowDimensions().width < 360;
   return (
     <Tabs
       screenOptions={{
@@ -19,7 +21,8 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: '#07080B', borderTopColor: c.primary, borderTopWidth: 2, height: 62, paddingTop: 6 },
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.faint,
-        tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: 11, marginBottom: 6 },
+        // narrow phones: smaller labels so "Outside Line" fits
+        tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: narrow ? 9.5 : 11, marginBottom: 6 },
         sceneStyle: { backgroundColor: c.bg },
       }}
     >

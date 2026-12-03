@@ -111,6 +111,27 @@ export interface Look {
   art: CardArt; pattern: Pattern; effect: Effect; title: Title | null;
   /** best Crown Jewel tier (0–4): the Crown Jewel pattern's lights get better with it */
   eventTier: number;
+  /** the owner's level (1–10): the metal and finish of everything on the card get better with it */
+  level: number;
+}
+
+/**
+ * The finish your art gets from your level: metal for rims, bands, wheels and plates, the visor's
+ * tint, and gems and sparkle at the top. Nobody picks it — it's earned, so it shows how far you've come.
+ */
+export interface Material { key: string; name: string; metal: [string, string, string]; visor: [string, string, string]; gems: number; sparkle: boolean }
+export const MATERIALS: { from: number; m: Material }[] = [
+  { from: 1, m: { key: 'brass', name: 'Brass', metal: ['#E8C98E', '#B08A4E', '#5A421E'], visor: ['#3A4150', '#0B0D12', '#1C2230'], gems: 0, sparkle: false } },
+  { from: 3, m: { key: 'bronze', name: 'Bronze', metal: ['#F6C9A0', '#D2925A', '#6E3F17'], visor: ['#4A3A30', '#120C0A', '#2C2018'], gems: 0, sparkle: false } },
+  { from: 5, m: { key: 'silver', name: 'Silver', metal: ['#FFFFFF', '#C7CBD3', '#5F6470'], visor: ['#DDE6F2', '#5A6578', '#1A2030'], gems: 0, sparkle: false } },
+  { from: 7, m: { key: 'gold', name: 'Gold', metal: ['#FFF1B8', '#F2C14E', '#7A5208'], visor: ['#FFE08A', '#B8860B', '#3A2A05'], gems: 2, sparkle: false } },
+  { from: 9, m: { key: 'jewelled', name: 'Jewelled gold', metal: ['#FFF6D8', '#F5C451', '#8A5E0C'], visor: ['#C9A2FF', '#5B2FB0', '#160A33'], gems: 4, sparkle: true } },
+  { from: 10, m: { key: 'diamond', name: 'Diamond', metal: ['#FFFFFF', '#DCE9F7', '#7F95B5'], visor: ['#9FF0FF', '#6A5BFF', '#FF5FB8'], gems: 6, sparkle: true } },
+];
+export function materialFor(level: number): Material {
+  let m = MATERIALS[0].m;
+  for (const x of MATERIALS) if (level >= x.from) m = x.m;
+  return m;
 }
 
 /** Level items open with your level; Crown Jewel items with your best Crown Jewel finish. */
@@ -128,7 +149,7 @@ export function lookFor(choices: CardChoices | null | undefined, level: number, 
   const pattern = PATTERNS.find((x) => x.key === ch.card_pattern && isOpen(x, level, eventTier)) ?? PATTERNS[0];
   const effect = EFFECTS.find((x) => x.key === ch.card_effect && isOpen(x, level, eventTier)) ?? EFFECTS[0];
   const title = TITLES.find((x) => x.key === ch.card_title && titleEarned(x, level, badges, eventTier)) ?? null;
-  return { livery, helmet, number, tagline, favDriver: ch.fav_driver || null, art, pattern, effect, title, eventTier };
+  return { livery, helmet, number, tagline, favDriver: ch.fav_driver || null, art, pattern, effect, title, eventTier, level: Math.min(10, Math.max(1, level)) };
 }
 
 /** For the Garage: what's next to unlock, so there's always something to chase. */

@@ -33,7 +33,8 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const numberProblem = num && (!Number.isInteger(n) || n! < 1 || n! > 99) ? 'Pick 1–99' : null;
   const chosen: CardChoices = { ...draft, car_number: numberProblem ? null : n };
   // the preview shows exactly what you picked, locked or not
-  const look = { ...tryOnLook(chosen), eventTier: Math.max(1, eventTier) };
+  // tried-on picks show as chosen; the metal and finish are your real level's
+  const look = { ...tryOnLook(chosen), eventTier: Math.max(1, eventTier), level: info.level };
   const locked = lockedChoices(chosen, info.level, allBadges, eventTier);
   const toSave = keepUnlocked({ ...chosen, tagline: draft.tagline?.trim() || null }, saved, info.level, allBadges, eventTier);
   const norm = (x: CardChoices) => JSON.stringify(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v ?? null]).sort()));
@@ -246,13 +247,20 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
+/** how wide each tile is, so previews can size themselves to fit */
+const TileWidth = React.createContext(80);
+
+/** Tiles in columns; on narrow phones it drops columns so nothing is cramped (tiles stay ≥ 76px). */
 function Grid({ cols, children }: { cols: number; children: React.ReactNode }) {
   const [w, setW] = useState(0);
   const gap = space(2);
-  const tileW = w ? Math.floor((w - gap * (cols - 1)) / cols) : 0;
+  const fit = w ? Math.max(2, Math.min(cols, Math.floor((w + gap) / (76 + gap)))) : cols;
+  const tileW = w ? Math.floor((w - gap * (fit - 1)) / fit) : 0;
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-      {tileW ? React.Children.map(children, (ch) => <View style={{ width: tileW }}>{ch}</View>) : null}
+      <TileWidth.Provider value={tileW}>
+        {tileW ? React.Children.map(children, (ch) => <View style={{ width: tileW }}>{ch}</View>) : null}
+      </TileWidth.Provider>
     </View>
   );
 }
@@ -277,16 +285,17 @@ function Tile({ name, on, locked, why, event, onPress, height, children }: { nam
 
 /** Your chosen art (helmet / car / roundel) in a given look, sized for a tile. */
 function ArtPreview({ look, name, big }: { look: Look; name: string; big?: boolean }) {
+  const room = React.useContext(TileWidth) - space(3);
   const k = look.art.key;
-  if (k === 'car') return <Car look={look} width={big ? 104 : 74} />;
-  if (k === 'roundel') return <Roundel look={look} label={name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('')} size={big ? 64 : 48} />;
-  return <Helmet name={name} look={look} size={big ? 78 : 54} backdrop={false} />;
+  if (k === 'car') return <Car look={look} width={Math.min(big ? 104 : 74, room)} />;
+  if (k === 'roundel') return <Roundel look={look} label={name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('')} size={Math.min(big ? 64 : 48, room)} />;
+  return <Helmet name={name} look={look} size={Math.min(big ? 78 : 54, room)} backdrop={false} />;
 }
 
 /** A tiny card: your livery with a background and (moving) effect. */
 function MiniCard({ look }: { look: Look }) {
-  const w = 74;
-  const h = 46;
+  const w = Math.min(74, React.useContext(TileWidth) - space(3));
+  const h = Math.round(w * 0.62);
   return (
     <View style={{ width: w, height: h, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: look.livery.colors[1] }}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: h * 0.55, backgroundColor: look.livery.colors[0], opacity: 0.85 }} />

@@ -61,6 +61,42 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
   const ink = light ? '#0B0B0E' : '#FFFFFF';
   const soft = light ? 'rgba(11,11,14,0.7)' : 'rgba(255,255,255,0.75)';
   const frame = info.border === 'none' ? 'rgba(255,255,255,0.12)' : BORDER_COLOR[info.border];
+  // readable on any livery or pattern
+  const shadow = light ? { textShadowColor: 'rgba(255,255,255,0.55)', textShadowRadius: 6 } : { textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
+  // the car is wide: it gets its own row so your name keeps its space on any screen
+  const wide = look.art.key === 'car';
+  const pad = space(4);
+  const artW = wide ? 0 : look.art.key === 'roundel' ? Math.round(height * 0.38) : Math.round(height * 0.46);
+  const nameRoom = width - pad * 2 - (wide ? 0 : artW + space(3));
+  // the display font is wide: ~0.62em a letter in capitals. Long names get two lines rather than '…'
+  const oneLine = Math.min(30, width * 0.075, nameRoom / (Math.max(4, name.length) * 0.62));
+  const twoLines = oneLine < 17;
+  const nameSize = twoLines ? Math.max(15, Math.min(22, (nameRoom * 2) / (name.length * 0.62))) : oneLine;
+  const art = (
+    <View style={{ alignSelf: 'flex-start' }}>
+      {wide ? <Car look={look} width={Math.round(Math.min(width * 0.5, height * 1.05))} />
+        : look.art.key === 'roundel' ? <Roundel look={look} label={initials(name)} size={artW} />
+        : <Helmet name={name} look={look} size={artW} backdrop={false} />}
+      {streak >= 2 ? (
+        <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
+          <Ionicons name="flame" size={11} color="#fff" />
+          <Text style={{ fontFamily: font.mono, fontSize: 11, color: '#fff' }}>{streak}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+  const who = (
+    <View style={{ flex: wide ? undefined : 1, minWidth: 0 }}>
+      <Text style={{ fontFamily: font.displayHeavy, fontSize: nameSize, lineHeight: nameSize * 1.05, color: ink, textTransform: 'uppercase', ...shadow }} numberOfLines={twoLines ? 2 : 1}>{name}</Text>
+      <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: soft, ...shadow }} numberOfLines={1}>@{username}</Text>
+      {look.title ? (
+        <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: c.gold, backgroundColor: 'rgba(11,11,14,0.6)', paddingHorizontal: 6, paddingVertical: 1, transform: [{ skewX: '-12deg' }] }}>
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: c.gold }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
+        </View>
+      ) : null}
+      {look.tagline && !((wide || twoLines) && width < 380) ? <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: ink, marginTop: 4, fontStyle: 'italic', ...shadow }} numberOfLines={wide ? 1 : 2}>“{look.tagline}”</Text> : null}
+    </View>
+  );
   return (
     <View
       accessible
@@ -91,29 +127,17 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
           ) : null}
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-          <View>
-            {look.art.key === 'car' ? <Car look={look} width={Math.round(width * 0.46)} />
-              : look.art.key === 'roundel' ? <Roundel look={look} label={initials(name)} size={Math.round(height * 0.38)} />
-              : <Helmet name={name} look={look} size={Math.round(height * 0.46)} backdrop={false} />}
-            {streak >= 2 ? (
-              <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
-                <Ionicons name="flame" size={11} color="#fff" />
-                <Text style={{ fontFamily: font.mono, fontSize: 11, color: '#fff' }}>{streak}</Text>
-              </View>
-            ) : null}
+        {wide ? (
+          <View style={{ gap: space(1) }}>
+            {who}
+            {art}
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.displayHeavy, fontSize: Math.min(30, width * 0.075), color: ink, textTransform: 'uppercase' }} numberOfLines={1}>{name}</Text>
-            <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: soft }} numberOfLines={1}>@{username}</Text>
-            {look.title ? (
-              <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: c.gold, backgroundColor: 'rgba(11,11,14,0.55)', paddingHorizontal: 6, paddingVertical: 1, transform: [{ skewX: '-12deg' }] }}>
-                <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: c.gold }}>★ {look.title.name.toUpperCase()}</Text>
-              </View>
-            ) : null}
-            {look.tagline ? <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: ink, marginTop: 4, fontStyle: 'italic' }} numberOfLines={2}>“{look.tagline}”</Text> : null}
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+            {art}
+            {who}
           </View>
-        </View>
+        )}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(2) }}>
           <View style={{ flexDirection: 'row', gap: 6, flexShrink: 1 }}>
@@ -124,7 +148,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
             ))}
           </View>
           {favDriverName ? (
-            <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 0.6, color: soft, textTransform: 'uppercase', flexShrink: 1 }} numberOfLines={1}>Backs {favDriverName}</Text>
+            <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 0.6, color: soft, textTransform: 'uppercase', flexShrink: 1, textAlign: 'right', ...shadow }} numberOfLines={1}>Backs {favDriverName}</Text>
           ) : null}
         </View>
       </View>
