@@ -6,7 +6,7 @@
  * `get(path)` fetches one Jolpica path with every page merged (see fetchAllPages); it's passed in
  * so this runs in the app's tests, a local script and the Autopilot alike.
  */
-import type { BankQuestion, Check, Entity } from '../game/bankTypes.ts';
+import type { BankQuestion, Check, Entity, Team } from '../game/bankTypes.ts';
 
 /** Same rules as norm() in src/outsideline/logic.ts and ol_norm() in the database. */
 export function norm(s: string): string {
@@ -35,6 +35,13 @@ export async function fetchAllPages(base: string, path: string, fetchJson: (url:
   }
   return merged ?? {};
 }
+
+/** Is this constructor id one of the team's (including its engine variants: 'brabham-repco' is Brabham)? */
+export function isTeam(id: string | undefined, team: Team): boolean {
+  if (!id) return false;
+  return (Array.isArray(team) ? team : [team]).some((t) => id === t || id.startsWith(`${t}-`));
+}
+const teamIds = (team: Team) => (Array.isArray(team) ? team : [team]);
 
 const fullName = (d: Json) => `${d?.givenName ?? ''} ${d?.familyName ?? ''}`.trim();
 const races = (j: Json): Json[] => j?.MRData?.RaceTable?.Races ?? [];
@@ -77,14 +84,14 @@ export async function computeRaw(check: Check, get: Get, lastCompleteSeason: num
   switch (check.t) {
     case 'champions': {
       const titles = new Map<string, number>();
-      for (const y of range(FIRST_SEASON, lastCompleteSeason)) {
+      for (const y of range(check.from ?? FIRST_SEASON, Math.min(check.to ?? 9999, lastCompleteSeason))) {
         const p1 = await standingsP1(get, y, 'driver');
         if (!p1) continue;
         if (check.nationality && p1.Driver?.nationality !== check.nationality) continue;
-        if (check.team && !(p1.Constructors ?? []).some((c: Json) => c.constructorId === check.team)) continue;
+        if (check.team && !(p1.Constructors ?? []).some((c: Json) => isTeam(c.constructorId, check.team!))) continue;
         titles.set(fullName(p1.Driver), (titles.get(fullName(p1.Driver)) ?? 0) + 1);
       }
-      return { kind: 'driver', names: [...titles].filter(([, k]) => k >= (check.minTitles ?? 1)).map(([name]) => name) };
+      return { kind: 'driver', names: [...titles].filter(([, k]) => k >= (check.minTitles ?? 1) && k <= (check.maxTitles ?? 99)).map(([name]) => name) };
     }
     case 'constructor_champions': {
       const names: string[] = [];
@@ -102,7 +109,7 @@ export async function computeRaw(check: Check, get: Get, lastCompleteSeason: num
     }
     case 'team_race_winners': {
       const all = (await winnersOver(get, range(check.from ?? FIRST_SEASON, Math.min(check.to ?? 9999, lastCompleteSeason))));
-      return { kind: 'driver', names: all.filter((w) => w.constructor?.constructorId === check.team).map((w) => fullName(w.driver)) };
+      return { kind: 'driver', names: all.filter((w) => isTeam(w.constructor?.constructorId, check.team)).map((w) => fullName(w.driver)) };
     }
     case 'nationality_winners': {
       const all = (await winnersOver(get, range(FIRST_SEASON, Math.min(check.to ?? 9999, lastCompleteSeason))));
@@ -112,7 +119,120 @@ export async function computeRaw(check: Check, get: Get, lastCompleteSeason: num
       return { kind: 'team', names: races(await get(`/drivers/${check.driver}/results.json`)).filter((r) => check.to === undefined || Number(r.season) <= check.to).flatMap((r) => (r.Results ?? []).map((x: Json) => x.Constructor?.name)) };
     case 'calendar':
       return { kind: 'circuit', names: ((await get(`/${check.season}/circuits.json`))?.MRData?.CircuitTable?.Circuits ?? []).map((c: Json) => String(c.circuitId)) };
+    case 'season_podiums':
+      return { kind: 'driver', names: (await finishers(get, `/${check.season}`, [1, 2, 3])).map((x) => fullName(x.driver)) };
+    case 'season_poles':
+      return { kind: 'driver', names: (await gridOnes(get, `/${check.season}`)).map((x) => fullName(x.driver)) };
+    case 'gp_podiums':
+      return { kind: 'driver', names: (await finishers(get, `/circuits/${check.circuit}`, [1, 2, 3])).filter((x) => x.season >= check.from && x.season <= Math.min(check.to, lastCompleteSeason)).map((x) => fullName(x.driver)) };
+    case 'gp_poles':
+      return { kind: 'driver', names: (await gridOnes(get, `/circuits/${check.circuit}`)).filter((x) => x.season >= check.from && x.season <= Math.min(check.to, lastCompleteSeason)).map((x) => fullName(x.driver)) };
+    case 'team_podiums': {
+      const names: string[] = [];
+      for (const id of teamIds(check.team)) names.push(...(await finishers(get, `/constructors/${id}`, [1, 2, 3])).filter((x) => x.season >= (check.from ?? FIRST_SEASON) && x.season <= Math.min(check.to, lastCompleteSeason)).map((x) => fullName(x.driver)));
+      return { kind: 'driver', names };
+    }
+    case 'team_drivers': {
+      const names: string[] = [];
+      for (const y of range(check.from, Math.min(check.to, lastCompleteSeason))) names.push(...(await raceDrivers(get, y, check.team)).map(fullName));
+      return { kind: 'driver', names };
+    }
+    case 'teammates': {
+      const mine = races(await get(`/drivers/${check.driver}/results.json`)).filter((r) => Number(r.season) <= Math.min(check.to, lastCompleteSeason));
+      const stints = new Set(mine.flatMap((r) => (r.Results ?? []).map((x: Json) => `${r.season}|${x.Constructor?.constructorId}`)));
+      const names: string[] = [];
+      for (const st of [...stints].sort()) {
+        const [y, team] = st.split('|');
+        names.push(...(await raceDrivers(get, Number(y), team)).filter((d) => d.driverId !== check.driver).map(fullName));
+      }
+      return { kind: 'driver', names };
+    }
+    case 'both_teams': {
+      // the team lists include practice-only drivers, so each candidate must have RACED for both
+      const driversFor = async (t: Team) => (await Promise.all(teamIds(t).map((id) => get(`/constructors/${id}/drivers.json`)))).flatMap(driversOf);
+      const [a, b] = await Promise.all(check.teams.map(driversFor));
+      const inB = new Set(b.map((d) => d.driverId));
+      const raced = async (driver: string, t: Team) => {
+        for (const id of teamIds(t)) if (races(await get(`/drivers/${driver}/constructors/${id}/results.json`)).length) return true;
+        return false;
+      };
+      const names: string[] = [];
+      for (const d of new Map(a.filter((d) => inB.has(d.driverId)).map((d) => [d.driverId, d])).values()) {
+        if ((await raced(d.driverId, check.teams[0])) && (await raced(d.driverId, check.teams[1]))) names.push(fullName(d));
+      }
+      return { kind: 'driver', names };
+    }
+    case 'career': {
+      const rows = check.stat === 'poles' ? await gridOnes(get, '') : await finishers(get, '', check.stat === 'wins' ? [1] : [1, 2, 3]);
+      const count = new Map<string, { driver: Json; n: number }>();
+      for (const x of rows) {
+        if (x.season > Math.min(check.to, lastCompleteSeason)) continue;
+        if (check.nationality && x.driver?.nationality !== check.nationality) continue;
+        const k = String(x.driver?.driverId);
+        count.set(k, { driver: x.driver, n: (count.get(k)?.n ?? 0) + 1 });
+      }
+      let champs = new Set<string>();
+      if (check.noTitle) {
+        for (const y of range(FIRST_SEASON, Math.min(check.to, lastCompleteSeason))) {
+          const p1 = await standingsP1(get, y, 'driver');
+          if (p1) champs.add(String(p1.Driver?.driverId));
+        }
+      } else champs = new Set();
+      let winners = new Set<string>();
+      if (check.noWin) winners = new Set((await finishers(get, '', [1])).filter((x) => x.season <= Math.min(check.to, lastCompleteSeason)).map((x) => String(x.driver?.driverId)));
+      return { kind: 'driver', names: [...count.values()].filter((c) => c.n >= check.min && (check.max === undefined || c.n <= check.max) && !champs.has(String(c.driver?.driverId)) && !winners.has(String(c.driver?.driverId))).map((c) => fullName(c.driver)) };
+    }
+    case 'first_win': {
+      const wins = (await finishers(get, '', [1])).filter((x) => x.season <= Math.min(check.to, lastCompleteSeason));
+      const first = new Map<string, { driver: Json; season: number }>();
+      for (const x of wins.sort((p, q) => p.season - q.season || p.round - q.round)) if (!first.has(String(x.driver?.driverId))) first.set(String(x.driver?.driverId), x);
+      return { kind: 'driver', names: [...first.values()].filter((x) => x.season >= check.from).map((x) => fullName(x.driver)) };
+    }
+    case 'runner_up': {
+      const names: string[] = [];
+      for (const y of range(check.from, Math.min(check.to, lastCompleteSeason))) {
+        const j = await get(`/${y}/driverStandings.json`);
+        const rows: Json[] = j?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings ?? [];
+        const p2 = rows.find((r) => String(r.position) === '2');
+        if (p2) names.push(fullName(p2.Driver));
+      }
+      return { kind: 'driver', names };
+    }
+    case 'winning_teams':
+      return { kind: 'team', names: (await finishers(get, '', [1])).filter((x) => x.season >= check.from && x.season <= Math.min(check.to, lastCompleteSeason)).map((x) => String(x.constructor?.name ?? '')) };
   }
+}
+
+const driversOf = (j: Json): Json[] => j?.MRData?.DriverTable?.Drivers ?? [];
+
+/**
+ * Who RACED for a team in a season (from race results). The database's team driver lists also hold
+ * practice-only drivers (young drivers in Friday practice), who were never anyone's teammate.
+ */
+async function raceDrivers(get: Get, season: number, team: string): Promise<Json[]> {
+  const out = new Map<string, Json>();
+  for (const r of races(await get(`/${season}/constructors/${team}/results.json`))) for (const x of r.Results ?? []) out.set(String(x.Driver?.driverId), x.Driver);
+  return [...out.values()];
+}
+
+/** Everyone who finished in these positions, from one list (`prefix` '' = all time, '/2025', '/circuits/monaco', '/constructors/ferrari'). */
+async function finishers(get: Get, prefix: string, positions: number[]) {
+  const out: { season: number; round: number; driver: Json; constructor: Json }[] = [];
+  for (const p of positions) {
+    for (const r of races(await get(`${prefix}/results/${p}.json`))) {
+      for (const x of r.Results ?? []) if (String(x.position) === String(p)) out.push({ season: Number(r.season), round: Number(r.round), driver: x.Driver, constructor: x.Constructor });
+    }
+  }
+  return out;
+}
+
+/** Everyone who started from pole (first on the grid). */
+async function gridOnes(get: Get, prefix: string) {
+  const out: { season: number; round: number; driver: Json }[] = [];
+  for (const r of races(await get(`${prefix}/grid/1/results.json`))) {
+    for (const x of r.Results ?? []) if (String(x.grid) === '1') out.push({ season: Number(r.season), round: Number(r.round), driver: x.Driver });
+  }
+  return out;
 }
 
 /** A name from the database → one of the bank's entities (or null). */

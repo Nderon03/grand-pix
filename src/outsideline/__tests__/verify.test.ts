@@ -104,3 +104,52 @@ describe('which questions get checked', () => {
   });
 });
 
+
+describe('new checks', () => {
+  const { computeRaw, isTeam } = require('../verify');
+  const D2 = (driverId: string, givenName: string, familyName: string) => ({ driverId, givenName, familyName, nationality: 'British' });
+  const race = (season: number, round: number, results: unknown[]) => ({ season: String(season), round: String(round), Results: results });
+
+  it('a team includes its engine variants, but not a different team that shares a word', () => {
+    expect(isTeam('brabham-repco', 'brabham')).toBe(true);
+    expect(isTeam('lotus-climax', ['team_lotus', 'lotus'])).toBe(true);
+    expect(isTeam('lotus_f1', ['team_lotus', 'lotus'])).toBe(false);
+    expect(isTeam('cooper-ferrari', 'ferrari')).toBe(false);
+  });
+
+  it('teammates are drivers who RACED for the team that season (practice-only drivers never count)', async () => {
+    const data: Record<string, unknown> = {
+      '/drivers/hamilton/results.json': { MRData: { RaceTable: { Races: [race(2025, 1, [{ Constructor: { constructorId: 'ferrari' }, Driver: D2('hamilton', 'Lewis', 'Hamilton') }])] } } },
+      '/2025/constructors/ferrari/results.json': { MRData: { RaceTable: { Races: [race(2025, 1, [{ Driver: D2('hamilton', 'Lewis', 'Hamilton') }, { Driver: D2('leclerc', 'Charles', 'Leclerc') }])] } } },
+      // the database's driver list for the team also has a practice-only driver
+      '/2025/constructors/ferrari/drivers.json': { MRData: { DriverTable: { Drivers: [D2('hamilton', 'Lewis', 'Hamilton'), D2('leclerc', 'Charles', 'Leclerc'), D2('fuoco', 'Antonio', 'Fuoco')] } } },
+    };
+    const r = await computeRaw({ t: 'teammates', driver: 'hamilton', to: 2025 }, get(data), 2025);
+    expect(r.names).toEqual(['Charles Leclerc']);
+  });
+
+  it('raced for both teams: needs a race for each, not just a place on the list', async () => {
+    const data: Record<string, unknown> = {
+      '/constructors/ferrari/drivers.json': { MRData: { DriverTable: { Drivers: [D2('alonso', 'Fernando', 'Alonso'), D2('tester', 'Test', 'Driver')] } } },
+      '/constructors/mclaren/drivers.json': { MRData: { DriverTable: { Drivers: [D2('alonso', 'Fernando', 'Alonso'), D2('tester', 'Test', 'Driver')] } } },
+      '/drivers/alonso/constructors/ferrari/results.json': { MRData: { RaceTable: { Races: [race(2010, 1, [])] } } },
+      '/drivers/alonso/constructors/mclaren/results.json': { MRData: { RaceTable: { Races: [race(2007, 1, [])] } } },
+      '/drivers/tester/constructors/ferrari/results.json': { MRData: { RaceTable: { Races: [] } } },
+      '/drivers/tester/constructors/mclaren/results.json': { MRData: { RaceTable: { Races: [race(2020, 1, [])] } } },
+    };
+    const r = await computeRaw({ t: 'both_teams', teams: ['ferrari', 'mclaren'] }, get(data), 2025);
+    expect(r.names).toEqual(['Fernando Alonso']);
+  });
+
+  it('career totals respect the season cap and the never-won / never-champion filters', async () => {
+    const win = (season: number, id: string, first: string, last: string) => race(season, 1, [{ position: '1', Driver: D2(id, first, last), Constructor: { constructorId: 'x', name: 'X' } }]);
+    const pod = (season: number, p: number, id: string, first: string, last: string) => race(season, p, [{ position: String(p), Driver: D2(id, first, last), Constructor: { constructorId: 'x', name: 'X' } }]);
+    const data: Record<string, unknown> = {
+      '/results/1.json': { MRData: { RaceTable: { Races: [win(2020, 'a', 'Ann', 'A'), win(2021, 'a', 'Ann', 'A'), win(2026, 'b', 'Bob', 'B')] } } },
+      '/results/2.json': { MRData: { RaceTable: { Races: [pod(2020, 2, 'b', 'Bob', 'B'), pod(2021, 2, 'b', 'Bob', 'B')] } } },
+      '/results/3.json': { MRData: { RaceTable: { Races: [pod(2022, 3, 'b', 'Bob', 'B')] } } },
+    };
+    expect((await computeRaw({ t: 'career', stat: 'wins', min: 2, to: 2025 }, get(data), 2025)).names).toEqual(['Ann A']);
+    expect((await computeRaw({ t: 'career', stat: 'podiums', min: 3, noWin: true, to: 2025 }, get(data), 2025)).names).toEqual(['Bob B']);
+  });
+});

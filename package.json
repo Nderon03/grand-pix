@@ -21,7 +21,8 @@
     "functions:deploy": "npx supabase functions deploy grand-pix-autopilot --no-verify-jwt",
     "check:sources": "tsx scripts/check-sources.ts",
     "bank:verify": "tsx scripts/verify-bank.ts",
-    "setup:sql": "tsx scripts/setup-sql.ts"
+    "setup:sql": "tsx scripts/setup-sql.ts",
+    "bank:build": "tsx scripts/build-bank.ts"
   },
   "dependencies": {
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",

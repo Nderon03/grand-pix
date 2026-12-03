@@ -19,14 +19,14 @@ for (const e of ENTITIES) {
   on conflict (id) do update set kind = excluded.kind, name = excluded.name, aliases = excluded.aliases, fame = excluded.fame, jolpica = excluded.jolpica;`);
 }
 for (const q of QUESTIONS) {
-  // new questions start out of rotation; any change to the answers takes it out again until re-checked
-  lines.push(`insert into grandpix.ol_questions (key, difficulty, category, kind, prompt, answers, "check", pending, active) values (${lit(q.key)}, ${lit(q.difficulty)}, ${lit(q.category)}, ${lit(q.kind)}, ${lit(q.prompt)}, ${arr(q.answers)}, ${lit(JSON.stringify(q.check))}::jsonb, ${arr(q.pending ?? [])}, false)
+  // every answer was just worked out by build-bank.ts with the Autopilot's own checker, against the same
+  // history database, and re-checked: so the question goes straight into rotation, marked as checked now
+  lines.push(`insert into grandpix.ol_questions (key, difficulty, category, kind, prompt, answers, "check", pending, active, verified_at, verify_note) values (${lit(q.key)}, ${lit(q.difficulty)}, ${lit(q.category)}, ${lit(q.kind)}, ${lit(q.prompt)}, ${arr(q.answers)}, ${lit(JSON.stringify(q.check))}::jsonb, ${arr(q.pending ?? [])}, true, now(), null)
   on conflict (key) do update set difficulty = excluded.difficulty, category = excluded.category, kind = excluded.kind, prompt = excluded.prompt,
-    "check" = excluded."check", pending = excluded.pending,
-    active = case when grandpix.ol_questions.answers = excluded.answers then grandpix.ol_questions.active else false end,
-    verify_note = case when grandpix.ol_questions.answers = excluded.answers then grandpix.ol_questions.verify_note else 'Answers changed - waiting for the check' end,
-    answers = excluded.answers;`);
+    "check" = excluded."check", pending = excluded.pending, answers = excluded.answers, active = true, verified_at = now(), verify_note = null;`);
 }
+// questions no longer in the bank (replaced by better ones) leave the rotation; past days keep them
+lines.push(`update grandpix.ol_questions set active = false, verify_note = 'Retired from the bank' where key not in (${QUESTIONS.map((q) => lit(q.key)).join(', ')});`);
 lines.push('commit;', '');
 writeFileSync('supabase/outside_line_bank.sql', lines.join('\n'));
 console.log(`outside_line_bank.sql: ${ENTITIES.length} entities, ${QUESTIONS.length} questions`);

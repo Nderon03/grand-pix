@@ -91,3 +91,11 @@ describe('the bank file', () => {
     expect(e.name).toBe('Kimi Räikkönen');
   });
 });
+
+describe('the big bank', () => {
+  it('has 100+ questions in rotation, each with three or more answers', async () => {
+    const { rows: [n] } = await sql(`select count(*)::int as n, min(cardinality(answers))::int as fewest from ol_questions where active`);
+    expect(n.n).toBeGreaterThanOrEqual(100);
+    expect(n.fewest).toBeGreaterThanOrEqual(3);
+  });
+});
