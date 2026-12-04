@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
 import { CollectionButton } from '@/components/Collection';
+import { HowItWorksButton } from '@/components/Intro';
 import { collectionFor } from '@/lib/collection';
 import { DriverCard } from '@/components/DriverCard';
 import { useEventTierState, useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
@@ -75,6 +76,7 @@ export default function Me() {
         <CareerTrack info={info} />
         <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/driver/${userId}`)} />
         <CollectionButton groups={() => collectionFor(info.level, badges, occasions, tier)} />
+        <HowItWorksButton />
       </Card>
 
       <RecapButton />
