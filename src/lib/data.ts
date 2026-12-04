@@ -7,6 +7,7 @@ import { standings, type SeasonScoreRow } from './standings';
 import { levelFor, totalXp } from './progress';
 import { streakFor } from './social';
 import { eventTier, isCrownJewel } from './events';
+import { occasionsFor } from './occasions';
 import { useAuth } from '@/providers/AuthProvider';
 
 // ── Seasons and weekends ──────────────────────────────────────────────────────────────────────
@@ -294,15 +295,19 @@ export function useCrownJewelRows() {
     queryFn: () => q<ScoreRow[]>(supabase.from('scores').select('session_id, weekend_id, group_id, user_id, points, correct, bold_correct, exact_podiums, first_pick_at, breakdown').is('group_id', null).in('weekend_id', ids)),
   });
   const safe = useSpoilerSafe(rows.data);
-  return { rows: safe, ready: weekends.isSuccess && (ids.length === 0 || rows.isSuccess) };
+  const names = useMemo(() => new Map((weekends.data ?? []).map((w) => [w.id, w.name])), [weekends.data]);
+  return { rows: safe, names, ready: weekends.isSuccess && (ids.length === 0 || rows.isSuccess) };
 }
 
 /** Someone's best Crown Jewel tier (0–4), and whether it's finished loading. */
-export function useEventTierState(userId: string | undefined): { tier: number; ready: boolean } {
-  const { rows, ready } = useCrownJewelRows();
+export function useEventTierState(userId: string | undefined): { tier: number; occasions: { key: string; tier: string }[]; ready: boolean } {
+  const { rows, names, ready } = useCrownJewelRows();
   const tier = useMemo(() => (userId ? eventTier(userId, rows.map((r) => ({ event: r.weekend_id, user_id: r.user_id, points: r.points }))) : 0), [userId, rows]);
-  return { tier, ready };
+  // limited items: Monaco and the finale are Crown Jewels, so their rows are already here
+  const occasions = useMemo(() => (userId ? occasionsFor(userId, rows.map((r) => ({ event: r.weekend_id, user_id: r.user_id })), names) : []), [userId, rows, names]);
+  return { tier, occasions, ready };
 }
+export const useOccasions = (userId: string | undefined) => useEventTierState(userId).occasions;
 export const useEventTier = (userId: string | undefined) => useEventTierState(userId).tier;
 
 // ── Season picks ──────────────────────────────────────────────────────────────────────────────

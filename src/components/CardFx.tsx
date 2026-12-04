@@ -124,6 +124,35 @@ export function CardPattern({ look, width, height }: { look: Look; width: number
 
       {k === 'crown' ? <CrownJewel width={width} height={height} tier={look.eventTier} /> : null}
 
+      {k === 'finale' ? (
+        <G>
+          {/* the season finale at twilight: a dusk sky, the hotel's lit lattice, the track lights coming on */}
+          <Defs>
+            <LinearGradient id={`dusk${id}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#1E1B4B" stopOpacity={0.75} />
+              <Stop offset="0.55" stopColor="#7C3AED" stopOpacity={0.35} />
+              <Stop offset="1" stopColor="#F97316" stopOpacity={0.45} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={width} height={height} fill={`url(#dusk${id})`} />
+          {Array.from({ length: 24 }, (_, i) => <Circle key={`st${i}`} cx={rand(i, 121) * width} cy={rand(i, 122) * height * 0.4} r={0.5 + rand(i, 123)} fill="#FFFFFF" opacity={0.5} />)}
+          <Path d={`M${width * 0.38} ${height * 0.62} Q${width * 0.6} ${height * 0.18} ${width * 0.98} ${height * 0.5}`} stroke="#E0E7FF" strokeWidth={1.2} fill="none" opacity={0.45} />
+          {Array.from({ length: 9 }, (_, i) => {
+            const t = i / 8;
+            const x = width * (0.38 + t * 0.6);
+            const y = height * (0.62 - Math.sin(t * Math.PI) * 0.3 - t * 0.04);
+            return <Path key={`h${i}`} d={`M${x} ${y} L${x + width * 0.03} ${height * 0.72}`} stroke={i % 2 ? '#A5F3FC' : '#F0ABFC'} strokeWidth={1} opacity={0.5} />;
+          })}
+          <Path d={`M0 ${height * 0.86} C${width * 0.3} ${height * 0.74} ${width * 0.6} ${height * 0.98} ${width} ${height * 0.8}`} stroke="#0B0B0E" strokeWidth={9} fill="none" opacity={0.45} />
+          {Array.from({ length: 18 }, (_, i) => {
+            const t = i / 17;
+            const x = t * width;
+            const y = height * (0.86 - 0.12 * Math.sin(t * Math.PI * 1.1)) - 6;
+            return <Circle key={`l${i}`} cx={x} cy={y} r={1.6} fill="#FDE68A" opacity={0.85} />;
+          })}
+        </G>
+      ) : null}
+
       {/* a soft vignette so text always reads */}
       <Rect x={0} y={height * 0.55} width={width} height={height * 0.45} fill={b} opacity={0.18} />
     </Svg>

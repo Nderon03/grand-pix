@@ -34,11 +34,12 @@ export function UnlockMoment() {
   useEffect(() => {
     if (!ready || checked.current) return;
     checked.current = true;
-    const badges = badgesFor(career.rows);
+    const badges = [...badgesFor(career.rows), ...event.occasions];
     const now: Snapshot = {
       level: career.info.level,
       eventTier: event.tier,
       titles: TITLES.filter((t) => titleEarned(t, career.info.level, badges, event.tier)).map((t) => t.key),
+      occasions: event.occasions.map((o) => o.key),
     };
     AsyncStorage.getItem(KEY(userId!))
       .then((raw) => {
@@ -57,11 +58,11 @@ export function UnlockMoment() {
   };
 
   if (!news || !profile) return null;
-  return <Reveal news={news.news} level={career.info} eventTier={event.tier} rows={career.rows} streak={career.streak.current} onClose={close} />;
+  return <Reveal news={news.news} level={career.info} eventTier={event.tier} occasions={event.occasions} rows={career.rows} streak={career.streak.current} onClose={close} />;
 }
 
-function Reveal({ news, level, eventTier, rows, streak, onClose }: {
-  news: UnlockNews; level: ReturnType<typeof useCareer>['info']; eventTier: number; rows: ReturnType<typeof useCareer>['rows']; streak: number;
+function Reveal({ news, level, eventTier, occasions, rows, streak, onClose }: {
+  news: UnlockNews; level: ReturnType<typeof useCareer>['info']; eventTier: number; occasions: { key: string; tier: string }[]; rows: ReturnType<typeof useCareer>['rows']; streak: number;
   onClose: (go?: boolean) => void;
 }) {
   const { profile } = useAuth();
@@ -70,15 +71,15 @@ function Reveal({ news, level, eventTier, rows, streak, onClose }: {
   useEffect(() => {
     Animated.spring(pop, { toValue: 1, friction: 6, tension: 60, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [pop]);
-  const badges = badgesFor(rows);
+  const badges = [...badgesFor(rows), ...occasions];
   // your card, wearing the best of what's new
   const look = lookFor({ ...profile, ...showcaseChoice(news.items) }, level.level, badges, eventTier);
   const cardW = Math.min(480, width - space(8));
   // a new frame tier gets its own moment: the old frame breaks and the new one slams on
   const was = tierFor(news.from), tier = tierFor(level.level, level.legendLaps);
   const tierUp = news.levelUp && was !== tier ? was : undefined;
-  const headline = news.levelUp ? `LEVEL ${level.level}` : news.eventUp ? 'CROWN JEWEL REWARD' : 'NEW TITLE';
-  const sub = news.levelUp ? (tierUp ? `${level.title} · ${TIER_NAME[tier]} frame` : level.title) : news.eventUp ? EVENT_TIERS[eventTier] : 'Earned with a badge';
+  const headline = news.levelUp ? `LEVEL ${level.level}` : news.eventUp ? 'CROWN JEWEL REWARD' : news.occasion ? 'LIMITED EDITION' : 'NEW TITLE';
+  const sub = news.levelUp ? (tierUp ? `${level.title} · ${TIER_NAME[tier]} frame` : level.title) : news.eventUp ? EVENT_TIERS[eventTier] : news.occasion ? `Only for those who played ${news.occasion}` : 'Earned with a badge';
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => onClose()}>
       <View style={{ flex: 1, backgroundColor: '#07080B', alignItems: 'center', justifyContent: 'center', padding: space(4) }}>

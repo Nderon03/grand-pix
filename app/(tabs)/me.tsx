@@ -3,7 +3,7 @@ import { Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEventTier, useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
+import { useEventTierState, useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
 import { streakFor } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
@@ -40,7 +40,7 @@ export default function Me() {
   const badges = badgesFor(rows);
   const info = levelFor(totalXp(rows));
   const streak = streakFor(rows, useSettledWeekends());
-  const tier = useEventTier(userId ?? undefined);
+  const { tier, occasions } = useEventTierState(userId ?? undefined);
   const showcase = profile?.showcase ?? [];
   const toggleShow = (key: string) => {
     const next = showcase.includes(key) ? showcase.filter((k) => k !== key) : [...showcase, key].slice(-3);
@@ -62,7 +62,7 @@ export default function Me() {
   return (
     <Screen>
       <Row gap={3}>
-        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} look={lookFor(profile, info.level)} />
+        <LevelAvatar name={profile.display_name} info={info} streak={streak.current} size={56} look={lookFor(profile, info.level, [...badges, ...occasions], tier)} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 28, color: c.text }} numberOfLines={1}>{profile.display_name}</Text>
           <P muted>@{profile.username}</P>
@@ -86,6 +86,7 @@ export default function Me() {
           badges={showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is (typeof badges)[number] => !!b && !!b.tier)}
           allBadges={badges}
           eventTier={tier}
+          occasions={occasions}
           saved={{ livery: profile.livery, helmet: profile.helmet, car_number: profile.car_number, tagline: profile.tagline, fav_driver: profile.fav_driver, card_art: profile.card_art ?? null, card_pattern: profile.card_pattern ?? null, card_effect: profile.card_effect ?? null, card_title: profile.card_title ?? null }}
           onSave={async (choices) => {
             await q(supabase.from('profiles').update(choices).eq('id', userId!));

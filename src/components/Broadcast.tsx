@@ -12,6 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Label, Mono, P, Row, Strong } from './ui';
+import { peek } from './CardPeek';
 import type { LeaderRow } from '@/lib/types';
 import { c, driverCode, font, radius, space, teamColor } from '@/theme/tokens';
 
@@ -128,7 +129,7 @@ export function TimingTower({ rows, me, limit = 25, sub }: { rows: LeaderRow[]; 
         const code = (r.username || r.display_name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase().padEnd(3, 'X');
         return (
           // tap a row: that driver's profile (level, badges, head to head)
-          <Pressable key={r.user_id} accessibilityRole="link" accessibilityLabel={`${r.display_name}, P${pos}, ${r.points} points. Open profile`} onPress={() => router.push(`/driver/${r.user_id}`)}
+          <Pressable key={r.user_id} accessibilityRole="link" accessibilityLabel={`${r.display_name}, P${pos}, ${r.points} points. Open profile`} onPress={() => peek(r.user_id)}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 44, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: pressed ? c.surfaceAlt : mine ? 'rgba(232,65,44,0.14)' : 'transparent' })}>
             <View style={{ width: 38, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: pos === 1 ? c.text : 'transparent' }}>
               <Mono size={15} color={pos === 1 ? c.bg : pos <= 3 ? c.text : c.muted}>{pos}</Mono>

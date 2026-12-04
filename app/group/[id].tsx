@@ -10,6 +10,7 @@ import { Avatar, Button, Card, Empty, ErrorText, Input, Label, LoadError, Loadin
 import { TimingTower } from '@/components/Broadcast';
 import { SeasonAwards } from '@/components/SeasonAwards';
 import { useConfirm } from '@/components/Confirm';
+import { peek } from '@/components/CardPeek';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
 
@@ -98,7 +99,7 @@ function Members({ groupId, members }: { groupId: string; members: { user_id: st
       <Card style={{ padding: 0, gap: 0 }}>
         {members.map((m, i) => (
           <Row key={m.user_id} gap={3} style={{ paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-            <Pressable onPress={() => router.push(`/driver/${m.user_id}`)} accessibilityRole="link" accessibilityLabel={`${m.profiles?.display_name}. Open profile`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+            <Pressable onPress={() => peek(m.user_id)} accessibilityRole="link" accessibilityLabel={`${m.profiles?.display_name}. Open profile`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
               <Avatar name={m.profiles?.display_name ?? '?'} size={32} highlight={m.user_id === userId} />
               <View style={{ flex: 1 }}>
                 <Strong numberOfLines={1}>{m.profiles?.display_name}{m.role === 'owner' ? ' ★' : ''}</Strong>

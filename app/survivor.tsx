@@ -11,6 +11,7 @@ import { useSurvivor, useSurvivorPick } from '@/lib/survivorData';
 import { ENTRY_ROUNDS, usedDrivers, type Outcome } from '@/lib/survivor';
 import { countdown } from '@/lib/format';
 import { Button, Card, Empty, ErrorText, Label, LoadError, Loading, P, Row, Screen, SectionHeader, Segmented, Strong } from '@/components/ui';
+import { peek } from '@/components/CardPeek';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, space } from '@/theme/tokens';
 
@@ -125,7 +126,7 @@ export default function Survivor() {
         ) : (
           <Card style={{ padding: 0, gap: 0 }}>
             {shown.map((p, i) => (
-              <Pressable key={p.userId} onPress={() => router.push(`/driver/${p.userId}`)} accessibilityRole="link">
+              <Pressable key={p.userId} onPress={() => peek(p.userId)} accessibilityRole="link">
                 <View style={{ paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border, backgroundColor: p.userId === userId ? c.primarySoft : undefined, opacity: p.alive ? 1 : 0.6, gap: space(1.5) }}>
                   <Row gap={2}>
                     <Ionicons name={p.alive ? 'heart' : 'skull'} size={14} color={p.alive ? c.good : c.faint} />

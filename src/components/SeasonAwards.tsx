@@ -11,6 +11,7 @@ import { seasonAwards } from '@/lib/social';
 import { useAuth } from '@/providers/AuthProvider';
 import { ChequeredFlag } from './ChequeredFlag';
 import { Card, Mono, P, Row, SectionHeader, Strong } from './ui';
+import { peek } from './CardPeek';
 import { c, font, radius, space } from '@/theme/tokens';
 
 const ICON_COLOR: Record<string, string> = { champion: c.gold, send_it: c.push, push: c.push, podium: c.gold, sharp: c.good, spoon: c.bronze };
@@ -66,7 +67,7 @@ export function SeasonAwards({ groupId, members }: { groupId: string; members: {
               <Strong style={{ fontSize: 13.5, flex: 1 }} numberOfLines={1}>{a.title}</Strong>
             </Row>
             {a.winners.map((w) => (
-              <Pressable key={w} onPress={() => router.push(`/driver/${w}`)} accessibilityRole="link" accessibilityLabel={`${a.title}: ${name(w)}. Open profile`}>
+              <Pressable key={w} onPress={() => peek(w)} accessibilityRole="link" accessibilityLabel={`${a.title}: ${name(w)}. Open profile`}>
                 <Text style={{ fontFamily: font.displayHeavy, fontSize: 18, color: c.text }} numberOfLines={1}>{name(w)}</Text>
               </Pressable>
             ))}
