@@ -3,6 +3,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
+import { bestMove, moveLine, withRound, type GroupTotals } from './auto/movement.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
 import { dueForCheck, fetchAllPages, isLive, lastCompleteSeason, newEntity, verifyQuestion } from './auto/verify.ts';
@@ -328,7 +329,13 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
     if (await once(db, `corrected:${session.id}:${at.slice(0, 13)}`)) await push(await tokensFor(db, pickers), MESSAGES.corrected(weekend.name), { weekend: weekend.id });
     return 'rescored after an official change';
   }
-  if (await once(db, `results:${session.id}`)) await push(await tokensFor(db, pickers), MESSAGES.results(SECTION_LABEL[session.kind as Section], weekend.name), { weekend: weekend.id });
+  if (await once(db, `results:${session.id}`)) {
+    // Spoiler Shield on (the default): the spoiler-safe push. Off: how you did and where it left you.
+    const section = SECTION_LABEL[session.kind as Section];
+    const told = await personalResults(db, weekend, session.id, pickers);
+    await push(await tokensFor(db, pickers.filter((u) => !told.has(u))), MESSAGES.results(section, weekend.name), { weekend: weekend.id });
+    for (const [u, line] of told) await push(await tokensFor(db, [u]), { title: 'Results are in', body: `${section} · ${weekend.name}: ${line}` }, { weekend: weekend.id });
+  }
   if (session.kind === 'qualifying' || session.kind === 'sprint_qualifying') {
     const next = (sessions ?? []).find((s) => s.kind === (session.kind === 'qualifying' ? 'race' : 'sprint'));
     if (next && Date.parse(next.locks_at) > now && (await once(db, `grid:${next.id}`))) await push(await tokensFor(db, null), MESSAGES.gridSet(SECTION_LABEL[next.kind as Section]), { weekend: weekend.id });
@@ -515,4 +522,46 @@ export async function isServerKey(token: string, url: string, serviceKey: string
   if (!token.startsWith('sb_secret_') && !token.startsWith('eyJ')) return false;
   const res = await fetch(`${url}/auth/v1/admin/users?per_page=1`, { headers: { apikey: token, Authorization: `Bearer ${token}` } }).catch(() => null);
   return !!res && res.ok;
+}
+
+/**
+ * For pickers with Spoiler Shield off: "you scored 18 pts. You're up to 2nd in Paddock Club."
+ * Season totals per group before and after this section. Anyone it can't work out for gets the
+ * spoiler-safe push instead.
+ */
+async function personalResults(db: Db, weekend: Row, sessionId: string, pickers: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  try {
+    if (!pickers.length) return out;
+    const { data: open } = await db.from('profiles').select('id').in('id', pickers).eq('spoiler_free', false);
+    const users = (open ?? []).map((p) => p.id as string);
+    if (!users.length) return out;
+    const { data: weekends } = await db.from('weekends').select('id').eq('season_id', weekend.season_id);
+    const { data: mine } = await db.from('memberships').select('group_id, user_id').in('user_id', users).is('left_at', null);
+    const groupIds = [...new Set((mine ?? []).map((m) => m.group_id as string))];
+    const wids = (weekends ?? []).map((w) => w.id as string);
+    const [{ data: groups }, { data: rows }, { data: global }] = await Promise.all([
+      groupIds.length ? db.from('groups').select('id, name').in('id', groupIds) : Promise.resolve({ data: [] as Row[] }),
+      groupIds.length ? db.from('scores').select('group_id, user_id, session_id, points').in('group_id', groupIds).in('weekend_id', wids).range(0, 49999) : Promise.resolve({ data: [] as Row[] }),
+      db.from('scores').select('user_id, points').is('group_id', null).eq('session_id', sessionId).in('user_id', users),
+    ]);
+    const totals: GroupTotals[] = (groups ?? []).map((g) => {
+      const before = new Map<string, number>();
+      const round = new Map<string, number>();
+      for (const r of (rows ?? []).filter((x) => x.group_id === g.id)) {
+        const m = r.session_id === sessionId ? round : before;
+        m.set(r.user_id, (m.get(r.user_id) ?? 0) + Number(r.points));
+      }
+      return { id: g.id, name: g.name, before, after: withRound(before, round) };
+    });
+    for (const u of users) {
+      const pts = (global ?? []).find((r) => r.user_id === u)?.points;
+      if (pts === undefined) continue;
+      const line = moveLine(bestMove(u, totals.filter((g) => (mine ?? []).some((m) => m.user_id === u && m.group_id === g.id))));
+      out.set(u, `you scored ${pts} pts.${line ? ` ${line}` : ''}`);
+    }
+  } catch (e) {
+    console.error('personal results', (e as Error).message);
+  }
+  return out;
 }
