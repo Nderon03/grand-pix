@@ -80,7 +80,7 @@ export default function WeekendScreen() {
       ) : null}
 
       <SectionTabs weekend={w} questions={qs} picks={picks} current={session?.id} now={now} onChange={(sid) => { buzz(); setSectionId(sid); }} />
-      {w.status === 'published' ? <P muted style={{ fontSize: 13 }}>Tap a section above. Answer each question, then <Strong style={{ fontSize: 13 }}>Confirm</Strong> — the lights go green. Each section locks when its session starts.</P> : null}
+      {w.status === 'published' ? <P muted style={{ fontSize: 13 }}>Tap a section above. Answer each question, then <Strong style={{ fontSize: 13 }}>Confirm</Strong>, the lights go green. Each section locks when its session starts.</P> : null}
 
       {session ? <SectionView key={session.id} weekend={w} session={session} questions={qs} picks={picks} now={now} onSelect={setSectionId} /> : null}
       <Disclaimer />
@@ -181,7 +181,7 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
       {gridIsSet(weekend, session, now) ? (
         <Card tone="gold" style={{ padding: space(3.5), gap: space(1) }}>
           <Row gap={2}><Ionicons name="grid-outline" size={16} color={c.gold} /><Strong>The grid’s set</Strong></Row>
-          <P muted style={{ fontSize: 13.5 }}>{session.kind === 'sprint' ? 'Sprint Qualifying' : 'Qualifying'} is done. Your {sectionLabel(session.kind)} picks stay open until lights out — change anything you like.</P>
+          <P muted style={{ fontSize: 13.5 }}>{session.kind === 'sprint' ? 'Sprint Qualifying' : 'Qualifying'} is done. Your {sectionLabel(session.kind)} picks stay open until lights out. Change anything you like.</P>
         </Card>
       ) : null}
 
@@ -201,7 +201,7 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
             <Ionicons name="eye-off" size={26} color={c.primary} />
           </View>
           <H2 style={{ textAlign: 'center' }}>{sectionLabel(session.kind)} results are in</H2>
-          <P muted style={{ textAlign: 'center', maxWidth: 320 }}>Spoiler Shield is on — nothing is shown until you tap. Watch it first if you haven’t.</P>
+          <P muted style={{ textAlign: 'center', maxWidth: 320 }}>Spoiler Shield is on. Nothing is shown until you tap. Watch it first if you haven’t.</P>
           <Button title="Reveal results" icon="eye-outline" onPress={() => reveal.mutate(session.id)} loading={reveal.isPending} />
         </Card>
       ) : null}
@@ -272,7 +272,7 @@ function ConfirmBar({ weekend, session, left, onNext }: { weekend: Weekend; sess
       <LightsCelebration
         visible={party}
         title="Picks confirmed"
-        body={`${sectionLabel(session.kind)} · ${weekend.name}. We’ll tell you when the results are in — never what they are.`}
+        body={`${sectionLabel(session.kind)} · ${weekend.name}. We’ll tell you when the results are in. Never what they are.`}
         primary={next
           ? { label: `On to ${sectionLabel(next.kind)}`, onPress: () => { setParty(false); onNext(next.id); } }
           : { label: 'Back to home', onPress: () => { setParty(false); router.replace('/'); } }}
@@ -286,7 +286,7 @@ function HowItWorks() {
   const rows: [React.ComponentProps<typeof Ionicons>['name'], string, string, string][] = [
     ['hand-left-outline', c.primary, 'Pick', 'One tap saves. Nobody sees your picks until this section goes into Parc Fermé.'],
     ['trending-up-outline', c.primary, 'Bold Call', 'The fewer people who made your pick, the more it’s worth when it lands: ×1 if everyone had it, ×2.5 at 1 in 4, up to ×3. That’s a Send It.'],
-    ['flash', c.push, 'Push Lap', 'One per section: ×2 if right, up to ×3 if hardly anyone else made that pick. A wrong Push costs points — more on a safe pick, as little as 5 on a long shot.'],
+    ['flash', c.push, 'Push Lap', 'One per section: ×2 if right, up to ×3 if hardly anyone else made that pick. A wrong Push costs points: more on a safe pick, as little as 5 on a long shot.'],
     ['podium-outline', c.gold, 'Podium', 'Points for every driver you put on the podium, plus a bonus for the exact order.'],
   ];
   return (
@@ -489,12 +489,12 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
         <View style={{ flex: 1, gap: 2 }}>
           <Strong style={{ fontSize: 15.5 }}>{q.prompt}</Strong>
           {q.kind === 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>+{q.options[0]?.points} per driver on the podium · +{q.order_bonus} for the exact order</P> : null}
-          {q.multi_correct && q.kind !== 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>Pick one. Right if they’re out — more than one can be.</P> : null}
+          {q.multi_correct && q.kind !== 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>Pick one. Right if they’re out, and more than one can be.</P> : null}
         </View>
         {isPush ? <Pill label="Push Lap" icon="flash" color={c.push} solid /> : null}
         {results && breakdown.length ? <PointsBadge points={points} sendIt={breakdown.some((b) => b.correct && b.share <= 0.25)} /> : null}
       </Row>
-      {voided ? <P muted style={{ fontSize: 13 }}>Void — {q.void_reason ?? 'it didn’t happen'}. No points either way{isPush ? '; your Push Lap is refunded' : ''}.</P> : null}
+      {voided ? <P muted style={{ fontSize: 13 }}>Void: {q.void_reason ?? 'it didn’t happen'}. No points either way{isPush ? '; your Push Lap is refunded' : ''}.</P> : null}
       {results && breakdown.some((b) => b.void) && !voided ? <P muted style={{ fontSize: 13 }}>Your driver didn’t take part, so this pick doesn’t count{isPush ? ' and your Push Lap is refunded' : ''}.</P> : null}
 
       {q.kind === 'podium' ? (
@@ -546,7 +546,7 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
       {results && breakdown.some((b) => b.correct && b.share <= 0.25) ? (
         <Row gap={1.5}>
           <Ionicons name="flash" size={14} color={c.push} />
-          <P style={{ color: c.push, fontSize: 13 }}>Send It — only {Math.max(1, Math.round(Math.min(...breakdown.filter((b) => b.correct).map((b) => b.share)) * 100))}% picked this.</P>
+          <P style={{ color: c.push, fontSize: 13 }}>Send It. Only {Math.max(1, Math.round(Math.min(...breakdown.filter((b) => b.correct).map((b) => b.share)) * 100))}% picked this.</P>
         </Row>
       ) : null}
       {q.admin_confirm_only && !locked ? <P faint style={{ fontSize: 12 }}>Announced by F1 after the race; confirmed by hand.</P> : null}
@@ -590,7 +590,7 @@ function PodiumPicker({ q, picks, locked, results, teamOf, teamIdOf, state, onCh
           return (
             <Pressable key={s} accessibilityRole="button" accessibilityLabel={`P${s}${o ? `: ${o.label}` : ', empty'}`} onPress={() => (locked ? null : setSlot(s))} style={{ flex: 1, gap: 4 }}>
               <View style={{ alignItems: 'center' }}>
-                <Mono size={16} color={o ? c.text : c.faint}>{o ? driverCode(o.label) : on ? '···' : '—'}</Mono>
+                <Mono size={16} color={o ? c.text : c.faint}>{o ? driverCode(o.label) : on ? '···' : '-'}</Mono>
                 <Text numberOfLines={1} style={{ fontFamily: font.body, fontSize: 11, color: c.faint }}>{o?.label ?? ' '}</Text>
               </View>
               {o ? <View style={{ height: 3, backgroundColor: teamColor(teamIdOf(o)) }} /> : null}

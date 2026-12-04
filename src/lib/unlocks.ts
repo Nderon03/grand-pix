@@ -4,8 +4,11 @@
  */
 import { ARTS, EFFECTS, HELMETS, LIVERIES, NUMBER_ONE_LEVEL, PATTERNS, TITLES } from './cosmetics';
 
+/** the frame round your card: [level it arrives, name] (drawn by components/TierFrame) */
+export const FRAMES: [number, string][] = [[3, 'Bronze'], [5, 'Silver'], [7, 'Gold'], [9, 'Platinum'], [10, 'Diamond']];
+
 export interface Snapshot { level: number; eventTier: number; titles: string[] }
-export interface Unlock { kind: 'livery' | 'helmet' | 'art' | 'pattern' | 'effect' | 'title' | 'number'; key: string; name: string }
+export interface Unlock { kind: 'livery' | 'helmet' | 'art' | 'pattern' | 'effect' | 'title' | 'number' | 'frame'; key: string; name: string }
 export interface UnlockNews { levelUp: boolean; eventUp: boolean; items: Unlock[] }
 
 const between = (x: { unlock: number; event?: number }, a: Snapshot, b: Snapshot) =>
@@ -16,6 +19,7 @@ export function unlockNews(before: Snapshot, now: Snapshot): UnlockNews | null {
     ...LIVERIES.filter((x) => between(x, before, now)).map((x) => ({ kind: 'livery' as const, key: x.key, name: `${x.name} livery` })),
     ...HELMETS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'helmet' as const, key: x.key, name: `${x.name} design` })),
     ...ARTS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'art' as const, key: x.key, name: `${x.name} art` })),
+    ...FRAMES.filter(([at]) => at > before.level && at <= now.level).map(([at, name]) => ({ kind: 'frame' as const, key: String(at), name: `${name} frame` })),
     ...PATTERNS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'pattern' as const, key: x.key, name: `${x.name} pattern` })),
     ...EFFECTS.filter((x) => between(x, before, now)).map((x) => ({ kind: 'effect' as const, key: x.key, name: `${x.name} effect` })),
     ...(before.level < NUMBER_ONE_LEVEL && now.level >= NUMBER_ONE_LEVEL ? [{ kind: 'number' as const, key: '1', name: 'Race number 1' }] : []),
@@ -29,7 +33,7 @@ export function unlockNews(before: Snapshot, now: Snapshot): UnlockNews | null {
 
 /** The most eye-catching new thing, to show on your card in the reveal. */
 export function showcaseChoice(items: Unlock[]): Record<string, string> {
-  const order: Unlock['kind'][] = ['effect', 'pattern', 'art', 'livery', 'helmet', 'title'];
+  const order = ['effect', 'pattern', 'art', 'livery', 'helmet', 'title'] as const;
   const out: Record<string, string> = {};
   for (const k of order) {
     const it = items.find((i) => i.kind === k);

@@ -234,7 +234,7 @@ export function ErrorText({ error }: { error: unknown }) {
 }
 
 export function Disclaimer() {
-  return <P faint style={{ fontSize: 12, lineHeight: 17, textAlign: 'center', paddingHorizontal: space(4) }}>GRAND PIX is an unofficial fan game, not affiliated with or endorsed by Formula 1, the FIA or any team. Free to play — no betting, no prizes.</P>;
+  return <P faint style={{ fontSize: 12, lineHeight: 17, textAlign: 'center', paddingHorizontal: space(4) }}>GRAND PIX is an unofficial fan game, not affiliated with or endorsed by Formula 1, the FIA or any team. Free to play. No betting, no prizes.</P>;
 }
 
 const s = StyleSheet.create({

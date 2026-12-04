@@ -27,7 +27,7 @@ export function Receipt({ showTitle, total, rank, of, correct, picks, best, perf
   const text = [
     `GRAND PIX · ${showTitle}`,
     `${total} pts · #${rank} of ${of} · ${correct}/${picks} right${perfect ? ' · PERFECT CARD' : ''}`,
-    best ? `Best call: ${best.answer} — only ${pct}% saw it coming (+${best.points})` : null,
+    best ? `Best call: ${best.answer}, only ${pct}% saw it coming (+${best.points})` : null,
     driver ? `${driver.info.title}${driver.streak >= 2 ? ` · ${driver.streak} weekends in a row` : ''}` : null,
   ].filter(Boolean).join('\n');
 

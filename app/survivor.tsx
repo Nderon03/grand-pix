@@ -35,7 +35,7 @@ export default function Survivor() {
   const ids = sv.state.players.map((p) => p.userId);
   const names = useNames(ids);
   const nameOf = (id: string) => (id === userId ? 'You' : names.data?.find((n) => n.id === id)?.display_name ?? '…');
-  const driverName = (id: string | null) => (id ? drivers.data?.find((d) => d.id === id)?.name ?? id : '—');
+  const driverName = (id: string | null) => (id ? drivers.data?.find((d) => d.id === id)?.name ?? id : '-');
 
   const me = sv.state.players.find((p) => p.userId === userId);
   const myPick = current ? sv.picks.find((p) => p.user_id === userId && p.weekend_id === current.id)?.driver_id ?? null : null;
@@ -138,7 +138,7 @@ export default function Survivor() {
                       return (
                         <View key={r.weekendId} accessibilityLabel={`Round ${r.round}: ${driverName(r.driver)}, ${o.label}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.surfaceAlt }}>
                           <Ionicons name={o.icon as never} size={11} color={o.color} />
-                          <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: c.muted }}>R{r.round} {r.driver ? driverName(r.driver).split(' ').slice(-1)[0] : '—'}</Text>
+                          <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: c.muted }}>R{r.round} {r.driver ? driverName(r.driver).split(' ').slice(-1)[0] : '-'}</Text>
                         </View>
                       );
                     })}
@@ -151,7 +151,7 @@ export default function Survivor() {
         {sv.hidden.size ? (
           <Row gap={2}>
             <Ionicons name="eye-off-outline" size={14} color={c.gold} />
-            <P faint style={{ fontSize: 12, flex: 1 }}>{sv.hidden.size} race{sv.hidden.size === 1 ? '' : 's'} hidden by Spoiler Shield — reveal the race on its weekend page to see who survived.</P>
+            <P faint style={{ fontSize: 12, flex: 1 }}>{sv.hidden.size} race{sv.hidden.size === 1 ? '' : 's'} hidden by Spoiler Shield. Reveal the race on its weekend page to see who survived.</P>
             <Button small variant="ghost" title="Go" onPress={() => router.push(`/weekend/${[...sv.hidden][0]}`)} />
           </Row>
         ) : null}

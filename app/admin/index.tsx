@@ -56,7 +56,7 @@ function AutopilotHealth() {
       <SectionHeader title="Autopilot" action={<Tag label={stale ? 'Not running' : last!.ok ? 'Running' : 'Last run failed'} color={stale || !last!.ok ? c.bad : c.good} />} />
       <Card style={{ gap: space(2) }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET — SET UP supabase/cron.sql'}</Mono>
+          <Mono size={12} color={c.faint}>{last ? `LAST RUN ${when(last.ran_at).toUpperCase()}` : 'NO RUNS YET. SET UP supabase/cron.sql'}</Mono>
           {lines.length > 4 ? (
             <Pressable onPress={() => setFull(!full)} hitSlop={8}><Mono size={12} color={c.muted}>{full ? 'LESS' : `ALL ${lines.length}`}</Mono></Pressable>
           ) : null}
@@ -107,7 +107,7 @@ function QueueItem({ item }: { item: Queued }) {
     onSettled: () => qc.invalidateQueries({ queryKey: ['admin-queue'] }),
   });
   const choose = async (o: OptionRow) => {
-    if (await ask({ title: `${o.label}?`, message: `${item.prompt} — this is the answer everyone is scored on.`, confirmLabel: 'Confirm answer' })) answer.mutate({ ids: [o.id] });
+    if (await ask({ title: `${o.label}?`, message: `${item.prompt}, this is the answer everyone is scored on.`, confirmLabel: 'Confirm answer' })) answer.mutate({ ids: [o.id] });
   };
   return (
     <Card stripe={sectionColor[item.sessions?.kind ?? 'race']} style={{ gap: space(2.5) }}>
@@ -193,7 +193,7 @@ function BankStatus() {
         </View>
         <P muted style={{ fontSize: 13 }}>
           {waiting
-            ? `${waiting} still being checked against the F1 history database — a few each run, done within a couple of hours.`
+            ? `${waiting} still being checked against the F1 history database. A few each run, done within a couple of hours.`
             : 'Every question is re-checked weekly against the F1 history database. Only ones that agree with the hand-checked answers are played.'}
         </P>
         {out.map((r) => (

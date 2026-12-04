@@ -136,7 +136,7 @@ function Members({ groupId, members }: { groupId: string; members: { user_id: st
       ) : null}
 
       <Button variant="ghost" title="Leave group" onPress={async () => {
-        if (await ask({ title: 'Leave this group?', message: isHost ? 'You’re the host — the longest-standing member takes over.' : 'You can rejoin with the invite code any time.', confirmLabel: 'Leave', danger: true })) {
+        if (await ask({ title: 'Leave this group?', message: isHost ? 'You’re the host. The longest-standing member takes over.' : 'You can rejoin with the invite code any time.', confirmLabel: 'Leave', danger: true })) {
           run(async () => { await rpc('leave_group', { p_group: groupId }); router.replace('/groups'); });
         }
       }} />

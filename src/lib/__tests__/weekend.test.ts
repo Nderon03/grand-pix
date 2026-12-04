@@ -56,7 +56,7 @@ describe('lap bar and race control', () => {
   it('race control warns when Parc Fermé is close, and never says a result', () => {
     const msgs = raceControlMessages({ weekend: w, questions: qs, picks: [], confirmed: new Set(), friendsReady: 2, groupName: 'Pit Wall', resultsIn: 1, now: T + 1.5 * 3_600_000 });
     expect(msgs[0]).toMatchObject({ tone: 'caution' });
-    expect(msgs[0].text).toMatch(/QUALIFYING: PARC FERMÉ IN 30 MIN — 1 PICKS TO GO/);
+    expect(msgs[0].text).toMatch(/QUALIFYING: PARC FERMÉ IN 30 MIN: 1 PICKS TO GO/);
     expect(msgs.map((m: { text: string }) => m.text).join(' ')).toMatch(/2 IN PIT WALL ON THE GRID.*TAP TO REVEAL/);
   });
 });

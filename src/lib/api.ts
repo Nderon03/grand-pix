@@ -3,7 +3,7 @@ import { isDemo } from './env';
 import { demoQuery, demoRpc } from '@/demo/server';
 
 const FRIENDLY: Record<string, string> = {
-  parc_ferme: 'Parc Fermé — picks for this section are closed.',
+  parc_ferme: 'Parc Fermé. Picks for this section are closed.',
   picks_not_open: 'These picks aren’t open yet.',
   invalid_code: 'That invite code does not exist.',
   not_pushable: 'Your Push Lap can’t go on this question.',
@@ -12,8 +12,8 @@ const FRIENDLY: Record<string, string> = {
   group_full: 'That group is full.',
   not_signed_in: 'Please sign in again.',
   picks_incomplete: 'Answer every question in this section first, then confirm.',
-  season_pick_final: 'Season picks are final — that one’s already locked in.',
-  question_not_found: 'That question has gone — pull down to refresh.',
+  season_pick_final: 'Season picks are final. That one’s already locked in.',
+  question_not_found: 'That question has gone. Pull down to refresh.',
   host_only: 'Only the group’s host can do that.',
 };
 

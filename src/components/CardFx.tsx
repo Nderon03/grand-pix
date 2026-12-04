@@ -272,6 +272,25 @@ function Bubble({ i, width, height }: { i: number; width: number; height: number
   return <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: s, height: s, borderRadius: s / 2, backgroundColor: rand(i, 95) > 0.4 ? '#F5E3A1' : '#FFFFFF', opacity, transform: [{ translateX: x }, { translateY: y }] }} />;
 }
 
+/** Holographic: a rainbow sheen rolling across the card, like a foil sticker tilted in the light. */
+function Holo({ width, height, reduced }: { width: number; height: number; reduced: boolean }) {
+  const t = useLoop(4200, 600, reduced);
+  const id = useSvgId();
+  const w = width * 1.6;
+  return (
+    <Animated.View style={{ position: 'absolute', top: 0, left: 0, width: w, height, opacity: 0.32, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-w, width] }) }] }}>
+      <Svg width={w} height={height}>
+        <Defs>
+          <LinearGradient id={`holo${id}`} x1="0" y1="0" x2="1" y2="0.35">
+            {['#FF6EC7', '#FDE68A', '#86EFAC', '#67E8F9', '#A78BFA', '#FF6EC7'].map((col, i) => <Stop key={i} offset={`${0.1 + i * 0.16}`} stopColor={col} stopOpacity={i === 0 || i === 5 ? 0 : 0.9} />)}
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={height} fill={`url(#holo${id})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 export function CardEffect({ look, width, height }: { look: Look; width: number; height: number }) {
   const reduced = useReducedMotion();
   const k = look.effect.key;
@@ -280,6 +299,7 @@ export function CardEffect({ look, width, height }: { look: Look; width: number;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }}>
       {k === 'shimmer' ? <Shimmer width={width} height={height} reduced={reduced} /> : null}
+      {k === 'holo' ? <Holo width={width} height={height} reduced={reduced} /> : null}
       {k === 'glow' ? <Glow width={width} height={height} reduced={reduced} /> : null}
       {k === 'streaks' && !reduced ? items.map((i) => <Streak key={i} i={i} width={width} height={height} color={look.livery.accent} reduced={reduced} />) : null}
       {k === 'rain' && !reduced ? items.map((i) => <Drop key={i} i={i} width={width} height={height} reduced={reduced} />) : null}

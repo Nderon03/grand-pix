@@ -19,15 +19,26 @@ const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) 
 const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 
 export { Helmet } from './Art';
+import { Morph } from './Morph';
+import { TierFrame, tierFor } from './TierFrame';
 
 /** The card's background: the livery as a diagonal gradient with racing stripes, or a chequered flag for a Legend. */
 function Livery({ look, width, height }: { look: Look; width: number; height: number }) {
+  if (!look.livery.cycle) return <View style={{ position: 'absolute', left: 0, top: 0 }}><LiveryFill look={look} width={width} height={height} /></View>;
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+      <Morph pairs={look.livery.cycle}>{(colors) => <LiveryFill look={{ ...look, livery: { ...look.livery, colors } }} width={width} height={height} />}</Morph>
+    </View>
+  );
+}
+
+function LiveryFill({ look, width, height }: { look: Look; width: number; height: number }) {
   const id = useSvgId();
   const [a, b] = look.livery.colors;
   const chequered = look.livery.key === 'chequered';
   const sq = 22;
   return (
-    <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
+    <Svg width={width} height={height}>
       <Defs>
         <LinearGradient id={`l${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={chequered ? '#1A1B22' : a} /><Stop offset="1" stopColor={chequered ? '#07070A' : b} /></LinearGradient>
       </Defs>
@@ -72,11 +83,13 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
   const oneLine = Math.min(30, width * 0.075, nameRoom / (Math.max(4, name.length) * 0.62));
   const twoLines = oneLine < 17;
   const nameSize = twoLines ? Math.max(15, Math.min(22, (nameRoom * 2) / (name.length * 0.62))) : oneLine;
+  const draw = (lk: Look) => (wide ? <Car look={lk} width={Math.round(Math.min(width * 0.5, height * 1.05))} />
+    : lk.art.key === 'roundel' ? <Roundel look={lk} label={initials(name)} size={artW} />
+    : <Helmet name={name} look={lk} size={artW} backdrop={false} />);
+  const tier = tierFor(info.level, info.legendLaps);
   const art = (
     <View style={{ alignSelf: 'flex-start' }}>
-      {wide ? <Car look={look} width={Math.round(Math.min(width * 0.5, height * 1.05))} />
-        : look.art.key === 'roundel' ? <Roundel look={look} label={initials(name)} size={artW} />
-        : <Helmet name={name} look={look} size={artW} backdrop={false} />}
+      {look.livery.cycle ? <Morph pairs={look.livery.cycle}>{(colors) => draw({ ...look, livery: { ...look.livery, colors } })}</Morph> : draw(look)}
       {streak >= 2 ? (
         <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
           <Ionicons name="flame" size={11} color="#fff" />
@@ -101,11 +114,12 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
     <View
       accessible
       accessibilityLabel={`${name}'s driver card. ${info.title}${look.number ? `, number ${look.number}` : ''}${look.tagline ? `. "${look.tagline}"` : ''}`}
-      style={{ width, height, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 3, borderColor: frame }}
+      style={{ width, height, borderRadius: radius.xl, overflow: 'hidden' }}
     >
       <Livery look={look} width={width} height={height} />
       <CardPattern look={look} width={width} height={height} />
       <CardEffect look={look} width={width} height={height} />
+      <TierFrame tier={tier} layer="under" width={width} height={height} radius={radius.xl} />
       {/* the big race number, painted on the side */}
       {look.number ? (
         <Text style={{ position: 'absolute', right: space(3), bottom: -height * 0.12, fontFamily: font.displayHeavy, fontSize: height * 0.62, color: ink, opacity: 0.16, fontStyle: 'italic' }}>{look.number}</Text>
@@ -152,6 +166,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
           ) : null}
         </View>
       </View>
+      <TierFrame tier={tier} layer="over" width={width} height={height} radius={radius.xl} />
     </View>
   );
 }

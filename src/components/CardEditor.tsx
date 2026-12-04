@@ -313,7 +313,7 @@ function CrownInfo({ eventTier }: { eventTier: number }) {
       <P style={{ flex: 1, fontSize: 13 }}>
         <Text style={{ fontFamily: font.bodySemi }}>Crown Jewel rewards</Text> (Monaco, Silverstone, Monza, Abu Dhabi):{' '}
         {eventTier ? `your best so far: ${['', 'played one', 'top half', 'top 3', 'a win'][eventTier]}. ` : ''}
-        {eventTier < 4 ? `Next: ${['play one', 'finish in the top half', 'finish top 3', 'win one'][eventTier]} for ${['the Crown Jewel background', 'Fireworks and silver lights', 'the Big Occasion Driver title and gold lights', 'Champagne, the Crown Jewel Winner title and platinum lights'][eventTier]}.` : 'You’ve won one — everything’s yours.'}
+        {eventTier < 4 ? `Next: ${['play one', 'finish in the top half', 'finish top 3', 'win one'][eventTier]} for ${['the Crown Jewel background', 'Fireworks and silver lights', 'the Big Occasion Driver title and gold lights', 'Champagne, the Crown Jewel Winner title and platinum lights'][eventTier]}.` : 'You’ve won one. Everything’s yours.'}
       </P>
     </Row>
   );

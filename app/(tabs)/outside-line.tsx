@@ -52,7 +52,7 @@ export default function OutsideLine() {
             <Mono size={12} color={c.faint}>{t.day} · {t.players} ON TRACK</Mono>
           </Row>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 40, lineHeight: 42, color: c.text, letterSpacing: -0.5 }}>OUTSIDE <Text style={{ color: c.push }}>LINE</Text></Text>
-          <P muted style={{ fontSize: 14 }}>Five corners. Name an answer nobody else will — the rarer it is, the more it’s worth. The Final Corner pays double.</P>
+          <P muted style={{ fontSize: 14 }}>Five corners. Name an answer nobody else will. The rarer it is, the more it’s worth. The Final Corner pays double.</P>
         </View>
 
         <LapMap corners={t.corners} current={last ? last.corner.corner : showing?.corner ?? next?.corner} onPick={(n) => { setLast(null); setView(t.corners.find((x) => x.corner === n)?.mine ? n : null); }} />
@@ -87,7 +87,7 @@ function LapMap({ corners, current, onPick }: { corners: Corner[]; current?: num
               <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: col, borderWidth: on ? 3 : 0, borderColor: c.text }}>
                 <Mono size={13} color={cn.mine && cornerColor(cn) !== '#3A3B47' ? c.bg : c.text}>{cn.final ? 'FC' : `T${cn.corner}`}</Mono>
               </View>
-              <Mono size={10.5} color={cn.mine ? (cn.mine.correct ? c.text : c.faint) : c.faint}>{cn.mine ? (cn.mine.correct ? `+${cn.mine.points}` : '—') : cn.difficulty.toUpperCase()}</Mono>
+              <Mono size={10.5} color={cn.mine ? (cn.mine.correct ? c.text : c.faint) : c.faint}>{cn.mine ? (cn.mine.correct ? `+${cn.mine.points}` : '-') : cn.difficulty.toUpperCase()}</Mono>
             </Pressable>
           );
         })}
@@ -136,7 +136,7 @@ function Ask({ corner, onAnswered }: { corner: Corner; onAnswered: (r: SubmitRes
             </Pressable>
           ))}
         </View>
-      ) : text.trim().length >= 3 ? <P faint style={{ fontSize: 13 }}>No match yet — keep typing.</P> : null}
+      ) : text.trim().length >= 3 ? <P faint style={{ fontSize: 13 }}>No match yet. Keep typing.</P> : null}
       <Row style={{ justifyContent: 'space-between' }}>
         <P faint style={{ fontSize: 12.5, flex: 1 }}>Tap a name to send it. You get one go.</P>
         <Pressable
@@ -168,7 +168,7 @@ function Reveal({ day, corner, result, onNext, hasNext }: { day: string; corner:
         </Row>
         <P muted style={{ fontSize: 13.5 }}>
           {result.correct
-            ? `${Math.max(1, Math.round((result.share ?? 0) * 100))}% said it${result.provisional ? ' so far — points settle as more people play' : ''}.`
+            ? `${Math.max(1, Math.round((result.share ?? 0) * 100))}% said it${result.provisional ? ' so far. Points settle as more people play' : ''}.`
             : result.example ? `Not this time. One that works: ${result.example}.` : 'Not this time.'}
         </P>
         <TopAnswers top={result.top} mine={result.name} />

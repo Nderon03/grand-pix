@@ -39,7 +39,7 @@ export default function Groups() {
       <FriendsEntry />
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Your groups" />
-        {list.length === 0 ? <Empty icon="people-outline" title="No groups yet" body="Make one for your group chat and send the link — or join with a code below." /> : null}
+        {list.length === 0 ? <Empty icon="people-outline" title="No groups yet" body="Make one for your group chat and send the link, or join with a code below." /> : null}
         {list.map((g) => (
           <Card key={g.id} onPress={() => router.push(`/group/${g.id}`)} style={{ paddingVertical: space(3.5) }}>
             <Row gap={3}>
@@ -59,7 +59,7 @@ export default function Groups() {
             </View>
             <View style={{ flex: 1 }}>
               <Strong style={{ fontSize: 16 }}>Everyone</Strong>
-              <P muted style={{ fontSize: 13 }}>The global table — every player, every weekend</P>
+              <P muted style={{ fontSize: 13 }}>The global table. Every player, every weekend</P>
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.faint} />
           </Row>
@@ -77,7 +77,7 @@ export default function Groups() {
           <Button title="Join group" icon="enter-outline" variant="secondary" onPress={() => run('join')} loading={busy === 'join'} disabled={code.trim().length < 6} />
         </Card>
         <ErrorText error={error} />
-        <P faint style={{ fontSize: 12.5, textAlign: 'center' }}>You pick once per weekend — your picks count in every group you’re in.</P>
+        <P faint style={{ fontSize: 12.5, textAlign: 'center' }}>You pick once per weekend. Your picks count in every group you’re in.</P>
       </View>
     </Screen>
   );

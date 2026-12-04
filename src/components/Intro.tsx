@@ -8,8 +8,8 @@ import { c, font, space } from '@/theme/tokens';
 const KEY = 'seen-intro-v1';
 const STEPS: [React.ComponentProps<typeof Ionicons>['name'], string, string, string][] = [
   ['hand-left-outline', c.primary, 'Call the weekend', 'Pole, podium, fastest lap, safety car, inters or wets, Driver of the Day. Picks stay secret until Parc Fermé.'],
-  ['flash', c.push, 'Push Lap', 'One per section — your all-in pick. ×2 if you’re right, up to ×3 if hardly anyone saw it. Crash out on a safe pick and it costs you.'],
-  ['trophy-outline', c.gold, 'Call the champions', 'Before the season: Drivers’ and Constructors’ Champion. Once picked, it’s final — and the earlier you call it, the more it pays.'],
+  ['flash', c.push, 'Push Lap', 'One per section. Your all-in pick. ×2 if you’re right, up to ×3 if hardly anyone saw it. Crash out on a safe pick and it costs you.'],
+  ['trophy-outline', c.gold, 'Call the champions', 'Before the season: Drivers’ and Constructors’ Champion. Once picked, it’s final, and the earlier you call it, the more it pays.'],
 ];
 
 /** Shown once, on the first visit: how it works. */
@@ -42,7 +42,7 @@ export function Intro() {
           </View>
         </Row>
       ))}
-      <Button title="Lights out — let’s go" onPress={done} />
+      <Button title="Lights out, let’s go" onPress={done} />
     </Card>
   );
 }

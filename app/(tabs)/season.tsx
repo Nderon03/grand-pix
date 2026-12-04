@@ -52,9 +52,9 @@ export default function SeasonScreen() {
         <Label color={c.gold}>{season.data.name} season</Label>
         <Text style={{ fontFamily: font.displayHeavy, fontSize: 36, lineHeight: 38, color: c.text, textTransform: 'uppercase' }}>Season picks</Text>
         {opensLater ? (
-          <P muted style={{ fontSize: 14 }}>Opens {when(list[0].opens_at)}, once the {season.data.name} entry list is confirmed. Pick once — it’s final — before the first race on {day(list[0].locks_at)}.</P>
+          <P muted style={{ fontSize: 14 }}>Opens {when(list[0].opens_at)}, once the {season.data.name} entry list is confirmed. Pick once (it’s final) before the first race on {day(list[0].locks_at)}.</P>
         ) : list.length && !locked ? (
-          <P muted style={{ fontSize: 14 }}>Pick once — <Strong style={{ fontSize: 14 }}>it’s final</Strong>. The earlier you call it, the more it pays (up to ×1.5). Closes when the first race starts, {when(list[0].locks_at)}.</P>
+          <P muted style={{ fontSize: 14 }}>Pick once: <Strong style={{ fontSize: 14 }}>it’s final</Strong>. The earlier you call it, the more it pays (up to ×1.5). Closes when the first race starts, {when(list[0].locks_at)}.</P>
         ) : locked ? (
           <P muted style={{ fontSize: 14 }}>Locked at the first race. Settled after the final round.</P>
         ) : null}
@@ -99,7 +99,7 @@ function SeasonQuestionCard({ q, pick, seasonId, now, league }: { q: SeasonQuest
   async function lockIn(o: SeasonOption) {
     const ok = await ask({
       title: `Lock in ${o.label}?`,
-      message: `${q.prompt}: ${o.label}. Season picks are final — you can’t change this one. Picked now it’s worth up to ×${bonus.toFixed(2)}.`,
+      message: `${q.prompt}: ${o.label}. Season picks are final. You can’t change this one. Picked now it’s worth up to ×${bonus.toFixed(2)}.`,
       confirmLabel: 'Lock it in',
       cancelLabel: 'Not yet',
       icon: 'lock-closed',
@@ -171,7 +171,7 @@ function SeasonQuestionCard({ q, pick, seasonId, now, league }: { q: SeasonQuest
       <LightsCelebration
         visible={!!party}
         title="Locked in"
-        body={party ? `${q.prompt}: ${party.label}. That’s final — see you at the last race.` : undefined}
+        body={party ? `${q.prompt}: ${party.label}. That’s final. See you at the last race.` : undefined}
         primary={{ label: 'Done', onPress: () => setParty(null) }}
         secondary={{ label: 'Back to home', onPress: () => { setParty(null); router.replace('/'); } }}
       />

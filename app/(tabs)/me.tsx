@@ -131,7 +131,7 @@ export default function Me() {
             );
           })}
         </View>
-        <P faint style={{ fontSize: 12 }}>Tap an earned badge to show it off on your profile — up to three.</P>
+        <P faint style={{ fontSize: 12 }}>Tap an earned badge to show it off on your profile (up to three).</P>
       </View>
 
       <View style={{ gap: space(3) }}>
@@ -140,7 +140,7 @@ export default function Me() {
           <Row style={{ justifyContent: 'space-between' }} gap={3}>
             <View style={{ flex: 1 }}>
               <Strong>Spoiler Shield</Strong>
-              <P muted style={{ fontSize: 13 }}>Hide results until you tap to reveal — per session, so you can watch qualifying live and the race on delay.</P>
+              <P muted style={{ fontSize: 13 }}>Hide results until you tap to reveal, per session, so you can watch qualifying live and the race on delay.</P>
             </View>
             <Switch value={profile.spoiler_free} onValueChange={(v) => save({ spoiler_free: v })} trackColor={{ true: c.good, false: c.raised }} accessibilityLabel="Spoiler Shield" />
           </Row>

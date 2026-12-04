@@ -18,7 +18,7 @@ describe('driver card looks', () => {
   });
   it('every level up to Legend has something to unlock', () => {
     expect(nextUnlock(1)).toEqual({ level: 2, items: ['Electric Blue livery', 'Speed lines pattern', 'Shine effect'] });
-    expect(nextUnlock(9)!.items).toEqual(['Chequered livery', 'Chequer design', 'race number 1']);
+    expect(nextUnlock(9)!.items).toEqual(['Chequered livery', 'Holo livery', 'Chequer design', 'Holographic effect', 'race number 1']);
     expect(nextUnlock(10)).toBeNull();
   });
   it('keys are unique and level 1 always has a choice', () => {

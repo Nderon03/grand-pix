@@ -89,18 +89,18 @@ export function raceControlMessages(input: {
       const p = sectionProgress(input.questions, input.picks, next.id);
       const hours = (Date.parse(next.locks_at) - now) / 3_600_000;
       const name = sectionLabel(next.kind).toUpperCase();
-      if (!input.confirmed.has(next.id) && hours < 3) out.push({ time: t, text: `${name}: PARC FERMÉ IN ${Math.max(1, Math.round(hours * 60))} MIN — ${p.needed - p.made} PICKS TO GO`, tone: 'caution' });
+      if (!input.confirmed.has(next.id) && hours < 3) out.push({ time: t, text: `${name}: PARC FERMÉ IN ${Math.max(1, Math.round(hours * 60))} MIN: ${p.needed - p.made} PICKS TO GO`, tone: 'caution' });
       else if (!p.made) out.push({ time: t, text: `${name} CARD IS OPEN`, tone: 'info' });
-      else if (!input.confirmed.has(next.id)) out.push({ time: t, text: `${name}: ${p.made}/${p.needed} PICKED — CONFIRM TO GO GREEN`, tone: 'caution' });
+      else if (!input.confirmed.has(next.id)) out.push({ time: t, text: `${name}: ${p.made}/${p.needed} PICKED · CONFIRM TO GO GREEN`, tone: 'caution' });
       else out.push({ time: t, text: `${name}: PICKS CONFIRMED${p.push ? ' · PUSH LAP SET' : ''}`, tone: p.push ? 'push' : 'good' });
-      if (gridIsSet(weekend, next, now)) out.push({ time: t, text: `THE GRID IS SET — ${name} PICKS OPEN UNTIL LIGHTS OUT`, tone: 'info' });
+      if (gridIsSet(weekend, next, now)) out.push({ time: t, text: `THE GRID IS SET · ${name} PICKS OPEN UNTIL LIGHTS OUT`, tone: 'info' });
     }
   }
   if (input.friendsReady > 0 && input.groupName) out.push({ time: t, text: `${input.friendsReady} IN ${input.groupName.toUpperCase()} ON THE GRID`, tone: 'info' });
   if (input.seasonOpen && input.seasonOpen.left > 0) {
     const days = Math.max(0, Math.round((Date.parse(input.seasonOpen.locksAt) - now) / 86_400_000));
-    out.push({ time: t, text: `SEASON PICKS CLOSE IN ${days ? `${days} DAYS` : 'UNDER A DAY'} — ${input.seasonOpen.left} LEFT`, tone: 'caution' });
+    out.push({ time: t, text: `SEASON PICKS CLOSE IN ${days ? `${days} DAYS` : 'UNDER A DAY'} - ${input.seasonOpen.left} LEFT`, tone: 'caution' });
   }
-  if (input.resultsIn > 0) out.push({ time: t, text: `RESULTS CONFIRMED FOR ${input.resultsIn} SESSION${input.resultsIn > 1 ? 'S' : ''} — TAP TO REVEAL`, tone: 'good' });
+  if (input.resultsIn > 0) out.push({ time: t, text: `RESULTS CONFIRMED FOR ${input.resultsIn} SESSION${input.resultsIn > 1 ? 'S' : ''} · TAP TO REVEAL`, tone: 'good' });
   return out;
 }

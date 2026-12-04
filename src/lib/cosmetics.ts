@@ -6,7 +6,11 @@
  * like badges): pick something you haven't unlocked and everyone simply sees the default. So it
  * can't be faked through the API. Pure; see __tests__/cosmetics.test.ts.
  */
-export interface Livery { key: string; name: string; colors: [string, string]; accent: string; unlock: number }
+export interface Livery {
+  key: string; name: string; colors: [string, string]; accent: string; unlock: number;
+  /** an animated livery: the colourways it slowly shifts through on your helmet, car and card */
+  cycle?: [string, string][];
+}
 export interface HelmetDesign { key: string; name: string; unlock: number }
 
 /** unlock = the career level (1–10) that opens it */
@@ -16,11 +20,14 @@ export const LIVERIES: Livery[] = [
   { key: 'electric_blue', name: 'Electric Blue', colors: ['#2F6BFF', '#0A1A52'], accent: '#7FE7FF', unlock: 2 },
   { key: 'british_green', name: 'British Green', colors: ['#1F7A4D', '#082518'], accent: '#F5C451', unlock: 3 },
   { key: 'papaya', name: 'Papaya', colors: ['#FF8A3D', '#6E2A04'], accent: '#14151B', unlock: 4 },
+  { key: 'heat_haze', name: 'Heat Haze', colors: ['#FF5A1F', '#4A0A06'], accent: '#FFFFFF', unlock: 4, cycle: [['#FF5A1F', '#4A0A06'], ['#E11D48', '#3A0617'], ['#F59E0B', '#5A2A00']] },
   { key: 'midnight', name: 'Midnight', colors: ['#2A2F6B', '#07071A'], accent: '#29C7C7', unlock: 5 },
   { key: 'silver_arrow', name: 'Silver Arrow', colors: ['#D4D8E0', '#3E424D'], accent: '#29C7C7', unlock: 6 },
+  { key: 'night_race', name: 'Night Race', colors: ['#2563EB', '#070B2A'], accent: '#7FE7FF', unlock: 7, cycle: [['#2563EB', '#070B2A'], ['#9333EA', '#14062E'], ['#0891B2', '#04202A'], ['#DB2777', '#2A0618']] },
   { key: 'gold_rush', name: 'Gold Rush', colors: ['#F5C451', '#5C410A'], accent: '#14151B', unlock: 8 },
   { key: 'purple_sector', name: 'Purple Sector', colors: ['#B07CFF', '#2A0E57'], accent: '#FFFFFF', unlock: 9 },
   { key: 'chequered', name: 'Chequered', colors: ['#F2F2F5', '#0B0B0E'], accent: '#E8412C', unlock: 10 },
+  { key: 'holo', name: 'Holo', colors: ['#7C3AED', '#1E1B4B'], accent: '#FFFFFF', unlock: 10, cycle: [['#7C3AED', '#1E1B4B'], ['#DB2777', '#3B0764'], ['#0891B2', '#172554'], ['#059669', '#2E1065'], ['#D97706', '#4C0519']] },
 ];
 
 /** Your DESIGN: painted on whichever art you show (helmet, car or roundel). Stored as `helmet`. */
@@ -69,6 +76,7 @@ export const EFFECTS: Effect[] = [
   { key: 'rain', name: 'Wet race', unlock: 6 },
   { key: 'glow', name: 'Purple sector', unlock: 7 },
   { key: 'sparks', name: 'Titanium sparks', unlock: 9 },
+  { key: 'holo', name: 'Holographic', unlock: 10 },
   { key: 'fireworks', name: 'Fireworks', unlock: 1, event: 2 },
   { key: 'champagne', name: 'Champagne', unlock: 1, event: 4 },
 ];

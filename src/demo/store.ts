@@ -223,7 +223,7 @@ export function simulateWeekend() {
     Object.assign(s, { status: 'settled', settled_at: iso(now) });
   }
   Object.assign(w, { status: 'settled', simulated: true });
-  return 'Abu Dhabi simulated (made-up result) — open the weekend to see the results screens';
+  return 'Abu Dhabi simulated (made-up result). Open the weekend to see the results screens';
 }
 
 export const demoSession = { access_token: 'demo', refresh_token: 'demo', expires_in: 3600, token_type: 'bearer', user: { id: ME, email: 'demo@grandpix.app' } };
