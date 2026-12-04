@@ -17,11 +17,13 @@ import { Car, Helmet, Roundel } from './Art';
 import { Button, Card, ErrorText, Input, Label, Mono, P, Row } from './ui';
 import { c, font, radius, space } from '@/theme/tokens';
 
-export function CardEditor({ name, username, info, streak, badges, allBadges = [], eventTier = 0, occasions = [], saved, onSave }: {
-  name: string; username: string; info: LevelInfo; streak: number; badges: Badge[]; allBadges?: Badge[]; eventTier?: number;
+export function CardEditor({ name, username, info, streak, allBadges = [], showcase = [], eventTier = 0, occasions = [], saved, onSave }: {
+  name: string; username: string; info: LevelInfo; streak: number; allBadges?: Badge[]; eventTier?: number;
+  /** the badges you show on your card (keys, up to SHOWCASE_MAX) */
+  showcase?: string[];
   /** the real weekends you've played that open limited items (lib/occasions) */
   occasions?: { key: string; tier: string }[];
-  saved: CardChoices; onSave: (choices: CardChoices) => Promise<void>;
+  saved: CardChoices; onSave: (choices: CardChoices, showcase: string[]) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<CardChoices>(saved);
   const [num, setNum] = useState(saved.car_number ? String(saved.car_number) : '');
@@ -30,6 +32,9 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [tab, setTab] = useState<Tab>('art');
+  const [shown, setShown] = useState<string[]>(showcase.filter((k) => allBadges.some((b) => b.key === k && b.tier)));
+  const badges = shown.map((k) => allBadges.find((b) => b.key === k)).filter((b): b is Badge => !!b && !!b.tier);
+  const toggleBadge = (key: string) => setShown((s) => (s.includes(key) ? s.filter((k) => k !== key) : [...s, key].slice(-SHOWCASE_MAX)));
   // a level you're previewing from the cabinet (your art in that level's finish), or null for yours
   const [peek, setPeek] = useState<number | null>(null);
   const drivers = useAllDrivers();
@@ -46,7 +51,7 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const locked = lockedChoices(chosen, info.level, earned, eventTier);
   const toSave = keepUnlocked({ ...chosen, tagline: draft.tagline?.trim() || null }, saved, info.level, earned, eventTier);
   const norm = (x: CardChoices) => JSON.stringify(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v ?? null]).sort()));
-  const changed = norm(toSave) !== norm(saved);
+  const changed = norm(toSave) !== norm(saved) || shown.join() !== showcase.filter((k) => allBadges.some((b) => b.key === k && b.tier)).join();
   const next = nextUnlock(info.level);
   const matches = find.trim().length >= 2 ? (drivers.data ?? []).filter((d) => d.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 6) : [];
   const fav = drivers.data?.find((d) => d.id === draft.fav_driver);
@@ -55,7 +60,7 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
     setError(null);
     setBusy(true);
     try {
-      await onSave(toSave);
+      await onSave(toSave, shown);
     } catch (e) {
       setError(e);
     } finally {
@@ -201,6 +206,29 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
           </Section>
         ) : null}
 
+        {tab === 'badges' ? (
+          <Section title="Badges on your card" hint={`Tap up to ${SHOWCASE_MAX} earned badges to show them on your card, your profile and your card peek. A fourth replaces the oldest.`}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+              {[...allBadges].sort((a, b) => Number(!!b.tier) - Number(!!a.tier)).map((b) => {
+                const on = shown.includes(b.key);
+                return (
+                  <Pressable key={b.key} disabled={!b.tier} onPress={() => toggleBadge(b.key)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !b.tier }}
+                    accessibilityLabel={`${b.name}${b.tier ? `, ${b.tier}` : ', not earned yet'}${on ? ', on your card' : ''}`}
+                    style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: on ? c.surface : c.surfaceAlt, borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? b.color : b.tier ? `${b.color}66` : c.border, padding: space(2.5), gap: 3, opacity: b.tier ? 1 : 0.5 }}>
+                    <Row gap={2}>
+                      <Ionicons name={b.icon as never} size={16} color={b.tier ? b.color : c.faint} />
+                      <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: c.text, flex: 1 }} numberOfLines={1}>{b.name}</Text>
+                      {b.tier ? <Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={16} color={on ? c.good : c.faint} /> : <Ionicons name="lock-closed" size={12} color={c.faint} />}
+                    </Row>
+                    <Text style={{ fontFamily: font.body, fontSize: 11.5, color: c.muted }} numberOfLines={1}>{b.tier ? `${b.tier} · ` : ''}{b.progress}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={{ fontFamily: font.mono, fontSize: 11, color: c.faint }}>{shown.length}/{SHOWCASE_MAX} ON YOUR CARD</Text>
+          </Section>
+        ) : null}
+
         {tab === 'details' ? (
           <>
             <Row gap={3} style={{ alignItems: 'flex-start' }}>
@@ -253,12 +281,14 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   );
 }
 
-type Tab = 'art' | 'colours' | 'scene' | 'title' | 'details';
+type Tab = 'art' | 'colours' | 'scene' | 'title' | 'badges' | 'details';
+const SHOWCASE_MAX = 3;
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'art', label: 'Art', icon: 'brush' },
   { key: 'colours', label: 'Colours', icon: 'color-palette' },
   { key: 'scene', label: 'Scene', icon: 'image' },
   { key: 'title', label: 'Title', icon: 'ribbon' },
+  { key: 'badges', label: 'Badges', icon: 'medal' },
   { key: 'details', label: 'Details', icon: 'create' },
 ];
 

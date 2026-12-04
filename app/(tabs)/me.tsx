@@ -44,10 +44,6 @@ export default function Me() {
   const streak = streakFor(rows, useSettledWeekends());
   const { tier, occasions } = useEventTierState(userId ?? undefined);
   const showcase = profile?.showcase ?? [];
-  const toggleShow = (key: string) => {
-    const next = showcase.includes(key) ? showcase.filter((k) => k !== key) : [...showcase, key].slice(-3);
-    save({ showcase: next });
-  };
 
   if (!profile) return null;
   async function save(patch: Record<string, unknown>) {
@@ -82,18 +78,18 @@ export default function Me() {
         <SectionHeader title="Your driver card" />
         <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. Liveries, art, patterns and animated effects unlock as you level up; titles come with badges.</P>
         <CardEditor
-          key={`${profile.livery}|${profile.helmet}|${profile.car_number}|${profile.tagline}|${profile.fav_driver}|${profile.card_art}|${profile.card_pattern}|${profile.card_effect}|${profile.card_title}`}
+          key={`${showcase.join()}|${profile.livery}|${profile.helmet}|${profile.car_number}|${profile.tagline}|${profile.fav_driver}|${profile.card_art}|${profile.card_pattern}|${profile.card_effect}|${profile.card_title}`}
           name={profile.display_name}
           username={profile.username}
           info={info}
           streak={streak.current}
-          badges={showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is (typeof badges)[number] => !!b && !!b.tier)}
           allBadges={badges}
+          showcase={showcase}
           eventTier={tier}
           occasions={occasions}
           saved={{ livery: profile.livery, helmet: profile.helmet, car_number: profile.car_number, tagline: profile.tagline, fav_driver: profile.fav_driver, card_art: profile.card_art ?? null, card_pattern: profile.card_pattern ?? null, card_effect: profile.card_effect ?? null, card_title: profile.card_title ?? null }}
-          onSave={async (choices) => {
-            await q(supabase.from('profiles').update(choices).eq('id', userId!));
+          onSave={async (choices, shown) => {
+            await q(supabase.from('profiles').update({ ...choices, showcase: shown }).eq('id', userId!));
             await refreshProfile();
             qc.invalidateQueries({ queryKey: ['driver', userId] });
           }}
@@ -113,16 +109,13 @@ export default function Me() {
       </Row>
 
       <View style={{ gap: space(3) }}>
-        <SectionHeader title="Badges" action={<P faint style={{ fontSize: 12 }}>★ = on your profile ({showcase.length}/3)</P>} />
+        <SectionHeader title="Badges" action={<P faint style={{ fontSize: 12 }}>★ = on your card ({showcase.length}/3)</P>} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {badges.map((b) => {
             const shown = showcase.includes(b.key);
             return (
-              <Pressable
+              <View
                 key={b.key}
-                disabled={!b.tier}
-                onPress={() => toggleShow(b.key)}
-                accessibilityRole="button"
                 accessibilityLabel={`${b.name}${b.tier ? `, ${b.tier}` : ', locked'}${shown ? ', on your profile' : ''}`}
                 style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: c.surface, borderRadius: radius.md, borderWidth: shown ? 2 : 1, borderColor: shown ? b.color : b.tier ? `${b.color}88` : c.border, padding: space(3), gap: 4, opacity: b.tier ? 1 : 0.55 }}
               >
@@ -132,11 +125,11 @@ export default function Me() {
                   {b.tier ? <Ionicons name={shown ? 'star' : 'star-outline'} size={14} color={shown ? c.gold : c.faint} /> : null}
                 </Row>
                 <P muted style={{ fontSize: 12 }}>{b.tier ? `${b.tier} · ` : ''}{b.progress}</P>
-              </Pressable>
+              </View>
             );
           })}
         </View>
-        <P faint style={{ fontSize: 12 }}>Tap an earned badge to show it off on your profile (up to three).</P>
+        <P faint style={{ fontSize: 12 }}>Choose which badges show on your card in the Badges tab of your card above (up to three).</P>
       </View>
 
       <View style={{ gap: space(3) }}>
