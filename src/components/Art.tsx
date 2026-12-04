@@ -7,6 +7,7 @@
 import React, { useId } from 'react';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { materialFor, type Look } from '@/lib/cosmetics';
+import { blip, loop, pulse, useClock } from './useClock';
 
 const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
@@ -18,6 +19,29 @@ const inkOn = (hex: string) => {
 };
 /** a four-point glint, for sparkle on the best finishes */
 const glint = (cx: number, cy: number, r: number) => `M${cx} ${cy - r} L${cx + r * 0.22} ${cy - r * 0.22} L${cx + r} ${cy} L${cx + r * 0.22} ${cy + r * 0.22} L${cx} ${cy + r} L${cx - r * 0.22} ${cy + r * 0.22} L${cx - r} ${cy} L${cx - r * 0.22} ${cy - r * 0.22} Z`;
+/** a bright diagonal band that sweeps across whatever clip it sits in */
+function Sheen({ t, period = 3800 }: { t: number; period?: number }) {
+  const p = loop(t, period);
+  if (p > 0.45) return null;
+  const x = -60 + (p / 0.45) * 380;
+  return (
+    <G>
+      <Polygon points={`${x},0 ${x + 30},0 ${x + 6},85 ${x - 24},85`} fill="#FFFFFF" opacity={0.38} />
+      <Polygon points={`${x + 40},0 ${x + 46},0 ${x + 22},85 ${x + 16},85`} fill="#FFFFFF" opacity={0.22} />
+    </G>
+  );
+}
+/** four-point sparkles that pop one after another; the still pose shows them all */
+function Sparkles({ t, at, period = 2400 }: { t: number | null; at: [number, number, number][]; period?: number }) {
+  return (
+    <G>
+      {at.map(([x, y, r], i) => {
+        const s = t === null ? 1 : blip(loop(t, period, -i * (period / at.length)), 0, 0.42);
+        return s > 0.03 ? <Path key={i} d={glint(x, y, r * s)} fill="#FFFFFF" opacity={0.95} /> : null;
+      })}
+    </G>
+  );
+}
 /** text that reads on anything: light fill, dark outline */
 const OUTLINE = { stroke: '#000000', strokeOpacity: 0.75, strokeLinejoin: 'round' as const };
 const star = (cx: number, cy: number, r: number) =>
@@ -159,9 +183,20 @@ export function Helmet({ name, look, size = 56, backdrop = true }: { name: strin
 // ── The car ─────────────────────────────────────────────────────────────────────────────────
 const BODY = 'M22 52 L30 36 C40 26 70 22 92 24 L108 18 C114 16 122 16 126 22 L136 36 L196 40 C214 41 232 46 244 52 L244 56 L22 58 Z';
 
-/** A side-on F1 car: bodywork in your livery with your design, your helmet in the cockpit and your number. */
-export function Car({ look, width }: { look: Look; width: number }) {
+/**
+ * A side-on F1 car: bodywork in your livery with your design, your helmet in the cockpit and your
+ * number. The better you get, the faster it looks: from level 5 the wheels spin and the air
+ * streams past, from 7 the plank throws sparks and the exhaust glows, from 9 light runs down the
+ * bodywork, and at 10 the wingtips trail light and the rain light blinks.
+ */
+export function Car({ look, width, t: fixed }: { look: Look; width: number; t?: number | null }) {
   const id = useSvgId();
+  const live = useClock(fixed === undefined && width >= 90);
+  const t = fixed === undefined ? live : fixed;
+  const lvl = look.level ?? 1;
+  const go = (n: number) => lvl >= n;
+  const spin = t === null ? 0 : (t * 0.75) % 360;
+  const bob = t === null ? 0 : Math.sin(t / 95) * 0.45;
   const [a, b] = look.livery.colors;
   const acc = look.livery.accent;
   const mat = materialFor(look.level ?? 1);
@@ -172,9 +207,23 @@ export function Car({ look, width }: { look: Look; width: number }) {
         <LinearGradient id={`gl${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.4} /><Stop offset="0.35" stopColor="#FFFFFF" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.45} /></LinearGradient>
         <RadialGradient id={`ty${id}`} cx="45%" cy="40%" r="60%"><Stop offset="0" stopColor="#3A3B44" /><Stop offset="1" stopColor="#060608" /></RadialGradient>
         <ClipPath id={`cb${id}`}><Path d={BODY} /></ClipPath>
+        <LinearGradient id={`tr${id}`} x1="1" y1="0" x2="0" y2="0"><Stop offset="0" stopColor={inkOn(b) === '#FFFFFF' ? '#7FE7FF' : acc} stopOpacity={0.95} /><Stop offset="1" stopColor={inkOn(b) === '#FFFFFF' ? '#7FE7FF' : acc} stopOpacity={0} /></LinearGradient>
         <LinearGradient id={`mt${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={mat.metal[0]} /><Stop offset="0.5" stopColor={mat.metal[1]} /><Stop offset="1" stopColor={mat.metal[2]} /></LinearGradient>
       </Defs>
-      <Ellipse cx={130} cy={77} rx={118} ry={5} fill="#000" opacity={0.45} />
+      <Ellipse cx={136} cy={78} rx={110} ry={4.5} fill="#000" opacity={0.45} />
+      {/* air streaming past, behind the car */}
+      {go(5) ? Array.from({ length: 6 }, (_, i) => {
+        const p = t === null ? (i * 0.37) % 1 : loop(t, 520 + i * 60, i * 137);
+        const y = [12, 24, 33, 46, 57, 68][i];
+        const x = 34 - p * 70;
+        return <Rect key={i} x={x} y={y} width={30 - (i % 3) * 7} height={1.3} rx={0.65} fill="#FFFFFF" opacity={(1 - p) * 0.6} />;
+      }) : null}
+      {/* light trailing off the rear wingtips */}
+      {go(10) ? [0, 1].map((k) => {
+        const w = t === null ? 0 : Math.sin(t / 120 + k * 2) * 1.2;
+        return <Path key={k} d={`M27 ${14 + k * 6} C19 ${14 + k * 6 + w} 11 ${14 + k * 6 - w} 0 ${14 + k * 6 + w * 0.5}`} stroke={`url(#tr${id})`} strokeWidth={1.4 - k * 0.4} strokeLinecap="round" fill="none" />;
+      }) : null}
+      <G transform={`translate(24 ${3 + bob}) scale(0.9)`}>
       {/* rear wing */}
       <Rect x={9} y={14} width={7} height={36} rx={2} fill={b} />
       <Rect x={4} y={11} width={32} height={9} rx={2} fill={`url(#bd${id})`} />
@@ -194,10 +243,14 @@ export function Car({ look, width }: { look: Look; width: number }) {
       <Circle cx={117} cy={25} r={7.5} fill={`url(#bd${id})`} stroke="#000" strokeOpacity={0.4} />
       <Path d="M114 24 C118 22 122 22 124.5 24 L124.5 27 C121 28 117 28 114 27 Z" fill="#0B0D12" />
       <Path d="M100 24 C108 11 126 11 134 22" stroke={mat.key === 'brass' || mat.key === 'bronze' ? '#1A1B21' : `url(#mt${id})`} strokeWidth={3.5} fill="none" strokeLinecap="round" />
-      {mat.sparkle ? [[70, 34, 3.5], [180, 44, 3], [124, 12, 2.5]].map(([x, y, r]) => <Path key={`${x}${y}`} d={glint(x, y, r)} fill="#FFFFFF" opacity={0.9} />) : null}
+      {mat.sparkle ? <Sparkles t={t} at={[[70, 34, 4], [180, 44, 3.5], [124, 12, 3]]} /> : null}
       {/* front wing and nose */}
       <Path d="M206 58 L247 58 L247 63 L200 63 Z" fill={b} />
       <Rect x={232} y={49} width={3} height={11} fill={acc} />
+      {/* exhaust glow and rain light at the back */}
+      {go(7) ? <Ellipse cx={18.5} cy={45} rx={3.5} ry={2.4} fill="#FF8A3D" opacity={t === null ? 0.6 : 0.35 + 0.45 * pulse(loop(t, 260))} /> : null}
+      {go(10) ? <Rect x={17} y={41} width={4} height={6} rx={1} fill="#FF2D2D" opacity={t === null || loop(t, 900) < 0.5 ? 1 : 0.25} /> : null}
+      {go(9) ? <G clipPath={`url(#cb${id})`}>{t === null ? null : <Sheen t={t} />}</G> : null}
       {look.number ? (
         <G>
           <SvgText fontFamily="Helvetica, Arial, sans-serif" x={160} y={52} fontSize={14} fontWeight="bold" fontStyle="italic" fill="#FFFFFF" {...OUTLINE} strokeWidth={2.4} textAnchor="middle">{look.number}</SvgText>
@@ -209,10 +262,22 @@ export function Car({ look, width }: { look: Look; width: number }) {
         <G key={cx}>
           <Circle cx={cx} cy={60} r={17} fill={`url(#ty${id})`} />
           <Circle cx={cx} cy={60} r={10} fill="#2A2B33" stroke={`url(#mt${id})`} strokeWidth={2.6} />
+          <G transform={`rotate(${spin} ${cx} 60)`}>
+            {Array.from({ length: 5 }, (_, k) => { const ang = (k / 5) * Math.PI * 2; return <Path key={k} d={`M${cx + Math.cos(ang) * 3.5} ${60 + Math.sin(ang) * 3.5} L${cx + Math.cos(ang) * 8.5} ${60 + Math.sin(ang) * 8.5}`} stroke={`url(#mt${id})`} strokeWidth={1.6} strokeLinecap="round" />; })}
+            <Path d={`M${cx - 14.5} 60 A14.5 14.5 0 0 1 ${cx - 4} ${46}`} stroke={acc} strokeOpacity={0.55} strokeWidth={1.4} fill="none" />
+            <Path d={`M${cx + 14.5} 60 A14.5 14.5 0 0 1 ${cx + 4} ${74}`} stroke={acc} strokeOpacity={0.55} strokeWidth={1.4} fill="none" />
+          </G>
           <Circle cx={cx} cy={60} r={3.2} fill={`url(#mt${id})`} />
           <Path d={`M${cx - 12} ${52} A14 14 0 0 1 ${cx + 6} ${46}`} stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth={2} fill="none" />
         </G>
       ))}
+      {/* sparks off the plank */}
+      {go(7) && t !== null ? Array.from({ length: 8 }, (_, k) => {
+        const p = loop(t, 620, k * 77);
+        const x = 36 - p * 40, y = 64 + p * 9 + (k % 3) * 1.5;
+        return <Path key={k} d={`M${x} ${y} L${x + 5 - p * 2} ${y - 1}`} stroke={k % 2 ? '#FFE08A' : '#FFB347'} strokeWidth={1.1} strokeLinecap="round" opacity={1 - p} />;
+      }) : null}
+      </G>
     </Svg>
   );
 }
