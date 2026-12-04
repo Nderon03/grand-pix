@@ -4,7 +4,8 @@ import { supabase } from './supabase';
 import { q, rpc } from './api';
 import type { Group, PickRow, Profile, QuestionRow, ScoreRow, Season, SeasonPick, SeasonQuestion, Weekend } from './types';
 import { standings, type SeasonScoreRow } from './standings';
-import { levelFor, totalXp } from './progress';
+import { levelFor, sectionXp, totalXp } from './progress';
+import { tierFor, type Tier } from '@/components/TierFrame';
 import { streakFor } from './social';
 import { eventTier, isCrownJewel } from './events';
 import { occasionsFor } from './occasions';
@@ -512,4 +513,23 @@ export function useFindDrivers(term: string) {
       supabase.from('profiles').select('id, display_name, username').or(`username.ilike.%${t}%,display_name.ilike.%${t}%`).neq('id', userId!).limit(8),
     ),
   });
+}
+
+/** Each person's card tier (from their XP), for the gems and rings in tables and lists. */
+export function useTiers(ids: string[]) {
+  const key = [...new Set(ids)].sort().join(',');
+  const res = useQuery({
+    queryKey: ['tiers-of', key],
+    enabled: ids.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const rows = await q<Pick<ScoreRow, 'user_id' | 'points' | 'exact_podiums' | 'breakdown'>[]>(
+        supabase.from('scores').select('user_id, points, exact_podiums, breakdown').is('group_id', null).in('user_id', key.split(',')).range(0, 49999),
+      );
+      const xp = new Map<string, number>();
+      for (const r of rows) xp.set(r.user_id, (xp.get(r.user_id) ?? 0) + sectionXp(r));
+      return new Map([...xp].map(([u, x]) => { const l = levelFor(x); return [u, tierFor(l.level, l.legendLaps)] as const; }));
+    },
+  });
+  return res.data ?? new Map<string, Tier>();
 }

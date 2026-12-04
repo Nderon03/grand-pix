@@ -13,6 +13,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Label, Mono, P, Row, Strong } from './ui';
 import { peek } from './CardPeek';
+import { TierPip } from './TierRing';
+import { useTiers } from '@/lib/data';
 import type { LeaderRow } from '@/lib/types';
 import { c, driverCode, font, radius, space, teamColor } from '@/theme/tokens';
 
@@ -120,6 +122,7 @@ export function RaceControl({ messages }: { messages: RCMessage[] }) {
 export function TimingTower({ rows, me, limit = 25, sub }: { rows: LeaderRow[]; me?: string | null; limit?: number; sub?: (r: LeaderRow) => string }) {
   const leader = rows[0]?.points ?? 0;
   const mostSendIts = Math.max(0, ...rows.map((r) => r.bold_correct));
+  const tiers = useTiers(rows.slice(0, limit).map((r) => r.user_id));
   return (
     <View style={{ backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
       {rows.slice(0, limit).map((r, i) => {
@@ -138,6 +141,7 @@ export function TimingTower({ rows, me, limit = 25, sub }: { rows: LeaderRow[]; 
             <View style={{ flex: 1, paddingHorizontal: space(3), paddingVertical: space(2) }}>
               <Row gap={2}>
                 <Mono size={15}>{code}</Mono>
+                <TierPip tier={tiers.get(r.user_id)} />
                 <Strong numberOfLines={1} style={{ flex: 1, fontSize: 13.5, color: c.muted }}>{r.display_name}{mine ? ' · you' : ''}</Strong>
               </Row>
               <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>

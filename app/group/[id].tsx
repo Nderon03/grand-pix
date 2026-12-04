@@ -3,7 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCurrentSeason, useGroup, useReveals, useStandings, useWeekends } from '@/lib/data';
+import { useCurrentSeason, useGroup, useReveals, useStandings, useTiers, useWeekends } from '@/lib/data';
+import { TierRing } from '@/components/TierRing';
 import { rpc } from '@/lib/api';
 import { shareInvite } from '@/lib/invite';
 import { Avatar, Button, Card, Empty, ErrorText, Input, Label, LoadError, Loading, P, Pill, Row, Screen, SectionHeader, Segmented, Strong } from '@/components/ui';
@@ -93,6 +94,7 @@ function Members({ groupId, members }: { groupId: string; members: { user_id: st
     try { await fn(); await refresh(); } catch (e) { setError(e); }
   };
 
+  const tiers = useTiers(members.map((m) => m.user_id));
   return (
     <View style={{ gap: space(3) }}>
       <SectionHeader title="Members" />
@@ -100,7 +102,7 @@ function Members({ groupId, members }: { groupId: string; members: { user_id: st
         {members.map((m, i) => (
           <Row key={m.user_id} gap={3} style={{ paddingHorizontal: space(4), paddingVertical: space(3), borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
             <Pressable onPress={() => peek(m.user_id)} accessibilityRole="link" accessibilityLabel={`${m.profiles?.display_name}. Open profile`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-              <Avatar name={m.profiles?.display_name ?? '?'} size={32} highlight={m.user_id === userId} />
+              <TierRing tier={tiers.get(m.user_id)} size={32}><Avatar name={m.profiles?.display_name ?? '?'} size={32} highlight={m.user_id === userId} /></TierRing>
               <View style={{ flex: 1 }}>
                 <Strong numberOfLines={1}>{m.profiles?.display_name}{m.role === 'owner' ? ' ★' : ''}</Strong>
                 <P muted style={{ fontSize: 12 }}>@{m.profiles?.username}</P>
