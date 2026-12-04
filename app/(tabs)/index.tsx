@@ -8,6 +8,7 @@ import {
 } from '@/lib/data';
 import { Intro } from '@/components/Intro';
 import { Rivals } from '@/components/Rivals';
+import { Battles } from '@/components/Battles';
 import { LevelAvatar } from '@/components/Career';
 import { lookFor } from '@/lib/cosmetics';
 import { OutsideLinePromo } from '@/components/OutsideLinePromo';
@@ -61,6 +62,7 @@ export default function Home() {
         <Empty icon="flag-outline" title="No race this week" body="The next Weekend Card opens on the Monday of race week. The full calendar is on the Season tab." />
       )}
       <Feed weekend={next} seasonId={season.data?.id} unrevealed={unrevealed} now={now} />
+      <Battles />
       <Rivals seasonId={season.data?.id} />
       <SurvivorPromo />
       <UnlockMoment />

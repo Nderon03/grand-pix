@@ -5,6 +5,7 @@
  */
 import { ME, db, newId } from './store';
 import { olEntities, olRpc } from './outsideline';
+import { weekOf } from '../lib/battles';
 
 type Row = Record<string, unknown>;
 interface Builder { url: URL; method: string; headers: Headers; body?: unknown; isMaybeSingle?: boolean }
@@ -30,7 +31,7 @@ function filterRows(table: string, params: URLSearchParams): Row[] {
       rows = rows.filter((r) => String(r.username ?? '').toLowerCase().includes(term) || String(r.display_name ?? '').toLowerCase().includes(term));
     }
   }
-  if (table === 'friendships') rows = rows.filter((r) => r.user_a === ME || r.user_b === ME);
+  if (table === 'friendships' || table === 'battles') rows = rows.filter((r) => r.user_a === ME || r.user_b === ME);
   // what RLS would hide: drafts, other people's picks before the lock
   if (table === 'picks') rows = rows.filter((r) => r.user_id === ME || locked(r.session_id));
   if (table === 'survivor_picks') rows = rows.filter((r) => r.user_id === ME || locked(db.sessions.find((x) => x.weekend_id === r.weekend_id && x.kind === 'race')?.id));
@@ -105,6 +106,15 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       if (f) { if (fn === 'friend_respond' || f.requested_by !== ME) f.status = 'accepted'; return f.status === 'accepted' ? 'friends' : 'requested'; }
       if (fn === 'friend_request') db.friendships.push({ user_a: ua, user_b: ub, requested_by: ME, status: 'pending' });
       return 'requested';
+    }
+    case 'start_battle': {
+      const friend = a.p_friend as string;
+      const [ua, ub] = [ME, friend].sort();
+      if (!db.friendships.some((x) => x.user_a === ua && x.user_b === ub && x.status === 'accepted')) fail('not_friends');
+      const week = weekOf(new Date().toISOString());
+      if (db.battles.some((b) => b.week === week && (b.user_a === ME || b.user_b === ME))) fail('already_battling');
+      db.battles.push({ week, user_a: ua, user_b: ub, started_by: ME, created_at: new Date().toISOString() });
+      return week;
     }
     case 'survivor_pick': {
       const w = db.weekends.find((x) => x.id === a.p_weekend);
