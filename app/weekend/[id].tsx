@@ -11,6 +11,7 @@ import { Button, Card, Chequer, Chip, Disclaimer, Display, Empty, ErrorText, H2,
 import { LightsCelebration } from '@/components/StartLights';
 import { ChequeredFlag } from '@/components/ChequeredFlag';
 import { Receipt } from '@/components/Receipt';
+import { MatesPushes } from '@/components/MatesPushes';
 import { DriverPicker } from '@/components/DriverPicker';
 import { DriverTag, LapBar, PointsBadge, SessionClock } from '@/components/Broadcast';
 import { useCareer } from '@/lib/data';
@@ -187,6 +188,7 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
 
       {locked && !settled ? <ChequeredFlag title="Parc fermé" caption="Picks are locked. Results are checked against the timing data a few hours after the session." /> : null}
       {settled && !hidden ? <ChequeredFlag title="Chequered flag" caption={`${sectionLabel(session.kind)} results are in. Here's how you did.`} /> : null}
+      {locked ? <MatesPushes sessionId={session.id} picks={allPicks.data ?? []} questions={questions} /> : null}
 
       {locked && (groups.data?.length ?? 0) > 0 && !hidden ? (
         <Row style={{ flexWrap: 'wrap' }}>

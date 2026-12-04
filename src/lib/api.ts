@@ -5,6 +5,8 @@ import { demoQuery, demoRpc } from '@/demo/server';
 const FRIENDLY: Record<string, string> = {
   parc_ferme: 'Parc Fermé. Picks for this section are closed.',
   not_friends: 'You can only battle your friends.',
+  not_connected: 'You can only react to friends and people in your groups.',
+  not_locked_yet: 'You can react once it’s locked.',
   already_battling: 'You’ve already got a battle on this week.',
   friend_busy: 'They’ve already got a battle on this week. Pick someone else.',
   picks_not_open: 'These picks aren’t open yet.',
