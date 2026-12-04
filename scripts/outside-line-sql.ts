@@ -26,7 +26,7 @@ for (const q of QUESTIONS) {
     "check" = excluded."check", pending = excluded.pending, answers = excluded.answers, active = true, verified_at = now(), verify_note = null;`);
 }
 // questions no longer in the bank (replaced by better ones) leave the rotation; past days keep them
-lines.push(`update grandpix.ol_questions set active = false, verify_note = 'Retired from the bank' where key not in (${QUESTIONS.map((q) => lit(q.key)).join(', ')});`);
+lines.push(`update grandpix.ol_questions set active = false, "check" = null, verify_note = 'Retired from the bank' where key not in (${QUESTIONS.map((q) => lit(q.key)).join(', ')});`);
 lines.push('commit;', '');
 writeFileSync('supabase/outside_line_bank.sql', lines.join('\n'));
 console.log(`outside_line_bank.sql: ${ENTITIES.length} entities, ${QUESTIONS.length} questions`);
