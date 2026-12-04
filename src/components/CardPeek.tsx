@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { useAllDrivers, useCareer, useDriverProfile, useEventTierState } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
 import { badgesFor } from '@/lib/badges';
-import { DriverCard } from './DriverCard';
+import { FlipCard } from './FlipCard';
 import { Button } from './ui';
 import { c, font, space } from '@/theme/tokens';
 
@@ -49,9 +49,9 @@ function Peek({ id, onClose }: { id: string; onClose: () => void }) {
           <Animated.View style={{ alignItems: 'center', gap: space(3), opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }] }}>
             {/* taps on the card itself shouldn't close it (you can tilt it) */}
             <Pressable onPress={() => {}} accessible={false}>
-              <DriverCard width={cardW} name={d.display_name} username={d.username} look={look} info={career.info} streak={career.streak.current} badges={shown} favDriverName={drivers.data?.find((x) => x.id === look.favDriver)?.name} />
+              <FlipCard width={cardW} name={d.display_name} username={d.username} look={look} info={career.info} streak={career.streak.current} badges={shown} favDriverName={drivers.data?.find((x) => x.id === look.favDriver)?.name} rows={career.rows} />
             </Pressable>
-            <Text style={{ fontFamily: font.bodySemi, fontSize: 13, letterSpacing: 1.5, color: c.gold }}>LEVEL {career.info.level} · {career.info.title.toUpperCase()}</Text>
+            <Text style={{ fontFamily: font.bodySemi, fontSize: 12, letterSpacing: 1.5, color: c.muted }}>TAP THE CARD TO TURN IT OVER</Text>
             <View style={{ flexDirection: 'row', gap: space(2) }}>
               <Button title="View profile" icon="person-outline" onPress={view} />
               <Button title="Close" variant="secondary" onPress={onClose} />

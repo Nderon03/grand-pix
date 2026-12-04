@@ -113,3 +113,19 @@ export function headToHead(me: ScoreRow[], them: ScoreRow[]): HeadToHead {
   }
   return out;
 }
+
+/** The numbers on the back of a card (from their global score rows). */
+export function backStats(all: ScoreRow[]): { label: string; value: string }[] {
+  const rows = all.filter((r) => r.group_id === null);
+  const picks = rows.flatMap((r) => r.breakdown.filter((b) => !b.void));
+  const byWeekend = new Map<string, number>();
+  for (const r of rows) byWeekend.set(r.weekend_id, (byWeekend.get(r.weekend_id) ?? 0) + r.points);
+  return [
+    { label: 'Points', value: String(rows.reduce((n, r) => n + r.points, 0)) },
+    { label: 'Weekends', value: String(byWeekend.size) },
+    { label: 'Hit rate', value: picks.length ? `${Math.round((picks.filter((b) => b.correct).length / picks.length) * 100)}%` : '–' },
+    { label: 'Best weekend', value: byWeekend.size ? `${Math.max(...byWeekend.values())} pts` : '–' },
+    { label: 'Send Its landed', value: String(picks.filter((b) => b.correct && b.share <= 0.25).length) },
+    { label: 'Exact podiums', value: String(rows.reduce((n, r) => n + r.exact_podiums, 0)) },
+  ];
+}

@@ -9,7 +9,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useFriendAction, useFriendships, useAllDrivers, useCareer, useDriverProfile, useEventTierState, useMyScores, useSpoilerSafe } from '@/lib/data';
 import { lookFor } from '@/lib/cosmetics';
-import { DriverCard } from '@/components/DriverCard';
+import { FlipCard } from '@/components/FlipCard';
 import { Button } from '@/components/ui';
 import { router } from 'expo-router';
 import { badgesFor } from '@/lib/badges';
@@ -61,7 +61,7 @@ export default function DriverProfile() {
       {/* the driver card: their livery, helmet, number and line, framed in their level's border */}
       <View onLayout={(e) => setWidth(Math.min(560, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         {width ? (
-          <DriverCard
+          <FlipCard
             width={width}
             name={d.display_name}
             username={d.username}
@@ -70,8 +70,10 @@ export default function DriverProfile() {
             streak={career.streak.current}
             badges={shown as NonNullable<(typeof shown)[number]>[]}
             favDriverName={drivers.data?.find((x) => x.id === look.favDriver)?.name}
+            rows={theirs}
           />
         ) : null}
+        <P faint style={{ fontSize: 12, marginTop: space(1.5) }}>Tap the card to turn it over</P>
       </View>
       {me ? <Button small variant="secondary" icon="color-palette-outline" title="Customise your card" onPress={() => router.push('/me')} /> : (() => {
         const f = fs.data;
