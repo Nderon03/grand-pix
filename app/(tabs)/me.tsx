@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AppearancePicker } from '@/components/AppearancePicker';
 import { Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -101,7 +102,7 @@ export default function Me() {
 
       <Row gap={2}>
         {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–'], ['In a row', streak.current ? `🔥${streak.current}` : '–']] as const).map(([label, v]) => (
-          <View key={label} style={{ flex: 1, backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+          <View key={label} style={{ flex: 1, backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
             <View style={{ height: 3, backgroundColor: label === 'Points' ? c.primary : label === 'Hit rate' ? c.good : label === 'In a row' ? c.push : c.gold }} />
             <View style={{ padding: space(3), gap: 2 }}>
               <Label style={{ fontSize: 10 }}>{label}</Label>
@@ -154,6 +155,7 @@ export default function Me() {
           <Button small variant="secondary" title="Save name" disabled={!name.trim()} onPress={async () => { await save({ display_name: name.trim(), name_set: true }); setName(''); }} />
         </Card>
         <ErrorText error={error} />
+        <Card><AppearancePicker /></Card>
         {profile.is_admin ? <Button variant="secondary" icon="construct-outline" title="Race control (admin)" onPress={() => router.push('/admin')} /> : null}
         <Button variant="ghost" icon="log-out-outline" title="Sign out" onPress={() => signOut()} />
       </View>

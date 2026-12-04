@@ -54,7 +54,7 @@ export default function Survivor() {
     <Screen>
       <Stack.Screen options={{ title: 'Survivor' }} />
 
-      <Card style={{ gap: space(2), backgroundColor: '#0A0B0E' }}>
+      <Card style={{ gap: space(2), backgroundColor: c.panel }}>
         <Row gap={2}>
           <Ionicons name="skull-outline" size={20} color={c.primary} />
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 26, color: c.text, fontStyle: 'italic' }}>SURVIVOR · {sv.season?.name ?? ''}</Text>

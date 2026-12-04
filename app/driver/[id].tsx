@@ -101,7 +101,7 @@ export default function DriverProfile() {
 
       <Row gap={2} style={{ flexWrap: 'wrap' }}>
         {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.hit], ['In a row', career.streak.current ? `🔥${career.streak.current}` : '–'], ['Best streak', career.streak.best || '–']] as const).map(([label, v]) => (
-          <View key={label} style={{ flexGrow: 1, flexBasis: '30%', backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(2.5), gap: 2 }}>
+          <View key={label} style={{ flexGrow: 1, flexBasis: '30%', backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(2.5), gap: 2 }}>
             <Label style={{ fontSize: 9.5 }}>{label}</Label>
             <Text style={{ fontFamily: font.mono, fontSize: 19, color: c.text }}>{v}</Text>
           </View>

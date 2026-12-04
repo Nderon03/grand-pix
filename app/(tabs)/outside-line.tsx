@@ -125,7 +125,7 @@ function Ask({ corner, onAnswered }: { corner: Corner; onAnswered: (r: SubmitRes
         autoCapitalize="words"
         editable={!submit.isPending}
         accessibilityLabel="Your answer"
-        style={{ fontFamily: font.bodySemi, fontSize: 18, color: c.text, backgroundColor: '#07080B', borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingHorizontal: space(3.5), paddingVertical: space(3) }}
+        style={{ fontFamily: font.bodySemi, fontSize: 18, color: c.text, backgroundColor: c.panel, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingHorizontal: space(3.5), paddingVertical: space(3) }}
       />
       {hits.length ? (
         <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
@@ -203,7 +203,7 @@ function TopAnswers({ top, mine }: { top: { name: string; share: number }[]; min
     <View style={{ gap: 6 }}>
       <Label>Most said</Label>
       {top.map((x) => (
-        <View key={x.name} style={{ backgroundColor: '#07080B', borderRadius: radius.sm, overflow: 'hidden' }}>
+        <View key={x.name} style={{ backgroundColor: c.panel, borderRadius: radius.sm, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.round(x.share * 100)}%`, backgroundColor: x.name === mine ? c.push : 'rgba(240,241,245,0.16)', opacity: x.name === mine ? 0.45 : 1 }} />
           <Row style={{ justifyContent: 'space-between', paddingHorizontal: space(3), paddingVertical: space(2) }}>
             <P style={{ fontSize: 14, fontFamily: x.name === mine ? font.bodySemi : font.body }}>{x.name}{x.name === mine ? ' · you' : ''}</P>

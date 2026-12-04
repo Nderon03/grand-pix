@@ -18,7 +18,7 @@ export default function TabsLayout() {
         headerTitleStyle: { fontFamily: font.display, fontSize: 22, letterSpacing: 0.4 },
         headerTitleAlign: 'left',
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: '#07080B', borderTopColor: c.primary, borderTopWidth: 2, height: 62, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.primary, borderTopWidth: 2, height: 62, paddingTop: 6 },
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.faint,
         // narrow phones: smaller labels so "Outside Line" fits

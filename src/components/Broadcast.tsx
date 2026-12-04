@@ -42,7 +42,7 @@ export function SessionClock({ target, label, color }: { target: string; label: 
   const now = useTick(1000);
   const { text, done } = clockParts(target, now);
   return (
-    <View style={{ backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
       <View style={{ height: 3, backgroundColor: color }} />
       <Row style={{ justifyContent: 'space-between', paddingHorizontal: space(3.5), paddingVertical: space(3) }}>
         <View>
@@ -102,7 +102,7 @@ export function RaceControl({ messages }: { messages: RCMessage[] }) {
   if (!messages.length) return null;
   const tone = { info: c.muted, caution: c.caution, good: c.good, push: c.push };
   return (
-    <View style={{ backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
       <Row style={{ backgroundColor: c.caution, paddingHorizontal: space(3), paddingVertical: 4 }} gap={2}>
         <Ionicons name="radio" size={13} color={c.onGold} />
         <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, letterSpacing: 1.6, color: c.onGold }}>RACE CONTROL</Text>
@@ -124,7 +124,7 @@ export function TimingTower({ rows, me, limit = 25, sub }: { rows: LeaderRow[]; 
   const mostSendIts = Math.max(0, ...rows.map((r) => r.bold_correct));
   const tiers = useTiers(rows.slice(0, limit).map((r) => r.user_id));
   return (
-    <View style={{ backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
       {rows.slice(0, limit).map((r, i) => {
         const pos = i + 1;
         const mine = r.user_id === me;

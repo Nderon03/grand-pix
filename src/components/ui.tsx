@@ -9,7 +9,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { c, font, radius, space } from '@/theme/tokens';
+import { c, font, radius, space, themed } from '@/theme/tokens';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -237,7 +237,7 @@ export function Disclaimer() {
   return <P faint style={{ fontSize: 12, lineHeight: 17, textAlign: 'center', paddingHorizontal: space(4) }}>GRAND PIX is an unofficial fan game, not affiliated with or endorsed by Formula 1, the FIA or any team. Free to play. No betting, no prizes.</P>;
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   column: { width: '100%', maxWidth: 600, alignSelf: 'center' },
   display: { fontFamily: font.displayHeavy, fontSize: 38, lineHeight: 40, color: c.text, textTransform: 'uppercase', letterSpacing: -0.3 },
   h1: { fontFamily: font.displayHeavy, fontSize: 28, lineHeight: 31, color: c.text, textTransform: 'uppercase' },
@@ -257,7 +257,7 @@ const s = StyleSheet.create({
   segmentOn: { borderBottomColor: c.primary },
   segmentText: { fontFamily: font.bodySemi, fontSize: 13.5, color: c.muted, textTransform: 'uppercase', letterSpacing: 0.8 },
   track: { height: 4, backgroundColor: c.surfaceAlt, overflow: 'hidden' },
-});
+}));
 
 /** A screen's data didn't load: say why, offer a retry (never an endless spinner). */
 export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {

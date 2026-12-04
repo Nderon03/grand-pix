@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ThemeRoot, useScheme } from '@/theme/appearance';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { CardPeekHost } from '@/components/CardPeek';
@@ -106,16 +107,22 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ConfirmProvider>
-            <StatusBar style="light" />
-            {isConfigured ? <Gate /> : <NotConfigured />}
-            <Splash />
-            {isConfigured ? <CardPeekHost /> : null}
-            {isConfigured ? <OutboxBanner /> : null}
+            <ThemeRoot>
+              <Bar />
+              {isConfigured ? <Gate /> : <NotConfigured />}
+              <Splash />
+              {isConfigured ? <CardPeekHost /> : null}
+              {isConfigured ? <OutboxBanner /> : null}
+            </ThemeRoot>
           </ConfirmProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );
+}
+
+function Bar() {
+  return <StatusBar style={useScheme() === 'light' ? 'dark' : 'light'} />;
 }
 
 function NotConfigured() {

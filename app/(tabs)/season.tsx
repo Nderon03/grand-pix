@@ -203,7 +203,7 @@ function Calendar({ season, now }: { season: Season; now: number }) {
   return (
     <View style={{ gap: space(3) }}>
       <SectionHeader title={`${season.name} calendar`} action={<Mono size={11.5} color={c.faint}>{known} ROUND{known === 1 ? '' : 'S'} LISTED</Mono>} />
-      <View style={{ backgroundColor: '#07080B', borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
         {rounds.map((w, i) => {
           const st = state(w);
           const first = w.sessions[0]?.scheduled_start;
