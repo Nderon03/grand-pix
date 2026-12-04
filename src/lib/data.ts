@@ -10,6 +10,7 @@ import { streakFor } from './social';
 import { eventTier, isCrownJewel } from './events';
 import { occasionsFor } from './occasions';
 import { useAuth } from '@/providers/AuthProvider';
+import { enqueue, flush, isOffline, settle, waiting } from './outbox';
 
 // ── Seasons and weekends ──────────────────────────────────────────────────────────────────────
 export function useSeasons() {
@@ -93,11 +94,41 @@ export function useAllPicks(weekendId: string | undefined, enabled: boolean) {
 export interface PickInput { questionId: string; optionId: string; isPush: boolean; slot: number; sessionId: string }
 
 /** Picks show instantly (with a tick) and stay that way; the server's answer replaces them a moment later. */
+/** What a pick mutation gives back when it was kept on the device (offline). */
+export const QUEUED = { queued: true } as const;
+
+/** Send it; if you're offline, keep it on this device to send when you're back. */
+async function sendOrKeep(fn: string, args: Record<string, unknown>, key: string, user: string, label: string) {
+  // something older is still waiting: go behind it, then send the lot in order
+  if (await waiting(user)) {
+    await enqueue({ key, user, fn, args, label });
+    await flush(user, (f, a) => rpc(f, a));
+    return (await waiting(user, key)) ? QUEUED : null;
+  }
+  try {
+    const r = await rpc(fn, args);
+    settle(key);
+    return r;
+  } catch (e) {
+    if (!isOffline(e)) throw e;
+    await enqueue({ key, user, fn, args, label });
+    return QUEUED;
+  }
+}
+
+/** The question's wording, from what's loaded (for the offline banner). */
+function questionLabel(qc: ReturnType<typeof useQueryClient>, weekendId: string, questionId: string): string {
+  const qs = qc.getQueryData<QuestionRow[]>(['questions', weekendId]);
+  return qs?.find((x) => x.id === questionId)?.prompt ?? 'A pick';
+}
+
 export function useSubmitPick(weekendId: string) {
   const qc = useQueryClient();
   const { userId } = useAuth();
   return useMutation({
-    mutationFn: (v: PickInput) => rpc('submit_pick', { p_question: v.questionId, p_option: v.optionId, p_push: v.isPush, p_slot: v.slot }),
+    // runs offline too: sendOrKeep keeps it on the device until you're back
+    networkMode: 'always',
+    mutationFn: (v: PickInput) => sendOrKeep('submit_pick', { p_question: v.questionId, p_option: v.optionId, p_push: v.isPush, p_slot: v.slot }, `pick:${v.questionId}:${v.slot}`, userId!, questionLabel(qc, weekendId, v.questionId)),
     onMutate: async (v) => {
       const key = ['picks', weekendId, userId];
       await qc.cancelQueries({ queryKey: key });
@@ -122,7 +153,8 @@ export function useClearPick(weekendId: string) {
   const qc = useQueryClient();
   const { userId } = useAuth();
   return useMutation({
-    mutationFn: (v: { questionId: string; slot: number | null }) => rpc('clear_pick', { p_question: v.questionId, p_slot: v.slot }),
+    networkMode: 'always',
+    mutationFn: (v: { questionId: string; slot: number | null }) => sendOrKeep('clear_pick', { p_question: v.questionId, p_slot: v.slot }, `pick:${v.questionId}:${v.slot ?? 'all'}`, userId!, questionLabel(qc, weekendId, v.questionId)),
     onMutate: async (v) => {
       const key = ['picks', weekendId, userId];
       await qc.cancelQueries({ queryKey: key });
@@ -150,8 +182,15 @@ export function useMyConfirmations(weekendId: string | undefined, sessionIds: st
 
 export function useConfirmPicks(weekendId: string) {
   const qc = useQueryClient();
+  const { userId } = useAuth();
   return useMutation({
-    mutationFn: (sessionId: string) => rpc('confirm_picks', { p_session: sessionId }),
+    networkMode: 'always',
+    // goes after any picks still waiting, so it never confirms ahead of them
+    mutationFn: (sessionId: string) => sendOrKeep('confirm_picks', { p_session: sessionId }, `confirm:${sessionId}`, userId!, 'Your confirmation'),
+    onMutate: (sessionId) => {
+      const key = ['confirmed', weekendId, userId];
+      qc.setQueryData<Set<string>>(key, (old) => new Set([...(old ?? []), sessionId]));
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['confirmed', weekendId] });
       qc.invalidateQueries({ queryKey: ['progress'] });

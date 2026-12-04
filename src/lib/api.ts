@@ -32,6 +32,8 @@ export function toAppError(e: unknown): AppError {
 
 export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T> {
   if (isDemo) {
+    // the demo has no server, but behaves like it when you go offline
+    if (typeof navigator !== 'undefined' && (navigator as { onLine?: boolean }).onLine === false) throw new TypeError('Failed to fetch');
     try { return (await demoRpc(fn, args ?? {})) as T; } catch (e) { throw toAppError(e); }
   }
   const { data, error } = await supabase.rpc(fn, args ?? {});
