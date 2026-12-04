@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { RecapButton } from '@/components/RecapButton';
+import { ShareCardButton } from '@/components/ShareCardButton';
+import { DriverCard } from '@/components/DriverCard';
 import { useEventTierState, useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
 import { streakFor } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
@@ -75,7 +77,15 @@ export default function Me() {
       <RecapButton />
 
       <View style={{ gap: space(3) }}>
-        <SectionHeader title="Your driver card" />
+        <SectionHeader title="Your driver card" action={(() => {
+          const look = lookFor(profile, info.level, [...badges, ...occasions], tier);
+          const shown = showcase.map((k) => badges.find((b) => b.key === k)).filter((b): b is (typeof badges)[number] => !!b && !!b.tier);
+          return (
+            <ShareCardButton name={profile.display_name} colors={[look.livery.colors[0], '#0B0B0E', '#E8412C']}
+              card={(w) => <DriverCard width={w} name={profile.display_name} username={profile.username} look={look} info={info} streak={streak.current} badges={shown} />}
+              lines={[`Level ${info.level} · ${info.title}`, `${stats.points} points · ${stats.podiums} exact podiums${streak.current ? ` · ${streak.current} in a row` : ''}`]} />
+          );
+        })()} />
         <P muted style={{ fontSize: 13, marginTop: -space(1.5) }}>This is what everyone sees when they tap your name. Liveries, art, patterns and animated effects unlock as you level up; titles come with badges.</P>
         <CardEditor
           key={`${showcase.join()}|${profile.livery}|${profile.helmet}|${profile.car_number}|${profile.tagline}|${profile.fav_driver}|${profile.card_art}|${profile.card_pattern}|${profile.card_effect}|${profile.card_title}`}
