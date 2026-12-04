@@ -12,7 +12,6 @@ import { reportsFromSource, settleSection, type StoredQuestion } from '@game/set
 import type { ClassifiedRow, WeekendData } from '@game/rules.ts';
 import type { Driver, Section, Team } from '@game/types.ts';
 import { QUESTIONS } from '@/outsideline/bank';
-import { weekOf } from '../lib/battles';
 
 type Row = Record<string, unknown>;
 export const ME = '00000000-0000-4000-8000-000000000001';
@@ -79,12 +78,6 @@ for (const [other, status, by] of [[FRIENDS[1], 'accepted', FRIENDS[1]], [FRIEND
   const [ua, ub] = [ME, other].sort();
   db.friendships.push({ user_a: ua, user_b: ub, requested_by: by, status });
 }
-
-// weekly battles with Priya in the last few weeks (none yet this week: pick one)
-[3, 2, 1].forEach((back, i) => {
-  const [user_a, user_b] = [ME, FRIENDS[1]].sort();
-  db.battles.push({ week: weekOf(new Date(Date.now() - back * 7 * 86_400_000).toISOString()), user_a, user_b, started_by: i % 2 ? ME : FRIENDS[1], created_at: new Date().toISOString() });
-});
 
 const GROUP = id();
 db.groups.push({ id: GROUP, name: 'The Pit Wall', invite_code: 'PITW4L', created_by: ME, created_at: '2026-02-20T12:00:00Z' });
