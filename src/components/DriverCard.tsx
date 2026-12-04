@@ -3,7 +3,7 @@
  * your helmet design, your race number, your team-radio line, the driver you back, your level and
  * the badges you chose — framed in your level's border. Drawn with SVG so it looks the same everywhere.
  */
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,7 +20,9 @@ const useSvgId = () => useId().replace(/[^a-zA-Z0-9]/g, '');
 
 export { Helmet } from './Art';
 import { Morph } from './Morph';
-import { TierFrame, tierFor } from './TierFrame';
+import { TierFrame, tierFor, type Tier } from './TierFrame';
+import { TierUp } from './TierUp';
+import { Tilt } from './Tilt';
 
 /** The card's background: the livery as a diagonal gradient with racing stripes, or a chequered flag for a Legend. */
 function Livery({ look, width, height }: { look: Look; width: number; height: number }) {
@@ -64,9 +66,11 @@ export interface DriverCardProps {
   badges?: Badge[];
   favDriverName?: string | null;
   width: number;
+  /** play the tier-up: the frame of this (old) tier breaks and the card's own slams on */
+  tierUp?: Tier;
 }
 
-export function DriverCard({ name, username, look, info, streak = 0, badges = [], favDriverName, width }: DriverCardProps) {
+export function DriverCard({ name, username, look, info, streak = 0, badges = [], favDriverName, width, tierUp }: DriverCardProps) {
   const height = Math.round(width * 0.66);
   const light = look.livery.key === 'silver_arrow' || look.livery.key === 'gold_rush' || look.livery.key === 'papaya';
   const ink = light ? '#0B0B0E' : '#FFFFFF';
@@ -87,6 +91,8 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
     : lk.art.key === 'roundel' ? <Roundel look={lk} label={initials(name)} size={artW} />
     : <Helmet name={name} look={lk} size={artW} backdrop={false} />);
   const tier = tierFor(info.level, info.legendLaps);
+  const [swapped, setSwapped] = useState(!tierUp);
+  const under = swapped ? tier : tierUp!;
   const art = (
     <View style={{ alignSelf: 'flex-start' }}>
       {look.livery.cycle ? <Morph pairs={look.livery.cycle}>{(colors) => draw({ ...look, livery: { ...look.livery, colors } })}</Morph> : draw(look)}
@@ -111,6 +117,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
     </View>
   );
   return (
+    <Tilt width={width} height={height} radius={radius.xl} tier={tier}>
     <View
       accessible
       accessibilityLabel={`${name}'s driver card. ${info.title}${look.number ? `, number ${look.number}` : ''}${look.tagline ? `. "${look.tagline}"` : ''}`}
@@ -119,7 +126,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
       <Livery look={look} width={width} height={height} />
       <CardPattern look={look} width={width} height={height} />
       <CardEffect look={look} width={width} height={height} />
-      <TierFrame tier={tier} layer="under" width={width} height={height} radius={radius.xl} />
+      <TierFrame tier={under} layer="under" width={width} height={height} radius={radius.xl} />
       {/* the big race number, painted on the side */}
       {look.number ? (
         <Text style={{ position: 'absolute', right: space(3), bottom: -height * 0.12, fontFamily: font.displayHeavy, fontSize: height * 0.62, color: ink, opacity: 0.16, fontStyle: 'italic' }}>{look.number}</Text>
@@ -166,7 +173,9 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
           ) : null}
         </View>
       </View>
-      <TierFrame tier={tier} layer="over" width={width} height={height} radius={radius.xl} />
+      {tierUp ? null : <TierFrame tier={tier} layer="over" width={width} height={height} radius={radius.xl} />}
     </View>
+    {tierUp ? <TierUp from={tierUp} to={tier} width={width} height={height} radius={radius.xl} onSwap={() => setSwapped(true)} /> : null}
+    </Tilt>
   );
 }
