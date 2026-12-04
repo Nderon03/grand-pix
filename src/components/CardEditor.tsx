@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { occasion } from '@/lib/occasions';
-import { ARTS, EFFECTS, HELMETS, LIVERIES, NUMBER_ONE_LEVEL, PATTERNS, TAGLINE_MAX, TITLES, EVENT_WHY, isOpen, keepUnlocked, lockedChoices, nextUnlock, titleEarned, tryOnLook, type CardChoices, type Look } from '@/lib/cosmetics';
+import { ARTS, MATERIALS, materialFor, EFFECTS, HELMETS, LIVERIES, NUMBER_ONE_LEVEL, PATTERNS, TAGLINE_MAX, TITLES, EVENT_WHY, isOpen, keepUnlocked, lockedChoices, nextUnlock, titleEarned, tryOnLook, type CardChoices, type Look } from '@/lib/cosmetics';
 import type { LevelInfo } from '@/lib/progress';
 import type { Badge } from '@/lib/badges';
 import { useAllDrivers } from '@/lib/data';
@@ -30,6 +30,8 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [tab, setTab] = useState<Tab>('art');
+  // a level you're previewing from the cabinet (your art in that level's finish), or null for yours
+  const [peek, setPeek] = useState<number | null>(null);
   const drivers = useAllDrivers();
   const set = (patch: CardChoices) => setDraft((d) => ({ ...d, ...patch }));
   const n = num ? Number(num) : null;
@@ -37,7 +39,9 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
   const chosen: CardChoices = { ...draft, car_number: numberProblem ? null : n };
   // the preview shows exactly what you picked, locked or not
   // tried-on picks show as chosen; the metal and finish are your real level's
-  const look = { ...tryOnLook(chosen), eventTier: Math.max(1, eventTier), level: info.level };
+  const look = { ...tryOnLook(chosen), eventTier: Math.max(1, eventTier), level: peek ?? info.level };
+  const mine = { ...look, level: info.level };
+  const peeking = peek ? MATERIALS.find((x) => x.m.key === materialFor(peek).key) ?? null : null;
   const earned = [...allBadges, ...occasions];
   const locked = lockedChoices(chosen, info.level, earned, eventTier);
   const toSave = keepUnlocked({ ...chosen, tagline: draft.tagline?.trim() || null }, saved, info.level, earned, eventTier);
@@ -64,15 +68,16 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
       <View onLayout={(e) => setWidth(Math.min(560, e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         {width ? <DriverCard width={width} name={name} username={username} look={look} info={info} streak={streak} badges={badges} favDriverName={fav?.name} /> : null}
       </View>
-      {locked.length ? (
+      {locked.length || peeking ? (
         <View style={{ gap: space(2), backgroundColor: c.pushSoft, borderColor: c.push, borderWidth: 1, borderRadius: radius.md, padding: space(3) }}>
           <Row gap={2}>
             <Ionicons name="eye-outline" size={16} color={c.push} />
             <Text style={{ fontFamily: font.bodySemi, fontSize: 12, letterSpacing: 1, color: c.push }}>TRYING IT ON</Text>
           </Row>
+          {peeking ? <P style={{ fontSize: 13 }}>Your {look.art.key === 'car' ? 'car' : look.art.key === 'roundel' ? 'roundel' : 'helmet'} in {peeking.m.name.toLowerCase()} <Text style={{ color: c.muted }}>· {peeking.from > info.level ? `unlocks at level ${peeking.from}` : `from level ${peeking.from}`}</Text></P> : null}
           {locked.map((l) => <P key={l.field} style={{ fontSize: 13 }}>{l.name} <Text style={{ color: c.muted }}>· {l.why.startsWith('level') ? 'unlocks at' : l.why.endsWith('badge') ? 'earned with a' : 'earned by'} {l.why}</Text></P>)}
           <Row gap={2} style={{ flexWrap: 'wrap' }}>
-            <Button small variant="secondary" icon="arrow-undo" title="Back to my look" onPress={() => { const back = keepUnlocked(chosen, saved, info.level, earned, eventTier); setDraft(back); setNum(back.car_number ? String(back.car_number) : ''); }} />
+            <Button small variant="secondary" icon="arrow-undo" title="Back to my look" onPress={() => { const back = keepUnlocked(chosen, saved, info.level, earned, eventTier); setPeek(null); setDraft(back); setNum(back.car_number ? String(back.car_number) : ''); }} />
           </Row>
           <P faint style={{ fontSize: 12 }}>Everyone else sees your card without these until you unlock them. Saving keeps your unlocked picks.</P>
         </View>
@@ -102,6 +107,22 @@ export function CardEditor({ name, username, info, streak, badges, allBadges = [
                     <Tile key={x.key} name={x.name} on={look.art.key === x.key} locked={x.unlock > info.level} why={`LVL ${x.unlock}`} onPress={() => set({ card_art: x.key })} height={84}>
                       <ArtPreview look={lk} name={name} big />
                     </Tile>
+                  );
+                })}
+              </Grid>
+            </Section>
+            <Section title="Finish cabinet" hint={`${look.art.key === 'car' ? 'Your car gets a finer finish as you level up, and faster: wheels spin from silver, sparks fly at gold, light runs down it when jewelled, and the wingtips trail light at diamond.' : 'Your art takes a finer metal every couple of levels, with gems and sparkle at the top.'} Tap one to see it on your card.`}>
+              <Grid cols={3}>
+                {MATERIALS.map((x) => {
+                  const got = info.level >= x.from;
+                  const now = materialFor(info.level).key === x.m.key;
+                  const viewing = peeking ? peeking.m.key === x.m.key : now;
+                  return (
+                    <Pressable key={x.from} onPress={() => setPeek(now ? null : x.from)} accessibilityRole="button" accessibilityLabel={`Preview the ${x.m.name} finish`} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: viewing ? 2 : 1, borderColor: viewing ? (now ? c.gold : c.push) : c.border, backgroundColor: c.surfaceAlt, opacity: got || viewing ? 1 : 0.6 }}>
+                      <View style={{ height: 58, justifyContent: 'center' }}><ArtPreview look={{ ...mine, level: now ? info.level : x.from }} name={name} /></View>
+                      <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, color: c.text, textAlign: 'center' }} numberOfLines={1}>{x.m.name}</Text>
+                      <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : viewing ? c.push : c.faint }}>{now ? 'YOURS NOW' : viewing ? 'PREVIEWING' : got ? 'EARNED' : `LVL ${x.from}`}</Text>
+                    </Pressable>
                   );
                 })}
               </Grid>
