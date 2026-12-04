@@ -3,6 +3,7 @@ import { Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { RecapButton } from '@/components/RecapButton';
 import { useEventTierState, useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
 import { streakFor } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
@@ -73,6 +74,8 @@ export default function Me() {
         <CareerTrack info={info} />
         <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/driver/${userId}`)} />
       </Card>
+
+      <RecapButton />
 
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Your driver card" />
