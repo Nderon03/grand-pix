@@ -6,6 +6,8 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
+import { CollectionButton } from '@/components/Collection';
+import { collectionFor } from '@/lib/collection';
 import { DriverCard } from '@/components/DriverCard';
 import { useEventTierState, useMyScores, useSpoilerSafe, useSettledWeekends } from '@/lib/data';
 import { streakFor } from '@/lib/social';
@@ -72,6 +74,7 @@ export default function Me() {
       <Card style={{ gap: space(2) }}>
         <CareerTrack info={info} />
         <Button small variant="ghost" icon="person-circle-outline" title="See your profile as others do" onPress={() => router.push(`/driver/${userId}`)} />
+        <CollectionButton groups={() => collectionFor(info.level, badges, occasions, tier)} />
       </Card>
 
       <RecapButton />
