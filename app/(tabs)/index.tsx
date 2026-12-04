@@ -13,6 +13,7 @@ import { lookFor } from '@/lib/cosmetics';
 import { OutsideLinePromo } from '@/components/OutsideLinePromo';
 import { SurvivorPromo } from '@/components/SurvivorPromo';
 import { UnlockMoment } from '@/components/UnlockMoment';
+import { WeekWin } from '@/components/WeekWin';
 import { RaceControl, SECTOR_COLOR, SessionClock } from '@/components/Broadcast';
 import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
@@ -63,6 +64,7 @@ export default function Home() {
       <Rivals seasonId={season.data?.id} />
       <SurvivorPromo />
       <UnlockMoment />
+      <WeekWin />
       <OutsideLinePromo />
       <SeasonPicksPromo seasonId={season.data?.id} now={now} />
       <NextSeason />
