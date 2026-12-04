@@ -10,13 +10,14 @@ import { useCalendar, useGroupSeasonRows, useReveals, useSeasons, useStandings }
 import { seasonAwards } from '@/lib/social';
 import { useAuth } from '@/providers/AuthProvider';
 import { ChequeredFlag } from './ChequeredFlag';
+import { AwardsNightButton } from './AwardsNight';
 import { Card, Mono, P, Row, SectionHeader, Strong } from './ui';
 import { peek } from './CardPeek';
 import { c, font, radius, space } from '@/theme/tokens';
 
 const ICON_COLOR: Record<string, string> = { champion: c.gold, send_it: c.push, push: c.push, podium: c.gold, sharp: c.good, spoon: c.bronze };
 
-export function SeasonAwards({ groupId, members }: { groupId: string; members: { user_id: string; profiles?: { display_name: string } | null }[] }) {
+export function SeasonAwards({ groupId, groupName, members }: { groupId: string; groupName?: string; members: { user_id: string; profiles?: { display_name: string } | null }[] }) {
   const { profile } = useAuth();
   const seasons = useSeasons();
   const reveals = useReveals();
@@ -59,6 +60,8 @@ export function SeasonAwards({ groupId, members }: { groupId: string; members: {
     <View style={{ gap: space(3) }}>
       <SectionHeader title={`${season.name} awards`} />
       <ChequeredFlag title="Season over" caption="The awards for this group's season." />
+      <AwardsNightButton storageKey={`awards-night:${groupId}:${season.id}`} heading={`${season.name} awards`} group={groupName ?? 'Your group'}
+        awards={awards.map((a) => ({ ...a, winners: a.winners.map(name), color: ICON_COLOR[a.key] ?? c.gold }))} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
         {awards.map((a) => (
           <View key={a.key} style={{ flexBasis: '48%', flexGrow: 1, backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: `${ICON_COLOR[a.key] ?? c.gold}77`, padding: space(3), gap: 4 }}>

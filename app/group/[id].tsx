@@ -62,7 +62,7 @@ export default function GroupScreen() {
         )}
       </View>
 
-      {!isGlobal && g ? <SeasonAwards groupId={g.id} members={group.data!.members} /> : null}
+      {!isGlobal && g ? <SeasonAwards groupId={g.id} groupName={g.name} members={group.data!.members} /> : null}
       {!isGlobal && g ? <Members groupId={g.id} members={group.data!.members} /> : null}
     </Screen>
   );
