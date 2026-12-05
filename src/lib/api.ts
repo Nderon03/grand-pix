@@ -35,13 +35,14 @@ export function toAppError(e: unknown): AppError {
   return new AppError(key ?? err?.code ?? 'error', key ? FRIENDLY[key] : msg);
 }
 
-export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T> {
+/** `schema` reaches a function in another schema of the shared project (e.g. 'public' for Sports Brain). */
+export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown>, opts?: { schema?: string }): Promise<T> {
   if (isDemo) {
     // the demo has no server, but behaves like it when you go offline
     if (typeof navigator !== 'undefined' && (navigator as { onLine?: boolean }).onLine === false) throw new TypeError('Failed to fetch');
     try { return (await demoRpc(fn, args ?? {})) as T; } catch (e) { throw toAppError(e); }
   }
-  const { data, error } = await supabase.rpc(fn, args ?? {});
+  const { data, error } = await (opts?.schema ? supabase.schema(opts.schema) : supabase).rpc(fn, args ?? {});
   if (error) throw toAppError(error);
   return data as T;
 }

@@ -150,6 +150,11 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       db.pick_confirmations.push({ user_id: ME, session_id: a.p_session, confirmed_at: new Date().toISOString() });
       return null;
     }
+    case 'sports_brain': return [
+      { rank: 1, user_id: 'demo-ada', display_name: 'Ada', brain: 251, apps: 3, wrestling: 88, f1: 79, football: 84 },
+      { rank: 2, user_id: ME, display_name: 'You', brain: 155, apps: 2, wrestling: null, f1: 81, football: 74 },
+      { rank: 3, user_id: 'demo-bo', display_name: 'Bo', brain: 97, apps: 1, wrestling: null, f1: 97, football: null },
+    ];
     case 'pick_split': {
       const members = a.p_group ? new Set(db.memberships.filter((m) => m.group_id === a.p_group).map((m) => m.user_id)) : null;
       const counts = new Map<string, { question_id: unknown; option_id: unknown; picks: number }>();

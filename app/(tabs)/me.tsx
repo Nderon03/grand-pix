@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
 import { CollectionButton } from '@/components/Collection';
+import { SportsBrain } from '@/components/SportsBrain';
 import { HowItWorksButton } from '@/components/Intro';
 import { collectionFor } from '@/lib/collection';
 import { DriverCard } from '@/components/DriverCard';
@@ -79,6 +80,7 @@ export default function Me() {
         <HowItWorksButton />
       </Card>
 
+      <SportsBrain here="f1" />
       <RecapButton />
 
       <View style={{ gap: space(3) }}>
