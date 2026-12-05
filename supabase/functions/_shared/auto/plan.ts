@@ -42,7 +42,8 @@ export function recheckDue(endsAt: string, now: number, lastCheckedAt: string | 
   const last = Date.parse(lastCheckedAt);
   const finalAt = end + 3 * 60 * MIN;
   if (last < finalAt && now >= finalAt) return true;
-  return now - last >= (now < finalAt ? 15 : 60) * MIN;
+  // a minute short of 15/60: the scheduler runs every 15 minutes, give or take a few seconds
+  return now - last >= (now < finalAt ? 14 : 59) * MIN;
 }
 
 export interface Form { quali: number[]; race: number[] }
