@@ -20,6 +20,8 @@ export interface WeekendDef {
   q1Watch: string[];
   /** drivers near the points: "Top-10 finish for X?" (1–2) */
   topTenWatch: string[];
+  /** race-day forecast: chance of rain during the race (0–1), if known */
+  rainChance?: number | null;
 }
 
 /** The lap the live call is about. */
@@ -101,7 +103,13 @@ function raceSection(w: WeekendDef, section: Section): QuestionDef[] {
     key: `${s}_sc`, section, kind: 'neutralisation', prompt: 'Safety car or virtual safety car?', minSources: 1,
     options: [band('none', 'Neither', 20, 0), band('vsc', 'VSC only', 25), band('sc', 'Safety car only', 15, 5), band('both', 'Both', 15, 5)],
   });
-  const wet = q({ key: `${s}_wet`, section, kind: 'wet_tyres', prompt: 'Will inters or wets be used?', options: yesNo(15, 0.15), minSources: 1 });
+  // priced from the forecast when there is one (the race only; sprints keep the usual odds)
+  const rain = !sprint && w.rainChance != null ? w.rainChance : null;
+  const wet = q({
+    key: `${s}_wet`, section, kind: 'wet_tyres', minSources: 1,
+    prompt: rain != null ? `Will inters or wets be used? (Forecast: ${Math.round(rain * 100)}% chance of rain)` : 'Will inters or wets be used?',
+    options: yesNo(15, rain != null ? Math.min(0.85, Math.max(0.08, rain)) : 0.15),
+  });
   const topTen = top10 ? q({ key: `${s}_top10_${top10}`, section, kind: 'top_ten', prompt: `Top-10 finish for ${nameOf(w, top10)}?`, options: yesNo(10, 0.5), about: [top10] }) : null;
   const tm = pair ? teammates(w, section, `${s}_tm_${pair[0]}_${pair[1]}`, pair, 'teammate_race', 'Teammates: who finishes ahead?') : null;
   if (sprint) return [podium, neutral, wet, topTen, tm].filter((x): x is QuestionDef => !!x);

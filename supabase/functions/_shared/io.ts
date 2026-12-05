@@ -1,6 +1,7 @@
 // Server-side I/O for the autopilot Edge Function (Deno). Every decision is made by the pure,
 // tested code in ./game and ./auto; this file only fetches, reads and writes.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { circuitLocation, forecastUrl, rainChance } from './auto/weather.ts';
 import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseLapLeader, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { bestMove, moveLine, withRound, type GroupTotals } from './auto/movement.ts';
@@ -148,8 +149,15 @@ export async function buildCardIfDue(db: Db, weekend: Row, entries: EntryDriver[
   await syncEntries(db, weekend.id, entries);
   const form = await recentForm(year, weekend.round);
   const watch = watchLists(entries.map((e) => ({ id: e.id, teamId: e.teamId })), form, weekend.round);
+  // the race-day forecast prices the wet-tyres question (no forecast: the usual odds)
+  const race = sessions.find((s) => s.kind === 'race');
+  let rain: number | null = null;
+  try {
+    const loc = race ? circuitLocation(await fetchJson(`${JOLPICA}/${year}/${weekend.round}.json`)) : null;
+    if (loc && race) rain = rainChance(await fetchJson(forecastUrl(loc.lat, loc.lon, race.scheduled_start)), race.scheduled_start);
+  } catch { /* forecast unavailable */ }
   const defs = buildWeekendCard({
-    name: weekend.name, sprint: weekend.sprint, ...watch,
+    name: weekend.name, sprint: weekend.sprint, ...watch, rainChance: rain,
     drivers: entries.map((e) => ({ id: e.id, name: e.name, teamId: e.teamId })),
     teams: [...new Map(entries.map((e) => [e.teamId, { id: e.teamId, name: e.team }])).values()],
   });
@@ -166,7 +174,7 @@ export async function buildCardIfDue(db: Db, weekend: Row, entries: EntryDriver[
     await db.from('options').insert(def.options.map((o, i) => ({ question_id: q!.id, key: o.key, label: o.label, points: o.points, push_penalty: o.pushPenalty, sort: i })));
   }
   await db.from('weekends').update({ status: 'published' }).eq('id', weekend.id);
-  log.push(`R${weekend.round} ${weekend.name}: card built (${defs.length} questions) and published`);
+  log.push(`R${weekend.round} ${weekend.name}: card built (${defs.length} questions${rain != null ? `, ${Math.round(rain * 100)}% rain forecast` : ''}) and published`);
   if (await once(db, `new-card:${weekend.id}`)) await push(await tokensFor(db, null), MESSAGES.newCard(weekend.name), { weekend: weekend.id });
 }
 
