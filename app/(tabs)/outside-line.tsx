@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, RefreshControl, Share, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeButton, WithHome } from '@/components/HomeButton';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, Disclaimer, Empty, ErrorText, Label, LoadError, Loading, Mono, P, Row, Screen, SectionHeader, Strong, Tag } from '@/components/ui';
 import { TimingTower } from '@/components/Broadcast';
@@ -36,10 +37,10 @@ export default function OutsideLine() {
   const insets = useSafeAreaInsets();
   const [last, setLast] = useState<{ corner: Corner; result: SubmitResult } | null>(null);
   const [view, setView] = useState<number | null>(null);
-  if (today.isLoading) return <Loading />;
-  if (today.isError || !today.data) return <LoadError error={today.error} onRetry={() => today.refetch()} />;
+  if (today.isLoading) return <WithHome><Loading /></WithHome>;
+  if (today.isError || !today.data) return <WithHome><LoadError error={today.error} onRetry={() => today.refetch()} /></WithHome>;
   const t = today.data;
-  if (!t.corners.length) return <Screen><Empty icon="git-branch-outline" title="No lap yet" body="Today’s OUTSIDE LINE is being set up. Check back in a minute." /></Screen>;
+  if (!t.corners.length) return <WithHome><Screen><Empty icon="git-branch-outline" title="No lap yet" body="Today’s OUTSIDE LINE is being set up. Check back in a minute." /></Screen></WithHome>;
   const next = t.corners.find((x) => !x.mine);
   const showing = view !== null ? t.corners.find((x) => x.corner === view) : null;
 
@@ -48,7 +49,7 @@ export default function OutsideLine() {
       <Screen refreshControl={<RefreshControl refreshing={today.isRefetching} onRefresh={() => { today.refetch(); }} tintColor={c.primary} />}>
         <View style={{ gap: space(1.5) }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Tag label="Daily lap" color={c.push} />
+            <Row style={{ alignItems: 'center' }}><HomeButton /><Tag label="Daily lap" color={c.push} /></Row>
             <Mono size={12} color={c.faint}>{t.day} · {t.players} ON TRACK</Mono>
           </Row>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 40, lineHeight: 42, color: c.text, letterSpacing: -0.5 }}>OUTSIDE <Text style={{ color: c.push }}>LINE</Text></Text>
