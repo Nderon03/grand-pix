@@ -33,6 +33,9 @@ export default function Survivor() {
   const entries = useEntries(current?.id);
   const friends = useFriendships();
   const [who, setWho] = useState<'everyone' | 'friends'>('everyone');
+  // a tap only selects; the pick is saved when you press Confirm right under it
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const ids = sv.state.players.map((p) => p.userId);
   const names = useNames(ids);
   const nameOf = (id: string) => (id === userId ? 'You' : names.data?.find((n) => n.id === id)?.display_name ?? '…');
@@ -85,28 +88,52 @@ export default function Survivor() {
             <Card><P muted>The entry list isn’t out yet. Check back closer to the weekend.</P></Card>
           ) : (
             <>
-              <P muted style={{ fontSize: 13 }}>{myPick ? `Your pick: ${driverName(myPick)}. You can change it until lights out.` : me ? 'Make your pick before lights out, or you’re out.' : 'Make a pick to join. Entries close after the first four races.'}</P>
+              {saved && myPick && !chosen ? (
+                <Row gap={1.5}>
+                  <Ionicons name="checkmark-circle" size={16} color={c.good} />
+                  <P style={{ fontSize: 13, color: c.good, flex: 1 }}>Locked in: {driverName(myPick)}. You can change it until lights out.</P>
+                </Row>
+              ) : (
+                <P muted style={{ fontSize: 13 }}>{myPick ? `Your pick: ${driverName(myPick)}. You can change it until lights out.` : me ? 'Tap a driver, then confirm. Pick before lights out, or you’re out.' : 'Tap a driver, then confirm to join. Entries close after the first four races.'}</P>
+              )}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-                {grid.map((id) => {
+                {grid.map((id, i) => {
                   const on = myPick === id;
+                  const sel = chosen === id;
                   const taken = used.has(id);
+                  // two tiles a row: the confirm bar goes straight after the chosen driver's row
+                  const ci = chosen ? grid.indexOf(chosen) : -1;
+                  const confirmHere = ci >= 0 && i === Math.min(ci | 1, grid.length - 1);
                   return (
+                    <React.Fragment key={id}>
                     <Pressable
-                      key={id}
                       disabled={taken || act.isPending}
-                      onPress={() => act.mutate({ weekend: current.id, driver: id })}
+                      onPress={() => { act.reset(); setSaved(false); setChosen(on ? null : id); }}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: on, disabled: taken }}
+                      accessibilityState={{ selected: on || sel, disabled: taken }}
                       accessibilityLabel={`${driverName(id)}${taken ? ', already used this season' : ''}`}
-                      style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(3), borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? c.good : c.border, backgroundColor: on ? c.goodSoft : c.surface, opacity: taken ? 0.35 : 1 }}
+                      style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(3), borderRadius: radius.md, borderWidth: on || sel ? 2 : 1, borderColor: sel ? c.primary : on ? c.good : c.border, backgroundColor: sel ? c.primarySoft : on ? c.goodSoft : c.surface, opacity: taken ? 0.35 : 1 }}
                     >
-                      <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: on ? c.good : c.borderStrong }} />
+                      <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: sel ? c.primary : on ? c.good : c.borderStrong }} />
                       <View style={{ flex: 1 }}>
                         <Strong style={{ fontSize: 14 }} numberOfLines={1}>{driverName(id)}</Strong>
                         <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>{taken ? 'Used this season' : entries.data?.get(id)?.team}</P>
                       </View>
-                      {on ? <Ionicons name="checkmark-circle" size={18} color={c.good} /> : null}
+                      {on ? <Ionicons name="checkmark-circle" size={18} color={c.good} /> : sel ? <Ionicons name="radio-button-on" size={18} color={c.primary} /> : null}
                     </Pressable>
+                    {confirmHere && chosen ? (
+                      <View style={{ flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(2.5), borderRadius: radius.md, borderWidth: 1, borderColor: c.primary, backgroundColor: c.panel }}>
+                        <View style={{ flex: 1 }}>
+                          <Strong style={{ fontSize: 14 }} numberOfLines={1}>{surname(driverName(chosen))} for R{current.round}?</Strong>
+                          <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>{myPick ? `Replaces ${surname(driverName(myPick))}` : 'One use a season'}</P>
+                        </View>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={8} disabled={act.isPending} onPress={() => setChosen(null)} style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.6 : 1 })}>
+                          <Ionicons name="close" size={20} color={c.muted} />
+                        </Pressable>
+                        <Button small variant="good" icon="checkmark" title="Confirm" loading={act.isPending} onPress={() => act.mutate({ weekend: current.id, driver: chosen }, { onSuccess: () => { setChosen(null); setSaved(true); } })} />
+                      </View>
+                    ) : null}
+                    </React.Fragment>
                   );
                 })}
               </View>
@@ -160,6 +187,8 @@ export default function Survivor() {
     </Screen>
   );
 }
+
+const surname = (name: string) => name.split(' ').slice(-1)[0];
 
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
