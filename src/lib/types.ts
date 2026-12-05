@@ -22,6 +22,8 @@ export interface QuestionRow {
   pushable: boolean; admin_confirm_only: boolean; multi_correct: boolean; picks_allowed: number; ordered: boolean; order_bonus: number;
   about: string[]; is_weekend: boolean; status: 'open' | 'settled' | 'void'; correct_option_ids: string[]; void_option_ids: string[];
   void_reason: string | null; options: OptionRow[];
+  /** a live call: picked from this many minutes after the session starts, for this long */
+  live_offset_min?: number | null; live_length_min?: number | null;
 }
 export interface PickRow { user_id: string; question_id: string; slot: number; option_id: string; weekend_id: string; session_id: string; is_push: boolean; picked_at: string }
 export interface Group { id: string; name: string; invite_code: string; created_by: string; created_at: string }

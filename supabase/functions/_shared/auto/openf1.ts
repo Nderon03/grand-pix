@@ -101,5 +101,20 @@ export function sessionData(kind: Section, input: {
   const stints: Stint[] | null = input.stints
     ? input.stints.filter((s) => drivers.has(Number(s.driver_number))).map((s) => ({ driverId: drivers.get(Number(s.driver_number))!, compound: String(s.compound ?? ''), lapStart: Number(s.lap_start ?? 0), lapEnd: Number(s.lap_end ?? 0) }))
     : null;
-  return { classification: rows, raceControl: race ? raceControl : undefined, stints: race ? stints : undefined };
+  return { classification: rows, raceControl: race ? raceControl : undefined, stints: race ? stints : undefined, lapLeaders: race && input.laps ? lapLeaders(input.laps, drivers) : undefined };
+}
+
+/** Who led at the end of each lap: the first car to complete it. */
+export function lapLeaders(laps: Json[], drivers: Map<number, string>): Record<number, string> {
+  const first = new Map<number, { at: number; id: string }>();
+  for (const l of laps) {
+    const ms = secToMs(l.lap_duration);
+    const id = drivers.get(Number(l.driver_number));
+    if (!l.date_start || !ms || !id) continue;
+    const end = Date.parse(l.date_start) + ms;
+    const lap = Number(l.lap_number);
+    const cur = first.get(lap);
+    if (!cur || end < cur.at) first.set(lap, { at: end, id });
+  }
+  return Object.fromEntries([...first].map(([lap, v]) => [lap, v.id]));
 }

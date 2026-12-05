@@ -81,10 +81,11 @@ export async function card(locks: Partial<Record<Section, number>> = {}, sprint 
   for (const def of buildWeekendCard(weekend(sprint))) {
     const { rows: [qr] } = await sql(
       `insert into questions (weekend_id, session_id, scored_session_id, key, kind, prompt, sort, pushable, admin_confirm_only, min_sources,
-         multi_correct, picks_allowed, ordered, order_bonus, about, is_weekend)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning id`,
+         multi_correct, picks_allowed, ordered, order_bonus, about, is_weekend, live_offset_min, live_length_min)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning id`,
       [w.id, session[def.section], session[scoringSection(def)], def.key, def.kind, def.prompt, sort++, def.pushable, def.adminConfirmOnly,
-        def.minSources, !!def.multiCorrect, def.picks ?? 1, !!def.ordered, def.orderBonus ?? 0, def.about ?? [], !!def.weekend],
+        def.minSources, !!def.multiCorrect, def.picks ?? 1, !!def.ordered, def.orderBonus ?? 0, def.about ?? [], !!def.weekend,
+        def.live?.offsetMin ?? null, def.live?.lengthMin ?? null],
     );
     q[def.key] = qr.id;
     let osort = 0;

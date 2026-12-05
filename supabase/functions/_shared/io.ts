@@ -1,11 +1,11 @@
 // Server-side I/O for the autopilot Edge Function (Deno). Every decision is made by the pure,
 // tested code in ./game and ./auto; this file only fetches, reads and writes.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
+import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseLapLeader, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { bestMove, moveLine, withRound, type GroupTotals } from './auto/movement.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
-import { buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
+import { LIVE_LAP, buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
 import { dueForCheck, fetchAllPages, isLive, lastCompleteSeason, newEntity, verifyQuestion } from './auto/verify.ts';
 import type { BankQuestion, Entity } from './game/bankTypes.ts';
 import { reportsFromSource, settleSection, type StoredQuestion } from './game/settle.ts';
@@ -160,6 +160,7 @@ export async function buildCardIfDue(db: Db, weekend: Row, entries: EntryDriver[
       weekend_id: weekend.id, session_id: sid(def.section), scored_session_id: sid(scoringSection(def)), key: def.key, kind: def.kind, prompt: def.prompt, sort,
       pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect,
       picks_allowed: def.picks ?? 1, ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend,
+      live_offset_min: def.live?.offsetMin ?? null, live_length_min: def.live?.lengthMin ?? null,
     }).select('id').single();
     if (error) throw new Error(`card ${weekend.name}: ${error.message}`);
     await db.from('options').insert(def.options.map((o, i) => ({ question_id: q!.id, key: o.key, label: o.label, points: o.points, push_penalty: o.pushPenalty, sort: i })));
@@ -183,9 +184,20 @@ export async function ensureSeasonPicks(db: Db, seasonId: string, year: number, 
 }
 
 // ── reminders ─────────────────────────────────────────────────────────────────────────────────
+/** Before lights out: the live call is about to open (the Autopilot runs every 15 minutes, so tell people early). */
+export async function liveCallSoon(db: Db, weekend: Row, session: Row, now: number) {
+  if (session.kind !== 'race' || session.cancelled) return;
+  const start = Date.parse(session.moved_start ?? session.scheduled_start);
+  const mins = Math.round((start - now) / 60_000);
+  if (mins <= 0 || mins > 16) return;
+  const { count } = await db.from('questions').select('id', { count: 'exact', head: true }).eq('session_id', session.id).not('live_length_min', 'is', null);
+  if (!count || !(await once(db, `live-soon:${session.id}`))) return;
+  await push(await tokensFor(db, null), MESSAGES.liveSoon(weekend.name, mins), { weekend: weekend.id });
+}
+
 export async function remind(db: Db, weekend: Row, session: Row, now: number) {
   if (!reminderDue(session.locks_at, now)) return;
-  const { data: qs } = await db.from('questions').select('id, picks_allowed').eq('session_id', session.id).eq('status', 'open');
+  const { data: qs } = await db.from('questions').select('id, picks_allowed').eq('session_id', session.id).eq('status', 'open').is('live_length_min', null);
   const needed = (qs ?? []).reduce((n, q) => n + q.picks_allowed, 0);
   if (!needed) return;
   const [{ data: profiles }, { data: confirmed }, { data: picks }] = await Promise.all([
@@ -210,8 +222,14 @@ export function defFromRow(q: Row, options: Row[], sessions: Row[]): StoredQuest
     minSources: q.min_sources, multiCorrect: q.multi_correct, picks: q.picks_allowed, ordered: q.ordered, orderBonus: q.order_bonus,
     about: q.about, weekend: q.is_weekend, scoredWith: q.scored_session_id !== q.session_id ? kindOf(q.scored_session_id) : undefined,
     options: options.sort((a, b) => a.sort - b.sort).map((o) => ({ key: o.key, label: o.label, points: o.points, pushPenalty: o.push_penalty })),
+    live: q.live_length_min != null ? { offsetMin: q.live_offset_min ?? 0, lengthMin: q.live_length_min } : undefined,
   };
-  return { id: q.id, def, optionIds: Object.fromEntries(options.map((o) => [o.key, o.id])), locksAt: sessions.find((s) => s.id === q.session_id)!.locks_at, voided: q.status === 'void' && q.resolved_by === 'card-change' };
+  const session = sessions.find((s) => s.id === q.session_id)!;
+  // a live call counts if it was made before its window closed (not the section's lock)
+  const locksAt = def.live
+    ? new Date(Date.parse(session.moved_start ?? session.scheduled_start) + (def.live.offsetMin + def.live.lengthMin) * 60_000).toISOString()
+    : session.locks_at;
+  return { id: q.id, def, optionIds: Object.fromEntries(options.map((o) => [o.key, o.id])), locksAt, voided: q.status === 'void' && q.resolved_by === 'card-change' };
 }
 
 /** Both sources' data for the sessions a settle needs (the race also needs qualifying and the sprint for weekend questions). */
@@ -225,7 +243,12 @@ export async function weekendData(year: number, round: number, sessions: Row[], 
     // Jolpica
     try {
       if (kind === 'qualifying') jolpica[kind] = { classification: parseQualifying(await fetchJson(`${JOLPICA}/${year}/${round}/qualifying.json`)) };
-      if (kind === 'race') jolpica[kind] = { classification: parseRaceResults(await fetchJson(`${JOLPICA}/${year}/${round}/results.json`)) };
+      if (kind === 'race') {
+        jolpica[kind] = { classification: parseRaceResults(await fetchJson(`${JOLPICA}/${year}/${round}/results.json`)) };
+        // the live call's lap; if the lap isn't there this source says nothing about it
+        const lead = jolpica[kind]!.classification ? parseLapLeader(await fetchJson(`${JOLPICA}/${year}/${round}/laps/${LIVE_LAP}.json`).catch(() => null)) : null;
+        if (lead) jolpica[kind]!.lapLeaders = { [lead.lap]: lead.driverId };
+      }
       if (kind === 'sprint') jolpica[kind] = { classification: parseRaceResults(await fetchJson(`${JOLPICA}/${year}/${round}/sprint.json`), 'SprintResults') };
       // Sprint Qualifying: not in the Ergast scheme — OpenF1 only, so its questions go to the admin queue with a suggestion
     } catch { /* a source that's down simply says nothing this run */ }
@@ -275,7 +298,14 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   const at = new Date(now).toISOString();
   const fresh = [...reportsFromSource('openf1', stored, openf1, teamOf, at), ...reportsFromSource('jolpica', stored, jolpica, teamOf, at)]
     // a source that has nothing for a session says nothing (rather than "can't tell")
-    .filter((r) => r.answer !== null || (r.source === 'openf1' ? openf1 : jolpica)[stored.find((s) => s.id === r.questionId)!.def.section]?.classification);
+    .filter((r) => {
+      const def = stored.find((s) => s.id === r.questionId)!.def;
+      const src = (r.source === 'openf1' ? openf1 : jolpica)[def.section];
+      if (r.answer !== null) return true;
+      // nor does one that doesn't cover the live call's lap
+      if (def.kind === 'leader_at_lap' && !src?.lapLeaders) return false;
+      return !!src?.classification;
+    });
   const { data: existing } = await db.from('result_reports').select('*').in('question_id', qids);
   const toWrite = changedReports((existing ?? []).map((e) => ({ questionId: e.question_id, source: e.source, answer: e.answer, createdAt: e.created_at })), fresh);
   if (toWrite.length) await db.from('result_reports').insert(toWrite.map((r) => ({ question_id: r.questionId, source: r.source, answer: r.answer })));

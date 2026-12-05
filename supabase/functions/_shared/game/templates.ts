@@ -22,6 +22,9 @@ export interface WeekendDef {
   topTenWatch: string[];
 }
 
+/** The lap the live call is about. */
+export const LIVE_LAP = 25;
+
 const pen = (n: number) => Math.max(PUSH_MIN_PENALTY, n);
 
 /** Driver options in alphabetical order, so the list never hints at the "obvious" pick. */
@@ -102,6 +105,15 @@ function raceSection(w: WeekendDef, section: Section): QuestionDef[] {
   const topTen = top10 ? q({ key: `${s}_top10_${top10}`, section, kind: 'top_ten', prompt: `Top-10 finish for ${nameOf(w, top10)}?`, options: yesNo(10, 0.5), about: [top10] }) : null;
   const tm = pair ? teammates(w, section, `${s}_tm_${pair[0]}_${pair[1]}`, pair, 'teammate_race', 'Teammates: who finishes ahead?') : null;
   if (sprint) return [podium, neutral, wet, topTen, tm].filter((x): x is QuestionDef => !!x);
+  const climber = q({
+    key: `${s}_climber`, section, kind: 'biggest_climber', prompt: 'Charge of the race: who gains the most places from the grid?',
+    options: driverOptions(w.drivers, 20, [band('nobody', 'Nobody gains a place', 40)]), multiCorrect: true,
+  });
+  // the live call: made in the first 10 minutes of the race, watching it
+  const live = q({
+    key: `${s}_live_lead_${LIVE_LAP}`, section, kind: 'leader_at_lap', prompt: `Live call: who leads after lap ${LIVE_LAP}?`,
+    options: driverOptions(w.drivers, 15), pushable: false, minSources: 1, live: { offsetMin: 0, lengthMin: 10 },
+  });
   return [
     podium,
     neutral,
@@ -117,6 +129,8 @@ function raceSection(w: WeekendDef, section: Section): QuestionDef[] {
     }),
     q({ key: `${s}_first_out`, section, kind: 'first_retirement', prompt: 'First retirement?', options: driverOptions(w.drivers, 20, [band('nobody', 'Nobody retires', 25)]) }),
     q({ key: `${s}_red`, section, kind: 'red_flag', prompt: 'Red flag?', options: yesNo(15, 0.15), minSources: 1 }),
+    climber,
+    live,
   ].filter((x): x is QuestionDef => !!x);
 }
 

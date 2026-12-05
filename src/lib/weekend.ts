@@ -20,7 +20,8 @@ export function nextLock(w: Weekend, now: number): SessionRow | undefined {
 
 /** How many picks a section needs (the podium counts as 3) and how many you've made. */
 export function sectionProgress(questions: QuestionRow[], picks: PickRow[], sessionId: string) {
-  const qs = questions.filter((q) => q.session_id === sessionId && q.status !== 'void');
+  // live calls are made while it's on, not before: they're not part of getting your picks in
+  const qs = questions.filter((q) => q.session_id === sessionId && q.status !== 'void' && q.live_length_min == null);
   // counted in questions (the podium is one question, even though it takes three drivers)
   const needed = qs.length;
   const made = qs.filter((q) => picks.filter((p) => p.question_id === q.id).length >= q.picks_allowed).length;
@@ -103,4 +104,12 @@ export function raceControlMessages(input: {
   }
   if (input.resultsIn > 0) out.push({ time: t, text: `RESULTS CONFIRMED FOR ${input.resultsIn} SESSION${input.resultsIn > 1 ? 'S' : ''} · TAP TO REVEAL`, tone: 'good' });
   return out;
+}
+
+/** A live call's window: when it opens and closes (null for an ordinary question). */
+export function liveWindow(q: Pick<QuestionRow, 'live_offset_min' | 'live_length_min'>, session: Pick<SessionRow, 'scheduled_start'> & { moved_start?: string | null }): { opens: number; closes: number } | null {
+  if (q.live_length_min == null) return null;
+  const start = Date.parse(session.moved_start ?? session.scheduled_start);
+  const opens = start + (q.live_offset_min ?? 0) * 60_000;
+  return { opens, closes: opens + q.live_length_min * 60_000 };
 }

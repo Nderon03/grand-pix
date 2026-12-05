@@ -16,7 +16,7 @@ import { DriverPicker } from '@/components/DriverPicker';
 import { DriverTag, LapBar, PointsBadge, SessionClock } from '@/components/Broadcast';
 import { useCareer } from '@/lib/data';
 import { countdown, when } from '@/lib/format';
-import { SECTION_SHORT, STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, sectionProgress, sectorState, shielded } from '@/lib/weekend';
+import { SECTION_SHORT, STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, liveWindow, sectionProgress, sectorState, shielded } from '@/lib/weekend';
 import type { Breakdown, OptionRow, PickRow, QuestionRow, ScoreRow, SessionRow, Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, driverCode, font, radius, sectionColor, space, teamColor } from '@/theme/tokens';
@@ -122,7 +122,8 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
   const hidden = shielded(session, profile?.spoiler_free !== false, reveals.data ?? new Set());
   const mine = questions.filter((q) => q.session_id === session.id);
   const weekendQs = mine.filter((q) => q.is_weekend);
-  const sessionQs = mine.filter((q) => !q.is_weekend);
+  const sessionQs = mine.filter((q) => !q.is_weekend && q.live_length_min == null);
+  const liveQs = mine.filter((q) => !q.is_weekend && q.live_length_min != null);
   const progress = sectionProgress(questions, picks, session.id);
   const allPicks = useAllPicks(weekend.id, locked);
   const split = useSplit(session.id, league, locked);
@@ -236,6 +237,33 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
               {!locked ? <Stepper questions={sessionQs} picks={myPicks} render={block} /> : <Card style={{ padding: 0, gap: 0 }}>{sessionQs.map((q) => block(q))}</Card>}
             </View>
           ) : null}
+          {liveQs.map((q) => {
+            const win = liveWindow(q, session)!;
+            const open = now >= win.opens && now < win.closes;
+            return (
+              <View key={q.id} style={{ gap: space(2) }}>
+                <Row gap={2}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: open ? c.bad : c.surfaceAlt }}>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: open ? '#FFFFFF' : c.bad }} />
+                    <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, letterSpacing: 1, color: open ? '#FFFFFF' : c.text }}>LIVE CALL</Text>
+                  </View>
+                  <P muted style={{ fontSize: 12.5, flex: 1 }}>
+                    {now < win.opens ? `Opens at lights out, for ${q.live_length_min} minutes. Watch the start, then call it.`
+                      : open ? `Closes in ${countdown(new Date(win.closes).toISOString(), now)}. Hidden from everyone until then.`
+                      : 'Closed.'}
+                  </P>
+                </Row>
+                {now < win.opens ? (
+                  <Card><P style={{ fontFamily: font.bodySemi }}>{q.prompt}</P><P faint style={{ fontSize: 12.5 }}>+{q.options[0]?.points ?? 15}, more if few others call it.</P></Card>
+                ) : (
+                  <Card style={{ padding: 0, gap: 0, borderColor: open ? c.bad : c.border }}>{(() => {
+                    const b = block(q);
+                    return React.cloneElement(b as React.ReactElement<{ locked: boolean }>, { locked: !open });
+                  })()}</Card>
+                )}
+              </View>
+            );
+          })}
         </>
       ) : null}
 

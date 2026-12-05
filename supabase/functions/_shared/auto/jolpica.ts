@@ -139,3 +139,10 @@ export function parseEntryFromResults(json: Json): EntryDriver[] {
     teamId: String(r.Constructor?.constructorId), team: String(r.Constructor?.name ?? ''),
   }));
 }
+
+/** Who led at the end of one lap, from /{year}/{round}/laps/{lap}.json (null if the lap isn't there). */
+export function parseLapLeader(json: Json | null): { lap: number; driverId: string } | null {
+  const lap = json?.MRData?.RaceTable?.Races?.[0]?.Laps?.[0];
+  const lead = (lap?.Timings ?? []).find((t: Json) => String(t.position) === '1');
+  return lap && lead ? { lap: Number(lap.number), driverId: String(lead.driverId) } : null;
+}

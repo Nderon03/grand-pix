@@ -15,7 +15,7 @@
 // POST { dry_run: true }                  (admin: what's due, without writing)
 // POST { settle_session: "<id>", force }  (admin: "Settle now" for one section)
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildCardIfDue, ensureSeasonPicks, fetchEntryList, remind, results, settleSeason, settleSession, syncCalendar, verifyBank, isServerKey, type Db } from '../_shared/io.ts';
+import { buildCardIfDue, ensureSeasonPicks, fetchEntryList, liveCallSoon, remind, results, settleSeason, settleSession, syncCalendar, verifyBank, isServerKey, type Db } from '../_shared/io.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -80,6 +80,7 @@ async function run(db: Db, now: number, log: string[]) {
       if (w.status !== 'published' || w.cancelled) continue;
       const { data: sessions } = await db.from('sessions').select('*').eq('weekend_id', w.id);
       for (const s of sessions ?? []) await remind(db, w, s, now);
+      for (const s of sessions ?? []) await liveCallSoon(db, w, s, now);
       await results(db, w, y, now, log);
     }
     // also re-check settled weekends inside the 7-day window

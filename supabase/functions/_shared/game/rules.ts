@@ -55,6 +55,8 @@ export interface SessionData {
   stints?: Stint[] | null;
   /** the session didn't take place (cancelled) */
   cancelled?: boolean;
+  /** who led at the end of each lap ({ lap: driverId }); undefined = this source doesn't say */
+  lapLeaders?: Record<number, string> | null;
 }
 
 export type WeekendData = Partial<Record<Section, SessionData>>;
@@ -227,6 +229,24 @@ export function answerFor(q: QuestionDef, data: WeekendData, teamOf?: (driverId:
     }
     case 'first_retirement':
       return firstRetirement(rows);
+    case 'biggest_climber': {
+      // places gained from the grid by classified finishers; a pit-lane start counts as last
+      const finishers = rows.filter((r) => r.status === 'finished');
+      if (!finishers.length || finishers.some((r) => r.grid == null)) return null;
+      const gain = (r: ClassifiedRow) => (r.grid ? r.grid : rows.length) - r.position;
+      const best = Math.max(...finishers.map(gain));
+      if (best <= 0) return ['nobody'];
+      return finishers.filter((r) => gain(r) === best).map((r) => r.driverId);
+    }
+    case 'leader_at_lap': {
+      const lap = lapOf(q.key);
+      const leaders = session?.lapLeaders;
+      if (!lap || !leaders) return null;
+      if (leaders[lap]) return [leaders[lap]];
+      // the race never got that far (shortened): nobody can be right
+      const laps = Object.keys(leaders).map(Number);
+      return laps.length && Math.max(...laps) < lap && rows.length ? 'void' : null;
+    }
     case 'top_ten': {
       const r = rows.find((x) => x.driverId === q.about![0]);
       if (!r || r.status === 'dns') return 'void';
@@ -249,4 +269,10 @@ export function absentDriverOptions(q: QuestionDef, data: WeekendData, entryList
   const present = new Set(rows.map((r) => r.driverId));
   const drivers = new Set(entryList);
   return q.options.map((o) => o.key).filter((k) => drivers.has(k) && !present.has(k));
+}
+
+/** The lap a live "who leads after lap N?" question is about (from its key: r_live_lead_25). */
+export function lapOf(key: string): number | null {
+  const m = /_lead_(\d+)$/.exec(key);
+  return m ? Number(m[1]) : null;
 }

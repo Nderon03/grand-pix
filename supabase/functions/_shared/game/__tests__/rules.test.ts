@@ -54,6 +54,22 @@ describe('race', () => {
     expect(answerFor(Q('winner_grid'), race({ d1: { grid: 0 } }))).toEqual(['p11']); // pit lane start
   });
 
+  it('biggest climber: most places gained from the grid by a finisher (ties all count)', () => {
+    expect(answerFor(Q('biggest_climber', 'race'), race())).toEqual(['nobody']);
+    expect(answerFor(Q('biggest_climber', 'race'), race({ d9: { grid: 18 }, d12: { grid: 21 } }))).toEqual(['d9', 'd12']);
+    // a pit-lane start counts as last on the grid; a retirement can't be the climber
+    expect(answerFor(Q('biggest_climber', 'race'), race({ d5: { grid: 0 }, d3: { grid: 22, status: 'dnf' } }))).toEqual(['d5']);
+    expect(answerFor(Q('biggest_climber', 'race'), race({ d5: { grid: null } }))).toBeNull();
+  });
+
+  it('live call: who led after lap 25, from the lap leaders; a race that stopped short is void', () => {
+    const q = Q('leader_at_lap', 'race');
+    expect(q.key).toBe('r_live_lead_25');
+    expect(answerFor(q, race({}, { lapLeaders: { 24: 'd3', 25: 'd2' } }))).toEqual(['d2']);
+    expect(answerFor(q, race({}, { lapLeaders: { 1: 'd1', 18: 'd1' } }))).toBe('void');
+    expect(answerFor(q, race())).toBeNull();
+  });
+
   it('fastest lap: equal times go to whoever set it first', () => {
     const d = race({
       d4: { bestLapMs: 90_000, bestLapAt: '2027-03-14T16:30:00Z' },

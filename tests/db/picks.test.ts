@@ -98,7 +98,7 @@ describe('confirm picks', () => {
   it('needs every question in the section answered, podium included', async () => {
     const u = await user('conf1');
     const c = await card();
-    const { rows: qs } = await sql(`select id, key, picks_allowed from questions where session_id = $1`, [c.session.race]);
+    const { rows: qs } = await sql(`select id, key, picks_allowed from questions where session_id = $1 and live_length_min is null`, [c.session.race]);
     const { rows: opts } = await sql(`select id, question_id from options where question_id = any($1) order by sort`, [qs.map((x) => x.id)]);
     for (const q of qs) {
       const mine = opts.filter((o) => o.question_id === q.id);

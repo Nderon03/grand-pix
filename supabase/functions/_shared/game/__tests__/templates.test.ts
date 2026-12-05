@@ -3,13 +3,15 @@ import { PUSH_MIN_PENALTY } from '../types';
 import { weekend } from './fixtures';
 
 describe('Weekend Card', () => {
-  it('Qualifying: pole, gap, one bubble driver, one teammate battle. Race: ten questions', () => {
+  it('Qualifying: pole, gap, one bubble driver, one teammate battle. Race: twelve questions, the last a live call', () => {
     const card = buildWeekendCard(weekend(false));
     expect(new Set(card.map((q) => q.section))).toEqual(new Set(['qualifying', 'race']));
     expect(card.filter((q) => q.section === 'qualifying').map((q) => q.kind)).toEqual(['pole', 'pole_gap', 'reaches_q3', 'teammate_quali']);
     expect(card.filter((q) => q.section === 'race').map((q) => q.kind)).toEqual([
-      'podium', 'neutralisation', 'wet_tyres', 'fastest_lap', 'driver_of_the_day', 'top_ten', 'teammate_race', 'non_finishers', 'first_retirement', 'red_flag',
+      'podium', 'neutralisation', 'wet_tyres', 'fastest_lap', 'driver_of_the_day', 'top_ten', 'teammate_race', 'non_finishers', 'first_retirement', 'red_flag', 'biggest_climber', 'leader_at_lap',
     ]);
+    const live = card.find((q) => q.kind === 'leader_at_lap')!;
+    expect(live).toMatchObject({ key: 'r_live_lead_25', pushable: false, minSources: 1, live: { offsetMin: 0, lengthMin: 10 } });
     expect(card.some((q) => q.weekend)).toBe(false);
     // different teammate pairs in qualifying and the race
     expect(card.find((q) => q.kind === 'teammate_quali')!.about).not.toEqual(card.find((q) => q.kind === 'teammate_race')!.about);

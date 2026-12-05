@@ -19,9 +19,10 @@ const data: WeekendData = {
     classification: classify(['d2', ...order.filter((d) => d !== 'd2')], { d2: { grid: 2, bestLapMs: 91_000 }, d1: { grid: 1 }, d22: { status: 'dnf', retiredLap: 4 } }),
     raceControl: [{ at: 't', category: 'SafetyCar', message: 'SAFETY CAR DEPLOYED' }],
     stints: [{ driverId: 'd1', compound: 'MEDIUM', lapStart: 1, lapEnd: 57 }],
+    lapLeaders: { 25: 'd2' },
   },
 };
-const SINGLE = ['neutralisation', 'red_flag', 'wet_tyres', 'fastest_lap'];
+const SINGLE = ['leader_at_lap', 'neutralisation', 'red_flag', 'wet_tyres', 'fastest_lap'];
 
 async function settle(c: Card, section: Section, extraReports: { key: string; option: string }[] = []) {
   const defs = buildWeekendCard(weekend(false)).filter((d) => scoringSection(d) === section);

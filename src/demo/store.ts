@@ -111,7 +111,7 @@ function addWeekend(seasonId: string, round: number, name: string, circuit: stri
         id: qid, weekend_id: wid, session_id: sessionIds[def.section], scored_session_id: sessionIds[scoringSection(def)], key: def.key, kind: def.kind, prompt: def.prompt, sort,
         pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect, picks_allowed: def.picks ?? 1,
         ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend, status: 'open', correct_option_ids: [], void_option_ids: [], void_reason: null,
-        needs_admin: false,
+        needs_admin: false, live_offset_min: def.live?.offsetMin ?? null, live_length_min: def.live?.lengthMin ?? null,
       });
       def.options.forEach((o, i) => {
         const oid = id();
@@ -205,7 +205,7 @@ export function simulateWeekend() {
     driverId, position: i + 1, status: i >= 20 ? 'dnf' : 'finished', grid: quali.find((q) => q.driverId === driverId)!.position,
     retiredLap: i >= 20 ? 14 + i : null, bestLapMs: 86_400 + ((i * 7) % 22) * 37,
   }));
-  const data: WeekendData = { qualifying: { classification: quali }, race: { classification: race, raceControl: [{ at: 't', category: 'SafetyCar', message: 'VIRTUAL SAFETY CAR DEPLOYED' }], stints: [{ driverId: 'norris', compound: 'MEDIUM', lapStart: 1, lapEnd: 58 }] } };
+  const data: WeekendData = { qualifying: { classification: quali }, race: { classification: race, raceControl: [{ at: 't', category: 'SafetyCar', message: 'VIRTUAL SAFETY CAR DEPLOYED' }], stints: [{ driverId: 'norris', compound: 'MEDIUM', lapStart: 1, lapEnd: 58 }], lapLeaders: { 25: 'max_verstappen' } } };
   const teamOf = (d: string) => DRIVERS.find((x) => x.id === d)?.teamId;
   for (const section of ['qualifying', 'race'] as Section[]) {
     const s = db.sessions.find((x) => x.id === finale.sessionIds[section])!;

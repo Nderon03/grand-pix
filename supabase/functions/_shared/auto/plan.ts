@@ -83,6 +83,7 @@ export function changedReports(existing: Pick<ResultReport, 'questionId' | 'sour
 export const MESSAGES = {
   newCard: (name: string) => ({ title: 'Weekend Card is out', body: `${name}: make your picks before Parc Fermé.` }),
   reminder: (section: string, left: number) => ({ title: 'Parc Fermé in 1 hour', body: `${section}: ${left} pick${left === 1 ? '' : 's'} to go.` }),
+  liveSoon: (name: string, mins: number) => ({ title: 'Live call at lights out', body: `${name} starts in ${mins} min. Watch the start, then call who leads after lap 25. Open for 10 minutes.` }),
   gridSet: (section: string) => ({ title: 'The grid’s set', body: `${section} picks are open until lights out.` }),
   results: (section: string, name: string) => ({ title: 'Results are in', body: `${section} · ${name}. Tap to reveal.` }),
   corrected: (name: string) => ({ title: 'Score corrected', body: `An official change at ${name}. Your points have been updated.` }),

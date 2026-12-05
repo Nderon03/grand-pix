@@ -71,6 +71,9 @@ export type QuestionKind =
   | 'driver_of_the_day'
   | 'teammate_race'
   | 'top_ten'
+  | 'biggest_climber'
+  // live: picked during the race, in a short window after the start
+  | 'leader_at_lap'
   // weekend
   | 'grand_chelem'
   | 'sprint_winner_wins_race'
@@ -99,6 +102,8 @@ export interface QuestionDef {
   /** the picks are in order (P1, P2, P3) and the exact order earns `orderBonus` */
   ordered?: boolean;
   orderBonus?: number;
+  /** a live call: open from `offsetMin` after the session starts, for `lengthMin` minutes */
+  live?: { offsetMin: number; lengthMin: number };
   /** the drivers the question is about (teammate battles, "will X reach Q3") */
   about?: string[];
   /** part of the weekend set (shown first, locks with the first section) */

@@ -1,3 +1,5 @@
+import { lapLeaders } from '../openf1';
+import { parseLapLeader } from '../jolpica';
 import { parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, statusOf, timeMs, distinctWinners } from '../jolpica';
 import { driverMap, sessionData, sectionOf } from '../openf1';
 import { answerFor } from '../../game/rules';
@@ -114,5 +116,26 @@ describe('entry list', () => {
       { id: 'norris', name: 'Lando Norris', number: 4, code: 'NOR', teamId: 'mclaren', team: 'McLaren' },
       { id: 'piastri', name: 'Oscar Piastri', number: 81, code: 'PIA', teamId: 'mclaren', team: 'McLaren' },
     ]);
+  });
+});
+
+describe('lap leaders', () => {
+  it('OpenF1: the first car to complete each lap', () => {
+    const drivers = new Map([[1, 'max'], [4, 'norris']]);
+    const laps = [
+      { driver_number: 1, lap_number: 1, date_start: '2027-03-14T15:03:00Z', lap_duration: 95.2 },
+      { driver_number: 4, lap_number: 1, date_start: '2027-03-14T15:03:00.5Z', lap_duration: 94.1 },
+      { driver_number: 1, lap_number: 2, date_start: '2027-03-14T15:04:35.2Z', lap_duration: 92 },
+      { driver_number: 4, lap_number: 2, date_start: '2027-03-14T15:04:34.6Z', lap_duration: 93 },
+      { driver_number: 99, lap_number: 2, date_start: '2027-03-14T15:00:00Z', lap_duration: 1 },
+      { driver_number: 4, lap_number: 3, date_start: null, lap_duration: null },
+    ];
+    expect(lapLeaders(laps, drivers)).toEqual({ 1: 'norris', 2: 'max' });
+  });
+
+  it('Jolpica: the car in P1 on that lap', () => {
+    const json = { MRData: { RaceTable: { Races: [{ Laps: [{ number: '25', Timings: [{ driverId: 'leclerc', position: '2' }, { driverId: 'piastri', position: '1' }] }] }] } } };
+    expect(parseLapLeader(json)).toEqual({ lap: 25, driverId: 'piastri' });
+    expect(parseLapLeader({ MRData: { RaceTable: { Races: [] } } })).toBeNull();
   });
 });

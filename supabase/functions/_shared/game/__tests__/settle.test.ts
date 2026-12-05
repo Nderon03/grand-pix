@@ -18,6 +18,7 @@ const data: WeekendData = {
     classification: classify(order, { d1: { bestLapMs: 90_000 }, d22: { status: 'dnf', retiredLap: 20 } }),
     raceControl: [{ at: 't', category: 'SafetyCar', message: 'SAFETY CAR DEPLOYED' }],
     stints: [{ driverId: 'd1', compound: 'HARD', lapStart: 1, lapEnd: 57 }],
+    lapLeaders: { 24: 'd2', 25: 'd1' },
   },
 };
 
@@ -28,7 +29,7 @@ describe('settling the race section', () => {
     // Jolpica gives the classification but no race control or tyres
     ...reportsFromSource('jolpica', qs, { race: { classification: data.race!.classification } }, teamOf, '2027-03-14T17:00:00Z').filter((r) => {
       const k = qs.find((x) => x.id === r.questionId)!.def.kind;
-      return !['neutralisation', 'red_flag', 'wet_tyres', 'fastest_lap'].includes(k);
+      return !['neutralisation', 'red_flag', 'wet_tyres', 'fastest_lap', 'leader_at_lap'].includes(k);
     }),
   ];
   const base = { questions: qs, reports, data, entryList: order, picks: [], groups: [], endsAt: RACE_END };
