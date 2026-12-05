@@ -23,9 +23,9 @@ export function OutsideLinePromo() {
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 26, color: c.text }}>OUTSIDE <Text style={{ color: c.push }}>LINE</Text></Text>
-          <P muted style={{ fontSize: 13.5 }}>{done === corners.length ? `Lap done · ${pts} pts. See where you finished` : done ? `${done} of ${corners.length} corners · ${pts} pts so far` : 'Five corners. Name the answer nobody else will.'}</P>
+          <P muted style={{ fontSize: 13.5 }}>{done === corners.length ? `Done today · ${pts} pts. See where you finished` : done ? `${done} of ${corners.length} corners · ${pts} pts so far` : 'Five corners. Name the answer nobody else will.'}</P>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={c.muted} />
+        {done === corners.length ? <Ionicons name="checkmark-circle" size={22} color={c.good} accessibilityLabel="Done today" /> : <Ionicons name="chevron-forward" size={20} color={c.muted} />}
       </Row>
       <Row gap={1.5}>
         {corners.map((x) => {
