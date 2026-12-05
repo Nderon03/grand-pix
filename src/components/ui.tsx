@@ -10,15 +10,17 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { c, font, radius, space, themed } from '@/theme/tokens';
+import { useKeepScroll } from '@/lib/keepScroll';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export function Screen({ children, scroll = true, padded = true, refreshControl }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; refreshControl?: React.ReactElement }) {
+  const keep = useKeepScroll();
   const inner = <View style={[s.column, padded && { padding: space(4), gap: space(4) }]}>{children}</View>;
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: c.bg }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: space(12) }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl as never}>
+        <ScrollView {...keep} contentContainerStyle={{ paddingBottom: space(12) }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl as never}>
           {inner}
         </ScrollView>
       ) : inner}

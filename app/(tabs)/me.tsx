@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RecapButton } from '@/components/RecapButton';
 import { ShareCardButton } from '@/components/ShareCardButton';
 import { CollectionButton } from '@/components/Collection';
-import { SportsBrain } from '@/components/SportsBrain';
+import { OtherGames, SportsBrain } from '@/components/SportsBrain';
 import { HowItWorksButton } from '@/components/Intro';
 import { collectionFor } from '@/lib/collection';
 import { DriverCard } from '@/components/DriverCard';
@@ -169,6 +169,7 @@ export default function Me() {
         {profile.is_admin ? <Button variant="secondary" icon="construct-outline" title="Race control (admin)" onPress={() => router.push('/admin')} /> : null}
         <Button variant="ghost" icon="log-out-outline" title="Sign out" onPress={() => signOut()} />
       </View>
+      <OtherGames here="f1" />
       <Disclaimer />
     </Screen>
   );
