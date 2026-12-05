@@ -8,6 +8,7 @@ import {
 } from '@/lib/data';
 import { Intro } from '@/components/Intro';
 import { ResultsMoment } from '@/components/ResultsMoment';
+import { YourWeekHere } from '@/components/YourWeekHere';
 import { Rivals } from '@/components/Rivals';
 import { Battles } from '@/components/Battles';
 import { LevelAvatar } from '@/components/Career';
@@ -53,6 +54,7 @@ export default function Home() {
       {profile && profile.name_set === false ? <PickName /> : <Welcome seasonId={season.data?.id} />}
       <Intro />
       <ResultsMoment weekends={all} now={now} />
+      <YourWeekHere weekends={all} />
 
       {next ? <NextUp weekend={next} now={now} /> : finished[0] ? (
         <View style={{ gap: space(2) }}>
