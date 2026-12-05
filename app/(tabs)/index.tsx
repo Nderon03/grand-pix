@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { q } from '@/lib/api';
 import { Avatar, Button, Card, Chequer, Disclaimer, Display, Empty, Input, Label, LoadError, Loading, Mono, P, ProgressBar, Row, Screen, SectionHeader, Strong, Tag } from '@/components/ui';
 import { countdown, day, earlyBonus, when } from '@/lib/format';
-import { nextLock, raceControlMessages, sectionLabel, sectionProgress, sectorState } from '@/lib/weekend';
+import { nextLock, raceControlMessages, resultsFinal, sectionLabel, sectionProgress, sectorState } from '@/lib/weekend';
 import type { Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, font, radius, sectionColor, space } from '@/theme/tokens';
@@ -55,7 +55,7 @@ export default function Home() {
       {next ? <NextUp weekend={next} now={now} /> : finished[0] ? (
         <View style={{ gap: space(2) }}>
           <Label>Latest weekend</Label>
-          <WeekendRow weekend={finished[0]} subtitle={finished[0].sessions.some((s) => s.status === 'settled' && spoilerFree && !reveals.data?.has(s.id)) ? 'Results are in. Tap to reveal' : 'See how everyone did'} icon="flag" />
+          <WeekendRow weekend={finished[0]} subtitle={finished[0].sessions.some((s) => s.status === 'settled' && spoilerFree && !reveals.data?.has(s.id)) ? 'Results are in. Tap to reveal' : finished[0].sessions.some((s) => s.status === 'settled' && !resultsFinal(s, now)) ? 'Provisional results. See how everyone did' : 'See how everyone did'} icon="flag" />
           <P muted style={{ fontSize: 13 }}>No race this week. The next Weekend Card opens on the Monday of race week. The calendar is on the Season tab.</P>
         </View>
       ) : (

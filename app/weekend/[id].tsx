@@ -15,8 +15,8 @@ import { MatesPushes } from '@/components/MatesPushes';
 import { DriverPicker } from '@/components/DriverPicker';
 import { DriverTag, LapBar, PointsBadge, SessionClock } from '@/components/Broadcast';
 import { useCareer } from '@/lib/data';
-import { countdown, when } from '@/lib/format';
-import { SECTION_SHORT, STEP_LABEL, defaultSection, gridIsSet, isDriverList, sectionLabel, liveWindow, sectionProgress, sectorState, shielded } from '@/lib/weekend';
+import { clock, countdown, when } from '@/lib/format';
+import { SECTION_SHORT, STEP_LABEL, defaultSection, finalAt, gridIsSet, isDriverList, sectionLabel, liveWindow, resultsFinal, sectionProgress, sectorState, shielded } from '@/lib/weekend';
 import type { Breakdown, OptionRow, PickRow, QuestionRow, ScoreRow, SessionRow, Weekend } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { c, driverCode, font, radius, sectionColor, space, teamColor } from '@/theme/tokens';
@@ -99,7 +99,7 @@ function SectionTabs({ weekend, questions, picks, current, now, onChange }: { we
       sectors={weekend.sessions.filter((s) => !s.cancelled).map((s) => {
         const st = sectorState(s, questions, picks, confirmed.data ?? new Set(), now);
         const p = sectionProgress(questions, picks, s.id);
-        return { id: s.id, label: sectionLabel(s.kind), short: SECTION_SHORT[s.kind], state: st, sub: st === 'settled' ? 'RESULTS' : st === 'locked' ? 'PARC FERMÉ' : `${p.made}/${p.needed} · ${countdown(s.locks_at, now).toUpperCase()}` };
+        return { id: s.id, label: sectionLabel(s.kind), short: SECTION_SHORT[s.kind], state: st, sub: st === 'settled' ? (resultsFinal(s, now) ? 'RESULTS' : 'PROVISIONAL') : st === 'locked' ? 'PARC FERMÉ' : `${p.made}/${p.needed} · ${countdown(s.locks_at, now).toUpperCase()}` };
       })}
     />
   );
@@ -187,8 +187,8 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
         </Card>
       ) : null}
 
-      {locked && !settled ? <ChequeredFlag title="Parc fermé" caption="Picks are locked. Results are checked against the timing data a few hours after the session." /> : null}
-      {settled && !hidden ? <ChequeredFlag title="Chequered flag" caption={`${sectionLabel(session.kind)} results are in. Here's how you did.`} /> : null}
+      {locked && !settled ? <ChequeredFlag title="Parc fermé" caption="Picks are locked. Results go out about 30 minutes after the session, checked against two timing sources, and are final 3 hours after it." /> : null}
+      {settled && !hidden ? <ChequeredFlag title="Chequered flag" caption={resultsFinal(session, now) ? `${sectionLabel(session.kind)} results are in. Here's how you did.` : `Provisional ${sectionLabel(session.kind)} results. Final at ${clock(finalAt(session))}, once the stewards are done; any change rescores automatically.`} /> : null}
       {locked ? <MatesPushes sessionId={session.id} picks={allPicks.data ?? []} questions={questions} /> : null}
 
       {locked && (groups.data?.length ?? 0) > 0 && !hidden ? (

@@ -5,7 +5,7 @@
 //  3. Cards:     on the Monday of race week, build the Weekend Card and publish it ("Card is out")
 //  4. Remind:    an hour before each Parc Fermé, nudge anyone who hasn't confirmed (once)
 //  5. Results:   20 minutes after a session, read OpenF1 + Jolpica, settle when the rules allow
-//                (two sources agree, 3-hour cool-down, admin for Driver of the Day) and publish;
+//                (two sources agree, out 30 minutes after as provisional, final at 3 hours; admin for Driver of the Day) and publish;
 //                re-check hourly for 7 days and rescore on any official change
 //  6. Season:    a week after the last race, settle the season picks from the final standings
 //  7. Trivia:    once a day, re-check every OUTSIDE LINE question against the history database;

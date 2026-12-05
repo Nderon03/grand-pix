@@ -18,8 +18,14 @@ describe('timing', () => {
     const end = '2027-03-14T17:00:00Z';
     expect(collectDue(end, Date.parse(end) + 10 * 60_000)).toBe(false);
     expect(collectDue(end, Date.parse(end) + 25 * 60_000)).toBe(true);
-    expect(recheckDue(end, Date.parse(end) + 2 * H, new Date(Date.parse(end) + 1.5 * H).toISOString())).toBe(false);
-    expect(recheckDue(end, Date.parse(end) + 3 * H, new Date(Date.parse(end) + 1.5 * H).toISOString())).toBe(true);
+    const at = (h: number) => new Date(Date.parse(end) + h * H).toISOString();
+    // provisional (first 3 hours): every 15 minutes
+    expect(recheckDue(end, Date.parse(end) + 1 * H, at(0.9))).toBe(false);
+    expect(recheckDue(end, Date.parse(end) + 1 * H, at(0.75))).toBe(true);
+    // always once just after the 3-hour mark, then hourly
+    expect(recheckDue(end, Date.parse(end) + 3.01 * H, at(2.95))).toBe(true);
+    expect(recheckDue(end, Date.parse(end) + 3.5 * H, at(3.01))).toBe(false);
+    expect(recheckDue(end, Date.parse(end) + 4.1 * H, at(3.01))).toBe(true);
     expect(recheckDue(end, Date.parse(end) + 8 * 24 * H, null)).toBe(false);
   });
 });
@@ -53,5 +59,12 @@ describe('reports and messages', () => {
   });
   it('notifications never contain a result', () => {
     expect(MESSAGES.results('Race', 'Bahrain Grand Prix').body).toBe('Race · Bahrain Grand Prix. Tap to reveal.');
+  });
+});
+
+describe('score updates', () => {
+  it('say by how much, either way', () => {
+    expect(MESSAGES.correctedBy('Abu Dhabi', 'Race', 3, 41)).toEqual({ title: 'Score updated: +3 pts', body: 'An official change at Abu Dhabi gave you 3 pts. Race: 41 pts.' });
+    expect(MESSAGES.correctedBy('Abu Dhabi', 'Race', -1, 12).title).toBe('Score updated: -1 pt');
   });
 });

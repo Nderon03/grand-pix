@@ -29,6 +29,14 @@ export function sectionProgress(questions: QuestionRow[], picks: PickRow[], sess
   return { needed, made, done: needed > 0 && made >= needed, push };
 }
 
+/**
+ * Results go out about 30 minutes after a session as PROVISIONAL and are FINAL 3 hours after it
+ * (stewards hand out most penalties by then; a later official change still rescores, for 7 days).
+ */
+export const FINAL_AFTER_MS = 3 * 3_600_000;
+export const resultsFinal = (s: Pick<SessionRow, 'ends_at'>, now: number) => now >= Date.parse(s.ends_at) + FINAL_AFTER_MS;
+export const finalAt = (s: Pick<SessionRow, 'ends_at'>) => new Date(Date.parse(s.ends_at) + FINAL_AFTER_MS).toISOString();
+
 /** Results of this section are hidden until you tap (Spoiler Shield is per session). */
 export function shielded(session: SessionRow, spoilerFree: boolean, revealed: Set<string>): boolean {
   return session.status === 'settled' && spoilerFree && !revealed.has(session.id);

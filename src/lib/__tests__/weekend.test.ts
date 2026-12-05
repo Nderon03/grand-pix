@@ -60,3 +60,13 @@ describe('lap bar and race control', () => {
     expect(msgs.map((m: { text: string }) => m.text).join(' ')).toMatch(/2 IN PIT WALL ON THE GRID.*TAP TO REVEAL/);
   });
 });
+
+describe('provisional results', () => {
+  it('are provisional for 3 hours after the session, then final', () => {
+    const { resultsFinal, finalAt } = require('../weekend');
+    const s = { ends_at: '2026-12-06T15:00:00Z' };
+    expect(resultsFinal(s, Date.parse('2026-12-06T15:40:00Z'))).toBe(false);
+    expect(resultsFinal(s, Date.parse('2026-12-06T18:00:00Z'))).toBe(true);
+    expect(finalAt(s)).toBe('2026-12-06T18:00:00.000Z');
+  });
+});

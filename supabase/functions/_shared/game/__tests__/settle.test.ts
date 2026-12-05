@@ -41,15 +41,15 @@ describe('settling the race section', () => {
     expect(open.map((o) => o.key)).toEqual(['r_dotd']);
   });
 
-  it('after the admin confirms and the 3-hour cool-down passes, scores are published', () => {
+  it('after the admin confirms and the 30-minute cool-down passes, scores are published', () => {
     const admin = { questionId: 'r_dotd', source: 'admin', answer: ['r_dotd:d4'], isAdmin: true, createdAt: '2027-03-14T18:00:00Z' };
     const picks = [
       { userId: 'u1', questionId: 'r_fastest', optionId: 'r_fastest:d1', isPush: true, pickedAt: '2027-03-13T12:00:00Z' },
       { userId: 'u2', questionId: 'r_red', optionId: 'r_red:yes', isPush: true, pickedAt: '2027-03-13T12:00:00Z' },
     ];
-    const tooSoon = settleSection({ ...base, reports: [...reports, admin], picks, now: new Date('2027-03-14T19:00:00Z') });
+    const tooSoon = settleSection({ ...base, reports: [...reports, admin], picks, now: new Date('2027-03-14T16:55:00Z') });
     expect(tooSoon.blocked).toMatch(/Cool-down/);
-    const out = settleSection({ ...base, reports: [...reports, admin], picks, now: new Date('2027-03-14T19:41:00Z') });
+    const out = settleSection({ ...base, reports: [...reports, admin], picks, now: new Date('2027-03-14T17:11:00Z') });
     expect(out.complete).toBe(true);
     const global = out.scores.filter((s) => s.groupId === null);
     expect(global.find((s) => s.userId === 'u1')!.points).toBeGreaterThan(0);

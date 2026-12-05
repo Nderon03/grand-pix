@@ -355,6 +355,8 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
     }
     return out.blocked ?? 'waiting';
   }
+  // a re-check: everyone's points for this section before it, so we can say what changed
+  const { data: prev } = opts.recheck ? await db.from('scores').select('user_id, points').eq('session_id', session.id).is('group_id', null) : { data: [] as Row[] };
   const { error } = await db.rpc('apply_settlement', {
     p_session: session.id,
     p_questions: out.outcomes.map((o) => ({ id: o.id, status: o.state, correct_option_ids: o.correctOptionIds, void_option_ids: o.voidOptionIds, resolved_by: 'autopilot' })),
@@ -364,8 +366,21 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   if (error) throw new Error(`apply_settlement: ${error.message}`);
   const pickers = [...new Set((picks ?? []).map((p) => p.user_id))];
   if (opts.recheck) {
-    if (await once(db, `corrected:${session.id}:${at.slice(0, 13)}`)) await push(await tokensFor(db, pickers), MESSAGES.corrected(weekend.name), { weekend: weekend.id });
-    return 'rescored after an official change';
+    // only people whose points moved hear about it; Spoiler Shield on: no numbers
+    const before = new Map<string, number>((prev ?? []).map((r: Row) => [r.user_id as string, Number(r.points)] as [string, number]));
+    const after = new Map(out.scores.filter((x) => x.groupId === null).map((x) => [x.userId, x.points]));
+    const changed = pickers.filter((u) => (after.get(u) ?? 0) !== (before.get(u) ?? 0));
+    if (changed.length && (await once(db, `corrected:${session.id}:${at.slice(0, 16)}`))) {
+      const { data: open } = await db.from('profiles').select('id').in('id', changed).eq('spoiler_free', false);
+      const shown = new Set((open ?? []).map((p) => p.id as string));
+      await push(await tokensFor(db, changed.filter((u) => !shown.has(u))), MESSAGES.corrected(weekend.name), { weekend: weekend.id });
+      const section = SECTION_LABEL[session.kind as Section];
+      for (const u of changed.filter((x) => shown.has(x))) {
+        const total = after.get(u) ?? 0;
+        await push(await tokensFor(db, [u]), MESSAGES.correctedBy(weekend.name, section, total - (before.get(u) ?? 0), total), { weekend: weekend.id });
+      }
+    }
+    return changed.length ? `rescored after an official change (${changed.length} score${changed.length === 1 ? '' : 's'} moved)` : 'rescored, nobody’s points moved';
   }
   if (await once(db, `results:${session.id}`)) {
     // Spoiler Shield on (the default): the spoiler-safe push. Off: how you did and where it left you.

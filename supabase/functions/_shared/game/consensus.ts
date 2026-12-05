@@ -28,7 +28,7 @@ export interface ResolvableQuestion {
   ordered?: boolean;
   /**
    * Independent sources that must agree (default 2). Questions only one source covers (tyres,
-   * race control, lap times) settle from that one source after the cool-down.
+   * race control, lap times) settle from that one source after the cool-down (re-checked every 15 minutes while provisional).
    */
   minSources?: number;
 }

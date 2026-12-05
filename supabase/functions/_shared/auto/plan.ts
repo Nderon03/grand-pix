@@ -30,10 +30,19 @@ export function collectDue(endsAt: string, now: number): boolean {
   return now >= Date.parse(endsAt) + 20 * MIN;
 }
 
-/** Settled sessions are re-checked once an hour for 7 days (late penalties, disqualifications). */
+/**
+ * Settled sessions are re-checked every 15 minutes while results are provisional (the first 3
+ * hours, when stewards hand out most penalties), then once an hour for 7 days (late penalties,
+ * disqualifications). There's always one check just after the 3-hour mark.
+ */
 export function recheckDue(endsAt: string, now: number, lastCheckedAt: string | null): boolean {
-  if (now > Date.parse(endsAt) + 7 * DAY) return false;
-  return !lastCheckedAt || now - Date.parse(lastCheckedAt) >= 60 * MIN;
+  const end = Date.parse(endsAt);
+  if (now > end + 7 * DAY) return false;
+  if (!lastCheckedAt) return true;
+  const last = Date.parse(lastCheckedAt);
+  const finalAt = end + 3 * 60 * MIN;
+  if (last < finalAt && now >= finalAt) return true;
+  return now - last >= (now < finalAt ? 15 : 60) * MIN;
 }
 
 export interface Form { quali: number[]; race: number[] }
@@ -86,6 +95,11 @@ export const MESSAGES = {
   liveSoon: (name: string, mins: number) => ({ title: 'Live call at lights out', body: `${name} starts in ${mins} min. Watch the start, then call who leads after lap 25. Open for 10 minutes.` }),
   gridSet: (section: string) => ({ title: 'The grid’s set', body: `${section} picks are open until lights out.` }),
   results: (section: string, name: string) => ({ title: 'Results are in', body: `${section} · ${name}. Tap to reveal.` }),
-  corrected: (name: string) => ({ title: 'Score corrected', body: `An official change at ${name}. Your points have been updated.` }),
+  corrected: (name: string) => ({ title: 'Score updated', body: `An official change at ${name}. Your points have been updated.` }),
+  /** with Spoiler Shield off: by how much */
+  correctedBy: (name: string, section: string, delta: number, total: number) => ({
+    title: delta > 0 ? `Score updated: +${delta} pt${delta === 1 ? '' : 's'}` : `Score updated: ${delta} pt${delta === -1 ? '' : 's'}`,
+    body: `An official change at ${name} ${delta > 0 ? 'gave you' : 'cost you'} ${Math.abs(delta)} pt${Math.abs(delta) === 1 ? '' : 's'}. ${section}: ${total} pts.`,
+  }),
   seasonOpen: (year: number) => ({ title: `${year} season picks are open`, body: 'Call your champions. The earlier, the more it pays.' }),
 };

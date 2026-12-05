@@ -2,7 +2,7 @@
  * Settling a Weekend Card section, as pure functions:
  *   each source's timing data → reports → each question's answer → scores for every league.
  * The Edge Function only loads data and writes the output. Nothing is published until EVERY
- * question in the section is settled or void and the cool-down after the session has passed.
+ * question in the section is settled or void and the short cool-down after the session has passed (30 minutes; provisional until 3 hours).
  */
 import { resolveQuestion, type ResultReport } from './consensus.ts';
 import { canSettle } from './lock.ts';
@@ -94,7 +94,7 @@ export function settleSection(input: SettleInput): SettleOutput {
   const open = outcomes.filter((o) => o.state === 'waiting' || o.state === 'manual');
   let blocked: string | null = null;
   if (open.length) blocked = `${open.length} question${open.length === 1 ? '' : 's'} not settled yet`;
-  else if (!canSettle(input.endsAt, input.now, input.force)) blocked = 'Cool-down: waiting for post-session penalties';
+  else if (!canSettle(input.endsAt, input.now, input.force)) blocked = 'Cool-down: results go out 30 minutes after the session';
   if (blocked) return { outcomes, complete: false, blocked, scores: [] };
 
   const byId = new Map(outcomes.map((o) => [o.id, o]));
