@@ -213,7 +213,7 @@ function Calendar({ season, now }: { season: Season; now: number }) {
               <Mono size={14} color={st === 'next' ? c.primary : c.muted} style={{ width: 30 }}>{`R${String(w.round).padStart(2, '0')}`}</Mono>
               {countryOf(w.name) ? <Flag country={countryOf(w.name)!} width={24} /> : <View style={{ width: 24 }} />}
               <View style={{ flex: 1 }}>
-                <Strong numberOfLines={1} style={{ fontSize: 14.5 }}>{w.name}</Strong>
+                <Strong numberOfLines={2} style={{ fontSize: 14.5 }}>{w.name}</Strong>
                 <P faint style={{ fontSize: 12 }}>{first ? `${day(first)}${last && last !== first ? ` – ${day(last)}` : ''}` : ''}{w.sprint ? ' · Sprint weekend' : ''}</P>
               </View>
               {st === 'next' ? <Tag label={w.status === 'draft' ? 'Card soon' : 'This week'} color={c.primary} /> : st === 'done' ? <Ionicons name="flag" size={15} color={c.muted} /> : null}

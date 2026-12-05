@@ -33,7 +33,7 @@ export function LevelAvatar({ name, info, size = 56, streak = 0, look }: { name:
         {look ? <Helmet name={name} look={look} size={size} /> : <Avatar name={name} size={size} />}
       </View>
       {streak >= 2 ? (
-        <View accessibilityLabel={`${streak} weekends in a row`} style={{ position: 'absolute', right: -4, top: -2, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 4, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 1, borderWidth: 1.5, borderColor: c.bg }}>
+        <View accessibilityLabel={`${streak} weekends in a row`} style={{ position: 'absolute', right: -4, top: -2, backgroundColor: c.fill, borderRadius: radius.pill, paddingHorizontal: 4, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 1, borderWidth: 1.5, borderColor: c.bg }}>
           <Ionicons name="flame" size={size < 40 ? 8 : 10} color="#fff" />
           <Text style={{ fontFamily: font.mono, fontSize: size < 40 ? 9 : 10.5, color: '#fff' }}>{streak}</Text>
         </View>
@@ -41,7 +41,7 @@ export function LevelAvatar({ name, info, size = 56, streak = 0, look }: { name:
       {info.legendLaps > 0 ? (
         <View style={{ position: 'absolute', right: -4, bottom: -2, backgroundColor: c.gold, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 1 }}>
           <Ionicons name="star" size={9} color={c.onGold} />
-          <Text style={{ fontFamily: font.mono, fontSize: 10, color: c.onGold }}>{info.legendLaps}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 11, color: c.onGold }}>{info.legendLaps}</Text>
         </View>
       ) : null}
     </View>

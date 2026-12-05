@@ -53,7 +53,7 @@ export function Receipt({ showTitle, total, rank, of, correct, picks, best, perf
   const medal = rank === 1 ? c.gold : rank === 2 ? c.silver : rank === 3 ? c.bronze : '#fff';
   return (
     <View style={{ gap: space(2) }}>
-      <View ref={ref} collapsable={false} style={{ backgroundColor: c.primary, borderRadius: radius.xl, padding: space(5), gap: space(4), overflow: 'hidden' }}>
+      <View ref={ref} collapsable={false} style={{ backgroundColor: c.fill, borderRadius: radius.xl, padding: space(5), gap: space(4), overflow: 'hidden' }}>
         <View style={{ position: 'absolute', right: -10, top: -10, flexDirection: 'row', flexWrap: 'wrap', width: 120, opacity: 0.16 }}>
           {Array.from({ length: 36 }, (_, i) => <View key={i} style={{ width: 20, height: 20, backgroundColor: (Math.floor(i / 6) + i) % 2 ? '#fff' : 'transparent' }} />)}
         </View>
@@ -90,7 +90,7 @@ export function Receipt({ showTitle, total, rank, of, correct, picks, best, perf
               <LevelAvatar name={driver.name} info={driver.info} streak={driver.streak} size={30} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: '#fff' }} numberOfLines={1}>{driver.name}</Text>
-                <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, letterSpacing: 0.8, color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase' }} numberOfLines={1}>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 0.8, color: 'rgba(255,255,255,0.8)', textTransform: 'uppercase' }} numberOfLines={1}>
                   {driver.info.title}{driver.streak >= 2 ? ` · ${driver.streak} in a row` : ''}
                 </Text>
               </View>

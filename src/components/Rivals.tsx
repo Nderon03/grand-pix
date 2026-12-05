@@ -56,9 +56,9 @@ function RivalRow({ label, id, me, seasonWeekends, points }: { label: string; id
     >
       <LevelAvatar name={profile.data.display_name} info={them.info} streak={them.streak.current} size={40} look={lookFor(profile.data, them.info.level)} />
       <View style={{ flex: 1 }}>
-        <Label style={{ fontSize: 10 }}>{label}</Label>
+        <Label style={{ fontSize: 11, letterSpacing: 0.4 }}>{label}</Label>
         <Strong numberOfLines={1}>{profile.data.display_name}</Strong>
-        <P faint style={{ fontSize: 12 }} numberOfLines={1}>{them.info.title}{gap !== 0 ? ` · you're ${Math.abs(gap)} pts ${gap > 0 ? 'ahead' : 'behind'}` : ''}</P>
+        <P faint style={{ fontSize: 12 }} numberOfLines={2}>{them.info.title}{gap !== 0 ? ` · you're ${Math.abs(gap)} pts ${gap > 0 ? 'ahead' : 'behind'}` : ''}</P>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Row gap={1}>
@@ -66,7 +66,7 @@ function RivalRow({ label, id, me, seasonWeekends, points }: { label: string; id
           <Mono size={14} color={c.faint}>–</Mono>
           <Mono size={20} color={c.text}>{h2h.theirs}</Mono>
         </Row>
-        <Mono size={10} color={c.faint}>{h2h.weekends ? 'WEEKENDS WON' : 'NO SHARED WEEKENDS'}</Mono>
+        <Mono size={11} color={c.faint}>{h2h.weekends ? 'WEEKENDS WON' : 'NO SHARED WEEKENDS'}</Mono>
       </View>
     </Pressable>
   );

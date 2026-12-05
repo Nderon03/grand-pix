@@ -80,7 +80,6 @@ export default function Me() {
         <HowItWorksButton />
       </Card>
 
-      <SportsBrain here="f1" />
       <RecapButton />
 
       <View style={{ gap: space(3) }}>
@@ -114,16 +113,18 @@ export default function Me() {
       </View>
 
       <Row gap={2}>
-        {([['Points', stats.points], ['Weekends', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–'], ['In a row', streak.current ? `🔥${streak.current}` : '–']] as const).map(([label, v]) => (
+        {([['Points', stats.points], ['Races', stats.weekends], ['Hit rate', stats.picks ? `${Math.round((stats.right / stats.picks) * 100)}%` : '–'], ['In a row', streak.current ? `🔥${streak.current}` : '–']] as const).map(([label, v]) => (
           <View key={label} style={{ flex: 1, backgroundColor: c.panel, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
             <View style={{ height: 3, backgroundColor: label === 'Points' ? c.primary : label === 'Hit rate' ? c.good : label === 'In a row' ? c.push : c.gold }} />
-            <View style={{ padding: space(3), gap: 2 }}>
-              <Label style={{ fontSize: 10 }}>{label}</Label>
+            <View style={{ paddingVertical: space(3), paddingHorizontal: space(2), gap: 2 }}>
+              <Label style={{ fontSize: 11, letterSpacing: 0.4 }}>{label}</Label>
               <Text style={{ fontFamily: font.mono, fontSize: 24, color: c.text }}>{v}</Text>
             </View>
           </View>
         ))}
       </Row>
+
+      <SportsBrain here="f1" />
 
       <View style={{ gap: space(3) }}>
         <SectionHeader title="Badges" action={<P faint style={{ fontSize: 12 }}>★ = on your card ({showcase.length}/3)</P>} />

@@ -125,8 +125,8 @@ export function CardEditor({ name, username, info, streak, allBadges = [], showc
                   return (
                     <Pressable key={x.from} onPress={() => setPeek(now ? null : x.from)} accessibilityRole="button" accessibilityLabel={`Preview the ${x.m.name} finish`} style={{ alignItems: 'center', gap: 2, padding: space(1.5), borderRadius: radius.md, borderWidth: viewing ? 2 : 1, borderColor: viewing ? (now ? c.gold : c.push) : c.border, backgroundColor: c.surfaceAlt, opacity: got || viewing ? 1 : 0.6 }}>
                       <View style={{ height: 58, justifyContent: 'center' }}><ArtPreview look={{ ...mine, level: now ? info.level : x.from }} name={name} /></View>
-                      <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, color: c.text, textAlign: 'center' }} numberOfLines={1}>{x.m.name}</Text>
-                      <Text style={{ fontFamily: font.mono, fontSize: 9, color: now ? c.gold : viewing ? c.push : c.faint }}>{now ? 'YOURS NOW' : viewing ? 'PREVIEWING' : got ? 'EARNED' : `LVL ${x.from}`}</Text>
+                      <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, color: c.text, textAlign: 'center' }} numberOfLines={2}>{x.m.name}</Text>
+                      <Text style={{ fontFamily: font.mono, fontSize: 11, color: now ? c.gold : viewing ? c.push : c.faint }}>{now ? 'YOURS NOW' : viewing ? 'PREVIEWING' : got ? 'EARNED' : `LVL ${x.from}`}</Text>
                     </Pressable>
                   );
                 })}
@@ -326,11 +326,11 @@ function Tile({ name, on, locked, why, event, onPress, height, children }: { nam
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${name}${locked ? `, locked: tap to try it on (${why})` : ''}`}
       style={({ pressed }) => ({ borderRadius: radius.md, borderWidth: on ? 2 : 1, borderColor: on ? (locked ? c.push : c.text) : event ? `${c.gold}99` : c.border, backgroundColor: event ? c.goldSoft : c.surfaceAlt, padding: space(1.5), gap: 4, alignItems: 'center', opacity: locked && !on ? 0.62 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ height, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }}>{children}</View>
-      <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, color: on ? c.text : c.muted, textAlign: 'center' }} numberOfLines={1}>{name}</Text>
+      <Text style={{ fontFamily: font.bodySemi, fontSize: 11, color: on ? c.text : c.muted, textAlign: 'center' }} numberOfLines={1}>{name}</Text>
       {locked || event ? (
         <Row gap={1}>
           {locked ? <Ionicons name="lock-closed" size={9} color={on ? c.push : c.faint} /> : null}
-          <Text style={{ fontFamily: font.mono, fontSize: 9, color: event ? c.gold : on ? c.push : c.faint }} numberOfLines={1}>{why}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 11, color: event ? c.gold : on ? c.push : c.faint }} numberOfLines={1}>{why}</Text>
         </Row>
       ) : null}
       {on ? <View style={{ position: 'absolute', top: 4, right: 4 }}><Ionicons name="checkmark-circle" size={15} color={locked ? c.push : c.good} /></View> : null}

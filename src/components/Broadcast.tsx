@@ -47,7 +47,7 @@ export function SessionClock({ target, label, color }: { target: string; label: 
       <Row style={{ justifyContent: 'space-between', paddingHorizontal: space(3.5), paddingVertical: space(3) }}>
         <View>
           <Label color={color}>{label}</Label>
-          <Label style={{ fontSize: 10 }}>{done ? 'Picks are locked' : 'Parc Fermé in'}</Label>
+          <Label style={{ fontSize: 11 }}>{done ? 'Picks are locked' : 'Parc Fermé in'}</Label>
         </View>
         <Mono size={28} color={done ? c.muted : c.text} style={{ letterSpacing: 1 }}>{done ? 'LOCKED' : text}</Mono>
       </Row>
@@ -86,7 +86,7 @@ export function LapBar({ sectors, current, onSelect }: {
                 <Mono size={11} color={on ? c.text : c.faint}>{s.short}</Mono>
                 <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.bodySemi, fontSize: 12, color: on ? c.text : c.muted, textTransform: 'uppercase' }}>{s.label}</Text>
               </Row>
-              <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 10.5, color: c.faint }}>{s.sub}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 11, color: c.faint }}>{s.sub}</Text>
             </Pressable>
           );
         })}

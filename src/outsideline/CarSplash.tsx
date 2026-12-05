@@ -131,7 +131,7 @@ export const CarSplash = memo(function CarSplash({ tier, label, points, onDone }
       })}
       {signs.map((s, i) => (
         <Animated.View key={s} style={{ position: 'absolute', left: w * (0.12 + i * 0.22), top: 40 + (i % 2) * 34, backgroundColor: '#fff', paddingHorizontal: 5, paddingVertical: 2, transform: [{ rotate: `${(i % 2 ? 1 : -1) * 6}deg` }, { translateY: crowd.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }}>
-          <Text style={{ fontFamily: font.bodySemi, fontSize: 10, color: c.bg }}>{s}</Text>
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 11, color: c.bg }}>{s}</Text>
         </Animated.View>
       ))}
       {/* barrier + kerb + track + gravel */}

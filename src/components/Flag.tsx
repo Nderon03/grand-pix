@@ -110,7 +110,7 @@ export function Flag({ country, width = 30, style }: { country: Country; width?:
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const h = (width * 2) / 3;
   return (
-    <View style={[{ width, height: h, borderRadius: 2, overflow: 'hidden', borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.35)' }, style]} accessibilityLabel={`${country} flag`}>
+    <View style={[{ width, height: h, borderRadius: 2, overflow: 'hidden', borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.35)' }, style]} accessibilityRole="image" accessibilityLabel={`${country} flag`}>
       <Svg width={width} height={h} viewBox="0 0 30 20">
         <Defs><ClipPath id={`f${id}`}><Rect x={0} y={0} width={30} height={20} /></ClipPath></Defs>
         <G clipPath={`url(#f${id})`}><FlagArt country={country} /></G>

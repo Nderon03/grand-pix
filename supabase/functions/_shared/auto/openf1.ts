@@ -33,7 +33,7 @@ export interface DriverRef { id: string; name: string; number: number | null }
 /** car number → our driver id (for this weekend's entry list). */
 export function driverMap(openf1Drivers: Json[], entries: DriverRef[]): Map<number, string> {
   const out = new Map<number, string>();
-  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   for (const d of openf1Drivers) {
     const num = Number(d.driver_number);
     const byNumber = entries.find((e) => e.number === num);

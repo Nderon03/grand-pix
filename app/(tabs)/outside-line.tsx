@@ -88,7 +88,7 @@ function LapMap({ corners, current, onPick }: { corners: Corner[]; current?: num
               <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: col, borderWidth: on ? 3 : 0, borderColor: c.text }}>
                 <Mono size={13} color={cn.mine && cornerColor(cn) !== '#3A3B47' ? c.bg : c.text}>{cn.final ? 'FC' : `T${cn.corner}`}</Mono>
               </View>
-              <Mono size={10.5} color={cn.mine ? (cn.mine.correct ? c.text : c.faint) : c.faint}>{cn.mine ? (cn.mine.correct ? `+${cn.mine.points}` : '-') : cn.difficulty.toUpperCase()}</Mono>
+              <Mono size={11} color={cn.mine ? (cn.mine.correct ? c.text : c.faint) : c.faint}>{cn.mine ? (cn.mine.correct ? `+${cn.mine.points}` : '-') : cn.difficulty.toUpperCase()}</Mono>
             </Pressable>
           );
         })}

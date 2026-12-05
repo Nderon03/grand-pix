@@ -97,7 +97,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
     <View style={{ alignSelf: 'flex-start' }}>
       {look.livery.cycle ? <Morph pairs={look.livery.cycle}>{(colors) => draw({ ...look, livery: { ...look.livery, colors } })}</Morph> : draw(look)}
       {streak >= 2 ? (
-        <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.primary, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
+        <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: c.fill, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1.5, borderColor: '#0B0B0E' }}>
           <Ionicons name="flame" size={11} color="#fff" />
           <Text style={{ fontFamily: font.mono, fontSize: 11, color: '#fff' }}>{streak}</Text>
         </View>
@@ -110,7 +110,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
       <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: soft, ...shadow }} numberOfLines={1}>@{username}</Text>
       {look.title ? (
         <View style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: c.gold, backgroundColor: 'rgba(11,11,14,0.6)', paddingHorizontal: 6, paddingVertical: 1, transform: [{ skewX: '-12deg' }] }}>
-          <Text style={{ fontFamily: font.bodySemi, fontSize: 10, letterSpacing: 1, color: c.gold }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 1, color: c.gold }} numberOfLines={1}>★ {look.title.name.toUpperCase()}</Text>
         </View>
       ) : null}
       {look.tagline && !((wide || twoLines) && width < 380) ? <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: ink, marginTop: 4, fontStyle: 'italic', ...shadow }} numberOfLines={wide ? 1 : 2}>“{look.tagline}”</Text> : null}
@@ -136,7 +136,7 @@ export function DriverCard({ name, username, look, info, streak = 0, badges = []
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <PixMark size={20} tile={light ? '#0B0B0E' : undefined} />
             <View style={{ backgroundColor: frame, paddingHorizontal: 8, paddingVertical: 2, transform: [{ skewX: '-12deg' }] }}>
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 10.5, letterSpacing: 1, color: info.border === 'none' ? '#fff' : c.onGold }}>
+              <Text style={{ fontFamily: font.bodySemi, fontSize: 11, letterSpacing: 1, color: info.border === 'none' ? '#fff' : c.onGold }}>
                 {info.title.toUpperCase()}{info.legendLaps ? ` ★${info.legendLaps}` : ''}
               </Text>
             </View>

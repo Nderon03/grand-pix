@@ -27,16 +27,16 @@ export default function TabsLayout() {
         headerTitleStyle: { fontFamily: font.display, fontSize: 22, letterSpacing: 0.4 },
         headerTitleAlign: 'left',
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.primary, borderTopWidth: 2, height: 62, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: c.tabBar, borderTopColor: c.primary, borderTopWidth: 2, height: 62, paddingTop: 3 },
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.faint,
-        // narrow phones: smaller labels so "Outside Line" fits
-        tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: narrow ? 9.5 : 11, marginBottom: 6 },
+        // 11px at the smallest; the narrowest phones show "Outside" so nothing is cut off
+        tabBarLabelStyle: { fontFamily: font.bodySemi, fontSize: 11, lineHeight: 15, letterSpacing: narrow ? -0.2 : 0, marginBottom: 4 },
         sceneStyle: { backgroundColor: c.bg },
       })}
     >
       <Tabs.Screen name="index" options={{ title: 'Race week', headerTitle: () => <Logo size={22} />, tabBarIcon: icon('flag', 'flag-outline') as never }} />
-      <Tabs.Screen name="outside-line" options={{ tabBarBadge: quizWaiting ? '' : undefined, tabBarBadgeStyle: DOT, title: 'Outside Line', headerShown: false, tabBarIcon: icon('git-branch', 'git-branch-outline') as never }} />
+      <Tabs.Screen name="outside-line" options={{ tabBarBadge: quizWaiting ? '' : undefined, tabBarBadgeStyle: DOT, title: 'Outside Line', tabBarLabel: narrow ? 'Outside' : 'Outside Line', tabBarAccessibilityLabel: 'Outside Line', headerShown: false, tabBarIcon: icon('git-branch', 'git-branch-outline') as never }} />
       <Tabs.Screen name="season" options={{ title: 'Season', headerTitle: 'SEASON', tabBarIcon: icon('trophy', 'trophy-outline') as never }} />
       <Tabs.Screen name="groups" options={{ title: 'Groups', headerTitle: 'GROUPS', tabBarIcon: icon('people', 'people-outline') as never }} />
       <Tabs.Screen name="me" options={{ title: 'Garage', headerTitle: 'GARAGE', tabBarIcon: icon('construct', 'construct-outline') as never }} />

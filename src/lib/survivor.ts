@@ -1,5 +1,6 @@
 /**
- * SURVIVOR — one driver per race weekend who has to finish on the podium; no driver twice a season.
+ * SURVIVOR: one driver per race weekend who has to finish on the podium. Any driver, any week
+ * (from December 2026; repeats used to be barred, usedDrivers below is kept for history).
  * Worked out entirely from the settled race podium question, so it always agrees with the results.
  * Pure; see __tests__/survivor.test.ts.
  *
@@ -8,8 +9,7 @@
  *    counting from the first race anyone picked for (so it can start mid-season).
  *  - Each weekend: your driver on the podium → you survive. Off it → out.
  *  - Once you're in, a weekend with no pick puts you out.
- *  - A cancelled race, or one whose podium was voided, doesn't count: nobody goes out and the
- *    driver can be used again.
+ *  - A cancelled race, or one whose podium was voided, doesn't count: nobody goes out.
  *  - If everyone still in goes out on the same weekend, they all stay in (nobody wins by default).
  */
 export const ENTRY_ROUNDS = 4;

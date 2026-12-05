@@ -15,8 +15,10 @@ const DARK = {
   muted: '#A4A6B0',
   faint: '#838599',
 
-  primary: '#E8412C', // racing red
-  primaryPressed: '#C93422',
+  primary: '#EE5340', // racing red, as text on the dark background (5:1)
+  /** racing red behind white text (4.6:1) */
+  fill: '#D93A26',
+  primaryPressed: '#B8301F',
   primarySoft: 'rgba(232,65,44,0.14)',
   onPrimary: '#FFFFFF',
 
@@ -58,6 +60,7 @@ const LIGHT: typeof DARK = {
   faint: '#626476',
 
   primary: '#C62A17',
+  fill: '#C62A17',
   primaryPressed: '#A82312',
   primarySoft: 'rgba(198,42,23,0.10)',
   onPrimary: '#FFFFFF',

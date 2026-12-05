@@ -1,14 +1,14 @@
 /**
- * SURVIVOR: pick one driver each race weekend who finishes on the podium. No driver twice a season.
+ * SURVIVOR: pick one driver each race weekend who finishes on the podium. Any driver, any week.
  * Miss and you're out. Last one standing wins.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAllDrivers, useEntries, useFriendships, useNames } from '@/lib/data';
 import { useSurvivor, useSurvivorPick } from '@/lib/survivorData';
-import { ENTRY_ROUNDS, usedDrivers, type Outcome } from '@/lib/survivor';
+import { ENTRY_ROUNDS, type Outcome } from '@/lib/survivor';
 import { countdown } from '@/lib/format';
 import { Button, Card, Empty, ErrorText, Label, LoadError, Loading, P, Row, Screen, SectionHeader, Segmented, Strong } from '@/components/ui';
 import { peek } from '@/components/CardPeek';
@@ -43,7 +43,6 @@ export default function Survivor() {
 
   const me = sv.state.players.find((p) => p.userId === userId);
   const myPick = current ? sv.picks.find((p) => p.user_id === userId && p.weekend_id === current.id)?.driver_id ?? null : null;
-  const used = useMemo(() => (userId ? usedDrivers(userId, sv.weekends, sv.picks, current?.id) : new Set<string>()), [userId, sv.weekends, sv.picks, current?.id]);
   const canPick = !!current && (me ? me.alive : sv.state.entriesOpen);
   const alive = sv.state.players.filter((p) => p.alive).length;
   const circle = new Set([userId, ...(friends.data?.friends ?? [])]);
@@ -63,7 +62,7 @@ export default function Survivor() {
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 26, color: c.text, fontStyle: 'italic' }}>SURVIVOR · {sv.season?.name ?? ''}</Text>
         </Row>
         <P muted style={{ fontSize: 13.5 }}>
-          Each race, pick one driver to finish on the podium. You can’t use a driver twice this season. Miss the podium, or miss a race once you’re in, and you’re out. Last one standing wins.
+          Each race, pick one driver to finish on the podium. Any driver, any week, even the same one again. Miss the podium, or miss a race once you’re in, and you’re out. Last one standing wins.
         </P>
         <Row gap={4} style={{ flexWrap: 'wrap' }}>
           <Stat label="Still in" value={String(alive)} color={c.good} />
@@ -100,24 +99,23 @@ export default function Survivor() {
                 {grid.map((id, i) => {
                   const on = myPick === id;
                   const sel = chosen === id;
-                  const taken = used.has(id);
                   // two tiles a row: the confirm bar goes straight after the chosen driver's row
                   const ci = chosen ? grid.indexOf(chosen) : -1;
                   const confirmHere = ci >= 0 && i === Math.min(ci | 1, grid.length - 1);
                   return (
                     <React.Fragment key={id}>
                     <Pressable
-                      disabled={taken || act.isPending}
+                      disabled={act.isPending}
                       onPress={() => { act.reset(); setSaved(false); setChosen(on ? null : id); }}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: on || sel, disabled: taken }}
-                      accessibilityLabel={`${driverName(id)}${taken ? ', already used this season' : ''}`}
-                      style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(3), borderRadius: radius.md, borderWidth: on || sel ? 2 : 1, borderColor: sel ? c.primary : on ? c.good : c.border, backgroundColor: sel ? c.primarySoft : on ? c.goodSoft : c.surface, opacity: taken ? 0.35 : 1 }}
+                      accessibilityState={{ selected: on || sel }}
+                      accessibilityLabel={driverName(id)}
+                      style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(3), borderRadius: radius.md, borderWidth: on || sel ? 2 : 1, borderColor: sel ? c.primary : on ? c.good : c.border, backgroundColor: sel ? c.primarySoft : on ? c.goodSoft : c.surface }}
                     >
                       <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: sel ? c.primary : on ? c.good : c.borderStrong }} />
                       <View style={{ flex: 1 }}>
                         <Strong style={{ fontSize: 14 }} numberOfLines={1}>{driverName(id)}</Strong>
-                        <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>{taken ? 'Used this season' : entries.data?.get(id)?.team}</P>
+                        <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>{entries.data?.get(id)?.team}</P>
                       </View>
                       {on ? <Ionicons name="checkmark-circle" size={18} color={c.good} /> : sel ? <Ionicons name="radio-button-on" size={18} color={c.primary} /> : null}
                     </Pressable>
@@ -125,7 +123,7 @@ export default function Survivor() {
                       <View style={{ flexBasis: '100%', flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(2.5), borderRadius: radius.md, borderWidth: 1, borderColor: c.primary, backgroundColor: c.panel }}>
                         <View style={{ flex: 1 }}>
                           <Strong style={{ fontSize: 14 }} numberOfLines={1}>{surname(driverName(chosen))} for R{current.round}?</Strong>
-                          <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>{myPick ? `Replaces ${surname(driverName(myPick))}` : 'One use a season'}</P>
+                          <P faint style={{ fontSize: 11.5 }} numberOfLines={1}>{myPick ? `Replaces ${surname(driverName(myPick))}` : 'Has to finish on the podium'}</P>
                         </View>
                         <Pressable accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={8} disabled={act.isPending} onPress={() => setChosen(null)} style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.6 : 1 })}>
                           <Ionicons name="close" size={20} color={c.muted} />
@@ -166,7 +164,7 @@ export default function Survivor() {
                       return (
                         <View key={r.weekendId} accessibilityLabel={`Round ${r.round}: ${driverName(r.driver)}, ${o.label}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.surfaceAlt }}>
                           <Ionicons name={o.icon as never} size={11} color={o.color} />
-                          <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: c.muted }}>R{r.round} {r.driver ? driverName(r.driver).split(' ').slice(-1)[0] : '-'}</Text>
+                          <Text style={{ fontFamily: font.mono, fontSize: 11, color: c.muted }}>R{r.round} {r.driver ? driverName(r.driver).split(' ').slice(-1)[0] : '-'}</Text>
                         </View>
                       );
                     })}
@@ -193,7 +191,7 @@ const surname = (name: string) => name.split(' ').slice(-1)[0];
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
     <View style={{ gap: 1 }}>
-      <Label style={{ fontSize: 10 }}>{label}</Label>
+      <Label style={{ fontSize: 11, letterSpacing: 0.4 }}>{label}</Label>
       <Text style={{ fontFamily: font.mono, fontSize: 18, color }}>{value}</Text>
     </View>
   );

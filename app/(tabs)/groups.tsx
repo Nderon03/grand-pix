@@ -95,7 +95,7 @@ function FriendsEntry() {
         <Strong>Friends</Strong>
         <P muted style={{ fontSize: 12.5 }}>{waiting ? `${waiting} request${waiting > 1 ? 's' : ''} waiting` : f?.friends.length ? `${f.friends.length} friend${f.friends.length > 1 ? 's' : ''} · see how you stack up` : 'Find people and add them'}</P>
       </View>
-      {waiting ? <View style={{ backgroundColor: c.primary, borderRadius: 999, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><P style={{ fontSize: 12, color: '#fff' }}>{waiting}</P></View> : <Ionicons name="chevron-forward" size={16} color={c.faint} />}
+      {waiting ? <View style={{ backgroundColor: c.fill, borderRadius: 999, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><P style={{ fontSize: 12, color: '#fff' }}>{waiting}</P></View> : <Ionicons name="chevron-forward" size={16} color={c.faint} />}
     </Card>
   );
 }

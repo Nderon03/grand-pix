@@ -1,4 +1,4 @@
-/** SURVIVOR picks: the lock, the entry list, no driver twice a season, and who can see what. */
+/** SURVIVOR picks: the lock, the entry list, repeat picks allowed, and who can see what. */
 import { as, card, db, errorOf, lockNow, sql, user } from './helpers';
 
 beforeAll(() => db.connect());
@@ -27,16 +27,16 @@ describe('survivor', () => {
     expect(await errorOf(pick(u, c.weekendId, 'not_entered'))).toMatch(/driver_not_entered/);
   });
 
-  it('no driver twice in a season, unless that race was cancelled or its podium voided', async () => {
+  it('the same driver can be picked again on another weekend', async () => {
     const u = await user('sv3');
     const a = await card();
     const b = await card();
     expect(b.seasonId).toBe(a.seasonId);
     const [d1] = await entrants(a.weekendId);
     await pick(u, a.weekendId, d1);
-    expect(await errorOf(pick(u, b.weekendId, d1))).toMatch(/driver_used/);
-    await sql(`update questions set status = 'void' where id = $1`, [a.q.r_podium]);
     await pick(u, b.weekendId, d1);
+    const r = await sql(`select count(*)::int n from survivor_picks where user_id = $1 and driver_id = $2`, [u, d1]);
+    expect(r.rows[0].n).toBe(2);
   });
 
   it('others see your pick only once the race has locked; nobody writes the table directly', async () => {

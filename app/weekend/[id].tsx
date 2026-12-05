@@ -22,6 +22,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { c, driverCode, font, radius, sectionColor, space, teamColor } from '@/theme/tokens';
 import { Flag, WeekendBackdrop } from '@/components/Flag';
 import { countryOf } from '@/lib/flags';
+import { UpdatedAgo } from '@/components/UpdatedAgo';
 
 const native = Platform.OS !== 'web';
 const buzz = (strong = false) => {
@@ -137,6 +138,7 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
   const breakdownFor = (q: QuestionRow): Breakdown[] => [...(myScore?.breakdown ?? []), ...(q.is_weekend ? raceScore?.breakdown ?? [] : [])].filter((b) => b.questionId === q.id);
   const myPicks = picks.filter((p) => p.session_id === session.id);
   const color = sectionColor[session.kind];
+  const fresh = useWeekend(weekend.id); // the same cached query as the page: when it last checked
 
   const block = (q: QuestionRow, onPicked?: () => void) => (
     <QuestionBlock
@@ -187,7 +189,7 @@ function SectionView({ weekend, session, questions, picks, now, onSelect }: { we
         </Card>
       ) : null}
 
-      {locked && !settled ? <ChequeredFlag title="Parc fermé" caption="Picks are locked. Results go out about 30 minutes after the session, checked against two timing sources, and are final 3 hours after it." /> : null}
+      {locked && !settled ? <><ChequeredFlag title="Parc fermé" caption="Picks are locked. Results go out about 30 minutes after the session, checked against two timing sources, and are final 3 hours after it." /><UpdatedAgo at={fresh.dataUpdatedAt} style={{ textAlign: 'center', marginTop: -space(1) }} /></> : null}
       {settled && !hidden ? <ChequeredFlag title="Chequered flag" caption={resultsFinal(session, now) ? `${sectionLabel(session.kind)} results are in. Here's how you did.` : `Provisional ${sectionLabel(session.kind)} results. Final at ${clock(finalAt(session))}, once the stewards are done; any change rescores automatically.`} /> : null}
       {locked ? <MatesPushes sessionId={session.id} picks={allPicks.data ?? []} questions={questions} /> : null}
 

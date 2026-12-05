@@ -200,7 +200,7 @@ function SeasonPicksPromo({ seasonId, now }: { seasonId?: string; now: number })
       <View style={{ gap: 4 }}>
         <ProgressBar value={(bonus - 1) / 0.5} color={c.gold} />
         <Row style={{ justifyContent: 'space-between' }}>
-          <Label style={{ fontSize: 10 }}>Early-call bonus draining</Label>
+          <Label style={{ fontSize: 11 }}>Early-call bonus draining</Label>
           <Mono size={11} color={c.faint}>CLOSES {countdown(open[0].locks_at, now).toUpperCase()}</Mono>
         </Row>
       </View>
@@ -263,7 +263,7 @@ function WeekendRow({ weekend, subtitle, icon }: { weekend: Weekend; subtitle: s
     <Card onPress={() => router.push(`/weekend/${weekend.id}`)} style={{ padding: 0 }}>
       <Row gap={0} style={{ alignItems: 'stretch' }}>
         <View style={{ width: 54, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: c.surfaceAlt, borderRightWidth: 1, borderRightColor: c.border }}>
-          {countryOf(weekend.name) ? <Flag country={countryOf(weekend.name)!} width={24} /> : <Label style={{ fontSize: 9 }}>Round</Label>}
+          {countryOf(weekend.name) ? <Flag country={countryOf(weekend.name)!} width={24} /> : <Label style={{ fontSize: 11 }}>Round</Label>}
           <Mono size={countryOf(weekend.name) ? 13 : 18}>{countryOf(weekend.name) ? `R${String(weekend.round).padStart(2, '0')}` : String(weekend.round).padStart(2, '0')}</Mono>
         </View>
         <View style={{ flex: 1, paddingHorizontal: space(3.5), paddingVertical: space(3), gap: 1 }}>

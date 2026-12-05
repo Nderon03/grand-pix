@@ -121,7 +121,6 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       const race = db.sessions.find((x) => x.weekend_id === a.p_weekend && x.kind === 'race');
       if (!w || !race) fail('weekend_not_open');
       if (locked(race!.id)) fail('picks_locked');
-      if (db.survivor_picks.some((p) => p.user_id === ME && p.season_id === w!.season_id && p.driver_id === a.p_driver && p.weekend_id !== w!.id)) fail('driver_used');
       db.survivor_picks = db.survivor_picks.filter((p) => !(p.user_id === ME && p.weekend_id === w!.id));
       db.survivor_picks.push({ user_id: ME, season_id: w!.season_id, weekend_id: w!.id, driver_id: a.p_driver, picked_at: new Date().toISOString() });
       return null;

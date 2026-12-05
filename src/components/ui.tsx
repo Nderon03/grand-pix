@@ -6,7 +6,7 @@
  *  - purple / green / yellow carry their timing meanings: best, personal best, caution
  */
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { c, font, radius, space, themed } from '@/theme/tokens';
@@ -52,11 +52,20 @@ export function Mono({ children, style, color = c.text, size = 15 }: { children:
   return <Text style={[{ fontFamily: font.mono, fontSize: size, color, fontVariant: ['tabular-nums'] }, style]}>{children}</Text>;
 }
 
+/** White or near-black text on a solid colour: whichever reads better. */
+function inkFor(bg: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(bg);
+  if (!m) return '#fff';
+  const ch = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const l = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#fff' : '#0B0B0E';
+}
+
 /** A skewed broadcast tag: "R02", "PARC FERMÉ", "PUSH LAP". */
 export function Tag({ label, color = c.primary, solid = true, icon, style }: { label: string; color?: string; solid?: boolean; icon?: IconName; style?: ViewStyle }) {
-  const fg = solid ? (color === c.gold || color === c.good || color === c.caution ? c.onGold : '#fff') : color;
+  const fg = solid ? (color === c.gold || color === c.good || color === c.caution ? c.onGold : color === c.primary ? '#fff' : inkFor(color)) : color;
   return (
-    <View style={[{ alignSelf: 'flex-start', transform: [{ skewX: '-12deg' }], backgroundColor: solid ? color : `${color}1F`, borderWidth: solid ? 0 : 1, borderColor: `${color}66`, paddingHorizontal: space(2.5), paddingVertical: 3 }, style]}>
+    <View style={[{ alignSelf: 'flex-start', transform: [{ skewX: '-12deg' }], backgroundColor: solid ? (color === c.primary ? c.fill : color) : `${color}1F`, borderWidth: solid ? 0 : 1, borderColor: `${color}66`, paddingHorizontal: space(2.5), paddingVertical: 3 }, style]}>
       <View style={{ transform: [{ skewX: '12deg' }], flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {icon ? <Ionicons name={icon} size={12} color={fg} /> : null}
         <Text style={{ fontFamily: font.bodySemi, fontSize: 11.5, letterSpacing: 1, color: fg, textTransform: 'uppercase' }}>{label}</Text>
@@ -111,7 +120,7 @@ export function Card({ children, style, onPress, tone, stripe }: { children: Rea
 
 /** Buttons are slanted pit boards. */
 export function Button({ title, onPress, variant = 'primary', loading, disabled, small, icon }: { title: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold' | 'good'; loading?: boolean; disabled?: boolean; small?: boolean; icon?: IconName }) {
-  const bg = { primary: c.primary, secondary: c.surfaceAlt, ghost: 'transparent', danger: c.badSoft, gold: c.gold, good: c.good }[variant];
+  const bg = { primary: c.fill, secondary: c.surfaceAlt, ghost: 'transparent', danger: c.badSoft, gold: c.gold, good: c.good }[variant];
   const fg = { primary: c.onPrimary, secondary: c.text, ghost: c.primary, danger: c.bad, gold: c.onGold, good: c.onGold }[variant];
   return (
     <Pressable
@@ -153,7 +162,7 @@ export function Input(props: TextInputProps & { label?: string }) {
 
 export function Chip({ label, active, onPress, color = c.primary, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress} style={[s.chip, active && { backgroundColor: color, borderColor: color }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress} style={[s.chip, active && { backgroundColor: color === c.primary ? c.fill : color, borderColor: color === c.primary ? c.fill : color }]}>
       <Row gap={1.5}>
         {icon ? <Ionicons name={icon} size={13} color={active ? (color === c.gold ? c.onGold : c.onPrimary) : c.muted} /> : null}
         <Text style={[s.chipText, active && { color: color === c.gold ? c.onGold : c.onPrimary }]}>{label}</Text>
@@ -165,7 +174,7 @@ export function Chip({ label, active, onPress, color = c.primary, icon }: { labe
 /** Segmented control with a red underline for the active item (like a broadcast menu). */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <View style={s.segment}>
+    <View style={s.segment} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -199,7 +208,7 @@ export function Avatar({ name, size = 34, highlight }: { name: string; size?: nu
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${tint}26`, borderWidth: highlight ? 2 : 1, borderColor: highlight ? c.primary : `${tint}55`, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: size * 0.42, height: size * 0.16, backgroundColor: `${tint}55` }} />
-      <Text style={{ fontFamily: font.bodySemi, fontSize: size * 0.38, color: tint }}>{initials}</Text>
+      <Text style={{ fontFamily: font.bodySemi, fontSize: Math.max(11, size * 0.38), color: tint }}>{initials}</Text>
     </View>
   );
 }
@@ -209,7 +218,25 @@ export function Row({ children, style, gap = 2 }: { children: React.ReactNode; s
 }
 
 export function Loading() {
-  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space(10), backgroundColor: c.bg }}><ActivityIndicator color={c.primary} /></View>;
+  // a quiet outline of the page while it loads, rather than a spinner
+  const v = React.useRef(new Animated.Value(0.45)).current;
+  React.useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 0.9, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(v, { toValue: 0.45, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  const block = (h: number, w: number | `${number}%` = '100%', r = radius.lg) => <Animated.View style={{ height: h, width: w, borderRadius: r, backgroundColor: c.surfaceAlt, opacity: v }} />;
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ flex: 1, padding: space(4), gap: space(3), backgroundColor: c.bg, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+      {block(22, '55%', radius.sm)}
+      {block(96)}
+      {block(72)}
+      {block(72)}
+    </View>
+  );
 }
 
 export function Empty({ title, body, action, icon = 'flag-outline' }: { title: string; body?: string; action?: React.ReactNode; icon?: IconName }) {
@@ -263,12 +290,13 @@ const s = themed(() => StyleSheet.create({
 
 /** A screen's data didn't load: say why, offer a retry (never an endless spinner). */
 export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const msg = (error as Error)?.name === 'AbortError' ? 'The server took too long to answer.' : (error as Error)?.message ?? String(error);
+  const raw = (error as Error)?.message ?? String(error);
+  const msg = (error as Error)?.name === 'AbortError' ? 'The server took too long to answer.' : /fetch|network|offline/i.test(raw) ? 'Check your connection, then try again.' : raw;
   return (
     <Screen>
       <Card style={{ alignItems: 'center', gap: space(3), paddingVertical: space(8) }}>
-        <Ionicons name="radio-outline" size={30} color={c.caution} />
-        <H2 style={{ textAlign: 'center' }}>No signal from the pit wall</H2>
+        <Ionicons name="cloud-offline-outline" size={30} color={c.muted} />
+        <H2 style={{ textAlign: 'center' }}>Couldn’t load this</H2>
         <P muted style={{ textAlign: 'center', fontSize: 14 }}>{msg}</P>
         <Button title="Try again" icon="refresh" onPress={onRetry} />
       </Card>
