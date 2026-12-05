@@ -150,6 +150,13 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
       db.pick_confirmations.push({ user_id: ME, session_id: a.p_session, confirmed_at: new Date().toISOString() });
       return null;
     }
+    case 'sports_brain_week': return a.p_week === 1
+      ? [{ rank: 1, user_id: 'demo-ada', display_name: 'Ada', score: 212, apps: 3, wrestling: 70, f1: 67, football: 75, calls: 31, week_start: '2026-11-23' }]
+      : [
+        { rank: 1, user_id: 'demo-ada', display_name: 'Ada', score: 198, apps: 3, wrestling: 64, f1: 71, football: 63, calls: 28, week_start: '2026-11-30' },
+        { rank: 2, user_id: ME, display_name: 'You', score: 142, apps: 2, wrestling: null, f1: 72, football: 70, calls: 19, week_start: '2026-11-30' },
+        { rank: 3, user_id: 'demo-bo', display_name: 'Bo', score: 80, apps: 1, wrestling: null, f1: 80, football: null, calls: 5, week_start: '2026-11-30' },
+      ];
     case 'sports_brain': return [
       { rank: 1, user_id: 'demo-ada', display_name: 'Ada', brain: 251, apps: 3, wrestling: 88, f1: 79, football: 84 },
       { rank: 2, user_id: ME, display_name: 'You', brain: 155, apps: 2, wrestling: null, f1: 81, football: 74 },
