@@ -723,7 +723,7 @@ function SectionResult({ score, all, session, weekend, questions, everythingReve
   if (session.kind !== 'race' || !everythingRevealed) {
     return (
       <Card tone={score.points > 0 ? 'good' : undefined} style={{ gap: space(1.5) }}>
-        <Label color={c.good}>{sectionLabel(session.kind)} result</Label>
+        <Row style={{ justifyContent: 'space-between' }}><Label color={c.good}>{sectionLabel(session.kind)} result</Label>{resultsFinal(session, Date.now()) ? null : <Tag label="Provisional" color={c.gold} />}</Row>
         <Row style={{ justifyContent: 'space-between' }}>
           <Text style={{ fontFamily: font.displayHeavy, fontSize: 34, color: c.text }}>{score.points > 0 ? '+' : ''}{score.points} pts</Text>
           <P muted>#{rank} of {rows.length}</P>
