@@ -4,6 +4,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { circuitLocation, forecastUrl, rainChance } from './auto/weather.ts';
 import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseLapLeader, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
+import { F1_FASTEST, F1_GRID, F1_PAGE, f1Drivers, formula1Session, linkFor, pageUrl, raceLinks, readTable, seasonUrl } from './auto/formula1.ts';
 import { bestMove, moveLine, withRound, type GroupTotals } from './auto/movement.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { LIVE_LAP, buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
@@ -12,7 +13,7 @@ import type { BankQuestion, Entity } from './game/bankTypes.ts';
 import { reportsFromSource, settleSection, type StoredQuestion } from './game/settle.ts';
 import { scoreCard } from './game/scoring.ts';
 import type { ResultReport } from './game/consensus.ts';
-import type { WeekendData } from './game/rules.ts';
+import { sourceCovers, type WeekendData } from './game/rules.ts';
 import { SECTION_LABEL, type QuestionDef, type Section } from './game/types.ts';
 
 export const UA = 'GrandPixBot/0.1 (+fan prediction game; reads published timing data)';
@@ -32,6 +33,29 @@ export async function fetchJson(url: string, timeoutMs = 20_000): Promise<Row> {
     clearTimeout(t);
   }
 }
+/** A web page as text (formula1.com's results pages). */
+export async function fetchText(url: string, timeoutMs = 20_000): Promise<string> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return await res.text();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/**
+ * formula1.com's "{id}/{slug}" for a round. Its season page lists every round in calendar order;
+ * it's only used when it lists exactly as many rounds as our calendar.
+ */
+export async function formula1Link(db: Db, weekend: Row, year: number): Promise<string | null> {
+  const { count } = await db.from('weekends').select('id', { count: 'exact', head: true }).eq('season_id', weekend.season_id);
+  if (!count) return null;
+  return linkFor(raceLinks(await fetchText(seasonUrl(year)), year), weekend.round, count);
+}
+
 /** OpenF1 lists. OpenF1 answers 404 when a query has no rows yet (a session not run) — that's an empty list, not an error. */
 const list = async (url: string): Promise<Row[]> => {
   try {
@@ -241,13 +265,31 @@ export function defFromRow(q: Row, options: Row[], sessions: Row[]): StoredQuest
 }
 
 /** Both sources' data for the sessions a settle needs (the race also needs qualifying and the sprint for weekend questions). */
-export async function weekendData(year: number, round: number, sessions: Row[], entries: EntryDriver[], kinds: Section[]): Promise<{ openf1: WeekendData; jolpica: WeekendData }> {
+export async function weekendData(year: number, round: number, sessions: Row[], entries: EntryDriver[], kinds: Section[], f1Link: string | null = null): Promise<{ openf1: WeekendData; jolpica: WeekendData; formula1: WeekendData }> {
   const openf1: WeekendData = {};
   const jolpica: WeekendData = {};
+  const formula1: WeekendData = {};
   for (const kind of kinds) {
     const s = sessions.find((x) => x.kind === kind);
     if (!s) continue;
-    if (s.cancelled) { openf1[kind] = { classification: null, cancelled: true }; jolpica[kind] = { classification: null, cancelled: true }; continue; }
+    if (s.cancelled) { openf1[kind] = { classification: null, cancelled: true }; jolpica[kind] = { classification: null, cancelled: true }; formula1[kind] = { classification: null, cancelled: true }; continue; }
+    // formula1.com: the official results pages, up within minutes of the flag
+    if (f1Link) {
+      try {
+        const page = (p: string) => fetchText(pageUrl(year, f1Link, p)).catch(() => null);
+        const results = await page(F1_PAGE[kind]);
+        const table = readTable(results);
+        if (table) {
+          const drivers = driverMap(f1Drivers(table), entries.map((e) => ({ id: e.id, name: e.name, number: e.number })));
+          const gridPage = F1_GRID[kind];
+          formula1[kind] = formula1Session(kind, {
+            results,
+            grid: gridPage ? await page(gridPage) : null,
+            fastest: kind === 'race' ? await page(F1_FASTEST) : null,
+          }, drivers);
+        }
+      } catch { /* a source that's down simply says nothing this run */ }
+    }
     // Jolpica
     try {
       if (kind === 'qualifying') jolpica[kind] = { classification: parseQualifying(await fetchJson(`${JOLPICA}/${year}/${round}/qualifying.json`)) };
@@ -281,7 +323,7 @@ export async function weekendData(year: number, round: number, sessions: Row[], 
       (s as Row).openf1_key = key;
     } catch { /* same */ }
   }
-  return { openf1, jolpica };
+  return { openf1, jolpica, formula1 };
 }
 
 /** Collect, settle and publish one section. Returns what happened, for the log. */
@@ -299,20 +341,21 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   const stored = qrows.map((q) => defFromRow(q, (orows ?? []).filter((o) => o.question_id === q.id), sessions ?? []));
 
   const kinds = [...new Set<Section>([session.kind, ...(qrows.some((q) => q.is_weekend) ? (['qualifying', 'sprint', 'race'] as Section[]) : [])])];
-  const { openf1, jolpica } = await weekendData(year, weekend.round, sessions ?? [], entries, kinds);
+  const f1Link = await formula1Link(db, weekend, year).catch(() => null);
+  const { openf1, jolpica, formula1 } = await weekendData(year, weekend.round, sessions ?? [], entries, kinds, f1Link);
+  const bySource: Record<string, WeekendData> = { openf1, jolpica, formula1 };
   if (session.openf1_key === null && (sessions ?? []).find((s) => s.id === session.id)?.openf1_key) {
     await db.from('sessions').update({ openf1_key: (sessions ?? []).find((s) => s.id === session.id)!.openf1_key }).eq('id', session.id);
   }
   const at = new Date(now).toISOString();
-  const fresh = [...reportsFromSource('openf1', stored, openf1, teamOf, at), ...reportsFromSource('jolpica', stored, jolpica, teamOf, at)]
+  const fresh = Object.entries(bySource).flatMap(([name, data]) => reportsFromSource(name, stored, data, teamOf, at))
     // a source that has nothing for a session says nothing (rather than "can't tell")
     .filter((r) => {
       const def = stored.find((s) => s.id === r.questionId)!.def;
-      const src = (r.source === 'openf1' ? openf1 : jolpica)[def.section];
+      const src = bySource[r.source]?.[def.section];
       if (r.answer !== null) return true;
-      // nor does one that doesn't cover the live call's lap
-      if (def.kind === 'leader_at_lap' && !src?.lapLeaders) return false;
-      return !!src?.classification;
+      // nor does one whose data doesn't cover the question (no race control, no tyres, no grid yet…)
+      return sourceCovers(def, src);
     });
   const { data: existing } = await db.from('result_reports').select('*').in('question_id', qids);
   const toWrite = changedReports((existing ?? []).map((e) => ({ questionId: e.question_id, source: e.source, answer: e.answer, createdAt: e.created_at })), fresh);
@@ -327,7 +370,8 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   const out = settleSection({
     questions: stored,
     reports,
-    data: Object.keys(openf1).length ? { ...jolpica, ...openf1 } : jolpica,
+    // per session, the first source with a classification (OpenF1, then formula1.com, then Jolpica)
+    data: Object.fromEntries((['sprint_qualifying', 'sprint', 'qualifying', 'race'] as Section[]).map((k) => [k, [openf1, formula1, jolpica].map((d) => d[k]).find((x) => x?.classification || x?.cancelled)]).filter(([, v]) => v)) as WeekendData,
     entryList: entries.map((e) => e.id),
     picks: (picks ?? []).map((p) => ({ userId: p.user_id, questionId: p.question_id, optionId: p.option_id, isPush: p.is_push, slot: p.slot, pickedAt: p.picked_at })),
     groups: groupIds.map((g) => ({ groupId: g, members: (members ?? []).filter((m) => m.group_id === g).map((m) => ({ userId: m.user_id, joinedAt: m.joined_at, leftAt: m.left_at })) })),

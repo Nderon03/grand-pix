@@ -271,6 +271,38 @@ export function absentDriverOptions(q: QuestionDef, data: WeekendData, entryList
   return q.options.map((o) => o.key).filter((k) => drivers.has(k) && !present.has(k));
 }
 
+/**
+ * Does this source's data for the question's session say anything about it at all? A source
+ * without race control messages (Jolpica, formula1.com) has no view on safety cars or red flags,
+ * so it stays silent instead of reporting "can't tell" (which would send the question to the admin
+ * queue). Weekend questions span sessions and are judged by answerFor as before.
+ */
+export function sourceCovers(q: QuestionDef, session: SessionData | undefined): boolean {
+  if (!session) return false;
+  if (session.cancelled) return true;
+  const rows = session.classification;
+  if (!rows?.length) return false;
+  switch (q.kind) {
+    case 'safety_car':
+    case 'virtual_safety_car':
+    case 'red_flag':
+    case 'neutralisation':
+      return !!session.raceControl;
+    case 'wet_tyres':
+      return !!session.stints?.length;
+    case 'fastest_lap':
+      return rows.some((r) => r.bestLapMs != null);
+    case 'leader_at_lap':
+      return !!session.lapLeaders;
+    case 'winner_grid':
+    case 'pole_wins':
+    case 'biggest_climber':
+      return rows.some((r) => r.grid != null);
+    default:
+      return true;
+  }
+}
+
 /** The lap a live "who leads after lap N?" question is about (from its key: r_live_lead_25). */
 export function lapOf(key: string): number | null {
   const m = /_lead_(\d+)$/.exec(key);
