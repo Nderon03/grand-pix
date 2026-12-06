@@ -20,6 +20,8 @@ export interface OptionRow { id: string; question_id: string; key: string; label
 export interface QuestionRow {
   id: string; weekend_id: string; session_id: string; scored_session_id: string; key: string; kind: string; prompt: string; sort: number;
   pushable: boolean; admin_confirm_only: boolean; multi_correct: boolean; picks_allowed: number; ordered: boolean; order_bonus: number;
+  /** podium: extra points for each driver in exactly the right place (0 on older cards) */
+  slot_bonus?: number;
   about: string[]; is_weekend: boolean; status: 'open' | 'settled' | 'void'; correct_option_ids: string[]; void_option_ids: string[];
   void_reason: string | null; options: OptionRow[];
   /** a live call: picked from this many minutes after the session starts, for this long */
@@ -27,7 +29,7 @@ export interface QuestionRow {
 }
 export interface PickRow { user_id: string; question_id: string; slot: number; option_id: string; weekend_id: string; session_id: string; is_push: boolean; picked_at: string }
 export interface Group { id: string; name: string; invite_code: string; created_by: string; created_at: string }
-export interface Breakdown { questionId: string; optionId: string; slot?: number | null; correct: boolean; isPush: boolean; void: boolean; share: number; points: number }
+export interface Breakdown { questionId: string; optionId: string; slot?: number | null; correct: boolean; isPush: boolean; void: boolean; share: number; points: number; boldMultiplier?: number; slotBonus?: number }
 export interface ScoreRow {
   session_id: string; weekend_id: string; group_id: string | null; user_id: string; points: number; correct: number; bold_correct: number;
   exact_podiums: number; first_pick_at: string; breakdown: Breakdown[];

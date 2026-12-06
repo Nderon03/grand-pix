@@ -102,6 +102,8 @@ export interface QuestionDef {
   /** the picks are in order (P1, P2, P3) and the exact order earns `orderBonus` */
   ordered?: boolean;
   orderBonus?: number;
+  /** extra points for each pick in exactly the right place (podium: P1 as P1) */
+  slotBonus?: number;
   /** a live call: open from `offsetMin` after the session starts, for `lengthMin` minutes */
   live?: { offsetMin: number; lengthMin: number };
   /** the drivers the question is about (teammate battles, "will X reach Q3") */

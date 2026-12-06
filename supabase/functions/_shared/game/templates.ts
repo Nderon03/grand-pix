@@ -97,7 +97,7 @@ function raceSection(w: WeekendDef, section: Section): QuestionDef[] {
   const top10 = w.topTenWatch[0];
   const podium = q({
     key: `${s}_podium`, section, kind: 'podium', prompt: sprint ? 'Sprint podium: winner, P2, P3' : 'Podium: winner, P2, P3',
-    options: driverOptions(w.drivers, 10), picks: 3, ordered: true, orderBonus: 30, multiCorrect: true, pushable: false,
+    options: driverOptions(w.drivers, 10), picks: 3, ordered: true, orderBonus: 30, slotBonus: 10, multiCorrect: true, pushable: false,
   });
   const neutral = q({
     key: `${s}_sc`, section, kind: 'neutralisation', prompt: 'Safety car or virtual safety car?', minSources: 1,

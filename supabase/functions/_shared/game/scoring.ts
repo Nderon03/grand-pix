@@ -33,6 +33,8 @@ export interface ScoringQuestion {
   picks?: number;
   ordered?: boolean;
   orderBonus?: number;
+  /** ordered questions: extra points for each pick in exactly the right slot (not multiplied) */
+  slotBonus?: number;
   /** options whose picks are void for the player who made them (driver not in the session) */
   voidOptionIds?: string[];
 }
@@ -65,6 +67,8 @@ export interface PickScore {
   share: number;
   boldMultiplier: number;
   earlyMultiplier: number;
+  /** the right-place bonus inside `points` (ordered questions) */
+  slotBonus?: number;
   points: number;
 }
 
@@ -228,7 +232,10 @@ export function scoreCard({ questions, allPicks, members }: ScoreCardInput): Use
         const push = isPush && correct ? pushMultiplier(share) : 1;
         let points = correct ? Math.round(option.points * Math.min(MAX_PICK_MULTIPLIER, bold * early * push)) : 0;
         if (isPush && !correct) points = -Math.max(PUSH_MIN_PENALTY, option.pushPenalty ?? 0);
-        score = { questionId: q.id, optionId: p.optionId, slot: p.slot, correct, isPush, void: false, share, boldMultiplier: bold, earlyMultiplier: early, points };
+        // podium: the right driver in exactly the right place earns the right-place bonus on top
+        const placed = correct && q.ordered && q.slotBonus ? (q.correctOptionIds[(p.slot ?? 0) - 1] === p.optionId ? q.slotBonus : 0) : 0;
+        points += placed;
+        score = { questionId: q.id, optionId: p.optionId, slot: p.slot, correct, isPush, void: false, share, boldMultiplier: bold, earlyMultiplier: early, ...(q.ordered ? { slotBonus: placed } : {}), points };
       }
       const u = rowFor(p);
       u.points += score.points;

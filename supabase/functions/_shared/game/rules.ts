@@ -114,9 +114,18 @@ function wetTyres(stints: Stint[] | null | undefined): ReportAnswer {
   return yn(stints.some((s) => s.lapEnd >= 1 && /^(INTERMEDIATE|WET)$/i.test(s.compound)));
 }
 
-function raceControl(msgs: RaceControlMessage[] | null | undefined, test: (m: RaceControlMessage) => boolean): ReportAnswer {
-  if (!msgs) return null;
-  return yn(msgs.some(test));
+/**
+ * Race control is only read once the race is over: the chequered flag is out, or the results are.
+ * Before that, "can't tell" (an empty list early on must never read as "no safety car").
+ */
+const over = (session: SessionData | undefined): boolean => {
+  const msgs = session?.raceControl;
+  if (!msgs) return false;
+  return !!session?.classification?.length || msgs.some((m) => (m.flag ?? '').toUpperCase() === 'CHEQUERED' || /chequered flag/i.test(m.message));
+};
+function raceControl(session: SessionData | undefined, test: (m: RaceControlMessage) => boolean): ReportAnswer {
+  if (!over(session)) return null;
+  return yn(session!.raceControl!.some(test));
 }
 // race control writes the VSC both ways: "VIRTUAL SAFETY CAR DEPLOYED" and "VSC DEPLOYED"
 const isSafetyCar = (m: RaceControlMessage) => /safety car deployed/i.test(m.message) && !/virtual/i.test(m.message);
@@ -154,6 +163,18 @@ export function answerFor(q: QuestionDef, data: WeekendData, teamOf?: (driverId:
 
   const session = data[q.section];
   if (session?.cancelled) return 'void';
+  // race control and tyres: answered from those alone (no classification needed)
+  if (q.kind === 'safety_car') return raceControl(session, isSafetyCar);
+  if (q.kind === 'virtual_safety_car') return raceControl(session, isVsc);
+  if (q.kind === 'red_flag') return raceControl(session, isRed);
+  if (q.kind === 'wet_tyres') return over(session) || !!session?.classification?.length ? wetTyres(session?.stints) : null;
+  if (q.kind === 'neutralisation') {
+    if (!over(session)) return null;
+    const msgs = session!.raceControl!;
+    const sc = msgs.some(isSafetyCar);
+    const vsc = msgs.some(isVsc);
+    return [sc && vsc ? 'both' : sc ? 'sc' : vsc ? 'vsc' : 'none'];
+  }
   const rows = session?.classification;
   if (!rows || !rows.length) return null;
 
@@ -210,21 +231,6 @@ export function answerFor(q: QuestionDef, data: WeekendData, teamOf?: (driverId:
       const g = w.grid === 0 ? 99 : w.grid;
       return [g === 1 ? 'p1' : g <= 3 ? 'p2_3' : g <= 10 ? 'p4_10' : 'p11'];
     }
-    case 'safety_car':
-      return raceControl(session?.raceControl, isSafetyCar);
-    case 'neutralisation': {
-      const msgs = session?.raceControl;
-      if (!msgs) return null;
-      const sc = msgs.some(isSafetyCar);
-      const vsc = msgs.some(isVsc);
-      return [sc && vsc ? 'both' : sc ? 'sc' : vsc ? 'vsc' : 'none'];
-    }
-    case 'virtual_safety_car':
-      return raceControl(session?.raceControl, isVsc);
-    case 'red_flag':
-      return raceControl(session?.raceControl, isRed);
-    case 'wet_tyres':
-      return wetTyres(session?.stints);
     case 'non_finishers': {
       const n = rows.filter((r) => r.status !== 'finished').length;
       return [n === 0 ? '0' : n <= 2 ? '1_2' : n <= 4 ? '3_4' : '5'];
@@ -282,16 +288,12 @@ export function absentDriverOptions(q: QuestionDef, data: WeekendData, entryList
 export function sourceCovers(q: QuestionDef, session: SessionData | undefined): boolean {
   if (!session) return false;
   if (session.cancelled) return true;
+  // race control and tyres don't need the classification
+  if (['safety_car', 'virtual_safety_car', 'red_flag', 'neutralisation'].includes(q.kind)) return over(session);
+  if (q.kind === 'wet_tyres') return !!session.stints?.length && (over(session) || !!session.classification?.length);
   const rows = session.classification;
   if (!rows?.length) return false;
   switch (q.kind) {
-    case 'safety_car':
-    case 'virtual_safety_car':
-    case 'red_flag':
-    case 'neutralisation':
-      return !!session.raceControl;
-    case 'wet_tyres':
-      return !!session.stints?.length;
     case 'fastest_lap':
       return rows.some((r) => r.bestLapMs != null);
     case 'leader_at_lap':

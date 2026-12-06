@@ -70,8 +70,19 @@ export function sessionData(kind: Section, input: {
   results: Json[]; grid?: Json[]; laps?: Json[]; raceControl?: Json[]; stints?: Json[]; drivers: Map<number, string>;
 }): SessionData {
   const { drivers } = input;
-  if (!input.results.length) return { classification: null };
   const race = kind === 'race' || kind === 'sprint';
+  // race control and tyres don't depend on the classification: keep them even when it can't be read
+  // (a driver we can't identify, results not out yet), so safety car, red flag and wet-tyre
+  // questions still settle from them
+  const raceControl: RaceControlMessage[] | null = input.raceControl
+    ? input.raceControl.map((m) => ({ at: String(m.date ?? ''), category: String(m.category ?? ''), flag: m.flag ?? null, message: String(m.message ?? '') }))
+    : null;
+  // wet tyres only need the compound, so a car we can't name still counts (by its number)
+  const stints: Stint[] | null = input.stints
+    ? input.stints.map((s) => ({ driverId: drivers.get(Number(s.driver_number)) ?? `#${s.driver_number}`, compound: String(s.compound ?? ''), lapStart: Number(s.lap_start ?? 0), lapEnd: Number(s.lap_end ?? 0) }))
+    : null;
+  const extras = race ? { raceControl, stints } : {};
+  if (!input.results.length) return { classification: null, ...extras };
   const laps = race && input.laps ? lapSummary(input.laps) : null;
   const rows: ClassifiedRow[] = [];
   // OpenF1 gives retired cars no position: place them after the finishers, most laps first
@@ -85,10 +96,10 @@ export function sessionData(kind: Section, input: {
   const hasGrid = !!input.grid?.length;
   for (const r of input.results) {
     const id = drivers.get(Number(r.driver_number));
-    if (!id) return { classification: null }; // a driver we can't identify: let a person look
+    if (!id) return { classification: null, ...extras }; // a driver we can't identify: let a person look
     const status: Status = r.dsq ? 'dsq' : r.dns ? 'dns' : r.dnf ? 'dnf' : 'finished';
     const row: ClassifiedRow = { driverId: id, position: positionOf(r), status };
-    if (!Number.isFinite(row.position) || row.position <= 0) return { classification: null };
+    if (!Number.isFinite(row.position) || row.position <= 0) return { classification: null, ...extras };
     if (race) {
       const g = input.grid?.find((x) => Number(x.driver_number) === Number(r.driver_number));
       row.grid = g ? Number(g.position) : hasGrid ? 0 : null; // on the results but not the grid = pit lane start
@@ -104,12 +115,6 @@ export function sessionData(kind: Section, input: {
   }
   rows.sort((a, b) => a.position - b.position);
   // DSQs are listed last by the stewards' classification; keep positions unique and in order
-  const raceControl: RaceControlMessage[] | null = input.raceControl
-    ? input.raceControl.map((m) => ({ at: String(m.date ?? ''), category: String(m.category ?? ''), flag: m.flag ?? null, message: String(m.message ?? '') }))
-    : null;
-  const stints: Stint[] | null = input.stints
-    ? input.stints.filter((s) => drivers.has(Number(s.driver_number))).map((s) => ({ driverId: drivers.get(Number(s.driver_number))!, compound: String(s.compound ?? ''), lapStart: Number(s.lap_start ?? 0), lapEnd: Number(s.lap_end ?? 0) }))
-    : null;
   return { classification: rows, raceControl: race ? raceControl : undefined, stints: race ? stints : undefined, lapLeaders: race && input.laps ? lapLeaders(input.laps, drivers) : undefined };
 }
 

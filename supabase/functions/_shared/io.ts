@@ -207,7 +207,7 @@ export async function buildCardIfDue(db: Db, weekend: Row, entries: EntryDriver[
     const { data: q, error } = await db.from('questions').insert({
       weekend_id: weekend.id, session_id: sid(def.section), scored_session_id: sid(scoringSection(def)), key: def.key, kind: def.kind, prompt: def.prompt, sort,
       pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect,
-      picks_allowed: def.picks ?? 1, ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend,
+      picks_allowed: def.picks ?? 1, ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, slot_bonus: def.slotBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend,
       live_offset_min: def.live?.offsetMin ?? null, live_length_min: def.live?.lengthMin ?? null,
     }).select('id').single();
     if (error) throw new Error(`card ${weekend.name}: ${error.message}`);
@@ -267,7 +267,7 @@ export function defFromRow(q: Row, options: Row[], sessions: Row[]): StoredQuest
   const kindOf = (id: string) => sessions.find((s) => s.id === id)?.kind as Section;
   const def: QuestionDef = {
     key: q.key, section: kindOf(q.session_id), kind: q.kind, prompt: q.prompt, pushable: q.pushable, adminConfirmOnly: q.admin_confirm_only,
-    minSources: q.min_sources, multiCorrect: q.multi_correct, picks: q.picks_allowed, ordered: q.ordered, orderBonus: q.order_bonus,
+    minSources: q.min_sources, multiCorrect: q.multi_correct, picks: q.picks_allowed, ordered: q.ordered, orderBonus: q.order_bonus, slotBonus: q.slot_bonus ?? 0,
     about: q.about, weekend: q.is_weekend, scoredWith: q.scored_session_id !== q.session_id ? kindOf(q.scored_session_id) : undefined,
     options: options.sort((a, b) => a.sort - b.sort).map((o) => ({ key: o.key, label: o.label, points: o.points, pushPenalty: o.push_penalty })),
     live: q.live_length_min != null ? { offsetMin: q.live_offset_min ?? 0, lengthMin: q.live_length_min } : undefined,
@@ -410,13 +410,19 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   const late = now > Date.parse(session.ends_at) + 6 * 3_600_000;
   // Driver of the Day: F1 usually announces it within the hour; after 2 hours, ask an admin
   const announceLate = now > Date.parse(session.ends_at) + 2 * 3_600_000;
-  const lateFor = (id: string) => (stored.find((q) => q.id === id)?.def.adminConfirmOnly ? announceLate : late);
+  // safety car, red flag, tyres and the like have one source (OpenF1): it's re-read every hour,
+  // so give it a full day before bothering an admin
+  const oneSourceLate = now > Date.parse(session.ends_at) + 24 * 3_600_000;
+  const lateFor = (id: string) => {
+    const def = stored.find((q) => q.id === id)?.def;
+    return def?.adminConfirmOnly ? announceLate : def?.minSources === 1 ? oneSourceLate : late;
+  };
   for (const o of out.outcomes) {
     const manual = o.state === 'manual' || (o.state === 'waiting' && lateFor(o.id));
     const said = reports.filter((r) => r.questionId === o.id && !r.isAdmin && r.answer !== null).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]?.answer;
     await db.from('questions').update({
       needs_admin: manual,
-      needs_reason: manual ? (o.state === 'waiting' ? `${o.reason ?? 'Waiting'} after ${stored.find((q) => q.id === o.id)?.def.adminConfirmOnly ? 2 : 6} hours` : o.reason ?? null) : null,
+      needs_reason: manual ? (o.state === 'waiting' ? `${o.reason ?? 'Waiting'} after ${((d) => (d?.adminConfirmOnly ? 2 : d?.minSources === 1 ? 24 : 6))(stored.find((q) => q.id === o.id)?.def)} hours` : o.reason ?? null) : null,
       suggestion: manual ? (o.suggestion ?? said ?? null) : null,
     }).eq('id', o.id);
   }

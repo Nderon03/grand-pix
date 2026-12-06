@@ -136,7 +136,7 @@ describe('which source covers which question', () => {
   const rows = [{ driverId: 'a', position: 1, status: 'finished' as const }];
   const jolpicaLike: SessionData = { classification: rows };
   const formula1NoGrid: SessionData = { classification: [{ ...rows[0], grid: null }], raceControl: null, stints: null };
-  const openf1Like: SessionData = { classification: [{ ...rows[0], grid: 1, bestLapMs: 90000 }], raceControl: [], stints: [{ driverId: 'a', compound: 'SOFT', lapStart: 1, lapEnd: 50 }], lapLeaders: { 25: 'a' } };
+  const openf1Like: SessionData = { classification: [{ ...rows[0], grid: 1, bestLapMs: 90000 }], raceControl: [{ at: 't', category: 'Flag', flag: 'CHEQUERED', message: 'CHEQUERED FLAG' }], stints: [{ driverId: 'a', compound: 'SOFT', lapStart: 1, lapEnd: 50 }], lapLeaders: { 25: 'a' } };
 
   it('a source without race control, tyres or a grid stays out of those questions (so they don’t go to the admin)', () => {
     for (const k of ['safety_car', 'neutralisation', 'red_flag', 'wet_tyres', 'leader_at_lap', 'biggest_climber', 'fastest_lap'] as const) {

@@ -111,6 +111,7 @@ export function settleSection(input: SettleInput): SettleOutput {
       picks: q.def.picks,
       ordered: q.def.ordered,
       orderBonus: q.def.orderBonus,
+      slotBonus: q.def.slotBonus,
       voidOptionIds: o.voidOptionIds,
     };
   });

@@ -71,6 +71,26 @@ describe('podium', () => {
     expect(u2.exactPodiums).toBe(0);
     expect(u1.points).toBeGreaterThan(u2.points + 30 - 1);
   });
+  it('right driver in the right place scores the right-place bonus; wrong place does not', () => {
+    const q = { ...podium, slotBonus: 10 };
+    // everyone picks the same, so no Bold Call boost: u1 has P1 right, P2/P3 swapped
+    const picks = ['u1', 'u2', 'u3', 'u4'].flatMap((u) => ['a', 'c', 'b'].map((o, i) => P(u, 'pod', o, { slot: i + 1 })));
+    const res = scoreCard({ questions: [q], allPicks: picks, members: null });
+    const u1 = res.find((r) => r.userId === 'u1')!;
+    const bySlot = (s: number) => u1.picks.find((p) => p.slot === s)!;
+    expect([bySlot(1).points, bySlot(1).slotBonus]).toEqual([20, 10]); // right place
+    expect([bySlot(2).points, bySlot(2).slotBonus]).toEqual([10, 0]); // on the podium, wrong place
+    expect([bySlot(3).points, bySlot(3).slotBonus]).toEqual([10, 0]);
+    expect(u1.points).toBe(40);
+    // all three exact: 3 x 20 + the 30 exact-order bonus
+    const exact = scoreCard({ questions: [q], allPicks: ['a', 'b', 'c'].map((o, i) => P('u9', 'pod', o, { slot: i + 1 })), members: null })[0];
+    expect(exact.points).toBe(3 * 20 + 30);
+  });
+  it('older cards (no right-place bonus) score as before', () => {
+    const picks = ['a', 'c', 'b'].map((o, i) => P('u1', 'pod', o, { slot: i + 1 }));
+    const [a] = scoreCard({ questions: [podium], allPicks: picks, members: null });
+    expect(a.picks.every((p) => !p.slotBonus)).toBe(true);
+  });
   it('never more than 3 drivers, and the same driver only once', () => {
     const picks = ['a', 'a', 'b', 'c'].map((o, i) => P('u1', 'pod', o, { slot: Math.min(3, i + 1), pickedAt: t(i) }));
     const [u] = scoreCard({ questions: [podium], allPicks: picks, members: null });

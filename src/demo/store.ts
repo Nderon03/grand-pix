@@ -110,7 +110,7 @@ function addWeekend(seasonId: string, round: number, name: string, circuit: stri
       db.questions.push({
         id: qid, weekend_id: wid, session_id: sessionIds[def.section], scored_session_id: sessionIds[scoringSection(def)], key: def.key, kind: def.kind, prompt: def.prompt, sort,
         pushable: def.pushable, admin_confirm_only: def.adminConfirmOnly, min_sources: def.minSources, multi_correct: !!def.multiCorrect, picks_allowed: def.picks ?? 1,
-        ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend, status: 'open', correct_option_ids: [], void_option_ids: [], void_reason: null,
+        ordered: !!def.ordered, order_bonus: def.orderBonus ?? 0, slot_bonus: def.slotBonus ?? 0, about: def.about ?? [], is_weekend: !!def.weekend, status: 'open', correct_option_ids: [], void_option_ids: [], void_reason: null,
         needs_admin: false, live_offset_min: def.live?.offsetMin ?? null, live_length_min: def.live?.lengthMin ?? null,
       });
       def.options.forEach((o, i) => {

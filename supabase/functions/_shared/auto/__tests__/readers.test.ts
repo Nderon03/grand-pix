@@ -2,7 +2,7 @@ import { lapLeaders } from '../openf1';
 import { parseLapLeader } from '../jolpica';
 import { parseChampion, parseConstructors, parseDrivers, parseQualifying, parseRaceResults, parseSchedule, statusOf, timeMs, distinctWinners } from '../jolpica';
 import { driverMap, sessionData, sectionOf } from '../openf1';
-import { answerFor } from '../../game/rules';
+import { answerFor, sourceCovers } from '../../game/rules';
 import { buildWeekendCard } from '../../game/templates';
 import { weekend } from '../../game/__tests__/fixtures';
 
@@ -119,11 +119,39 @@ describe('OpenF1', () => {
     expect(sessionData('race', { drivers, results: [{ driver_number: 16, position: null }] }).classification).toBeNull();
   });
 
+  it('answers safety car, red flag and tyres even when the results table cannot be read', () => {
+    const card = buildWeekendCard(weekend());
+    const q = (k: string) => card.find((x) => x.kind === k && x.section === 'race')!;
+    // car 99 isn't on the entry list, so there's no classification...
+    const data = sessionData('race', {
+      drivers, results: [{ driver_number: 16, position: null }],
+      raceControl: [{ date: '2027-03-14T15:20:00Z', category: 'SafetyCar', message: 'SAFETY CAR DEPLOYED' }, { date: '2027-03-14T16:30:00Z', category: 'Flag', flag: 'CHEQUERED', message: 'CHEQUERED FLAG' }],
+      stints: [{ driver_number: 99, compound: 'INTERMEDIATE', lap_start: 1, lap_end: 8 }],
+    });
+    expect(data.classification).toBeNull();
+    // ...but these still answer, and count as covered
+    expect(answerFor(q('neutralisation'), { race: data })).toEqual(['sc']);
+    expect(answerFor(q('red_flag'), { race: data })).toEqual(['no']);
+    expect(answerFor(q('wet_tyres'), { race: data })).toEqual(['yes']);
+    expect(sourceCovers(q('neutralisation'), data)).toBe(true);
+    expect(sourceCovers(q('wet_tyres'), data)).toBe(true);
+    expect(sourceCovers(q('biggest_climber'), data)).toBe(false);
+    // nothing from race control yet: not covered (never "Neither" by default)
+    const early = sessionData('race', { drivers, results: [], raceControl: [{ date: '2027-03-14T15:20:00Z', category: 'Flag', flag: 'GREEN', message: 'GREEN LIGHT - PIT EXIT OPEN' }] });
+    expect(sourceCovers(q('neutralisation'), early)).toBe(false);
+    expect(answerFor(q('neutralisation'), { race: early })).toBeNull();
+    expect(answerFor(q('red_flag'), { race: early })).toBeNull();
+    // tyres mid-race: not read until it's over
+    const midRace = sessionData('race', { drivers, results: [], raceControl: [], stints: [{ driver_number: 16, compound: 'SOFT', lap_start: 1, lap_end: 3 }] });
+    expect(answerFor(q('wet_tyres'), { race: midRace })).toBeNull();
+    expect(sourceCovers(q('wet_tyres'), midRace)).toBe(false);
+  });
+
   it('reads "VSC DEPLOYED" as a virtual safety car (Abu Dhabi 2026)', () => {
     const results = [{ driver_number: 16, position: 1 }];
     const card = buildWeekendCard(weekend());
     const sc = card.find((x) => x.kind === 'neutralisation' && x.section === 'race')!;
-    const msgs = (m: string[]) => sessionData('race', { drivers, results, raceControl: m.map((message) => ({ date: '2027-03-14T15:20:00Z', category: 'SafetyCar', message })) });
+    const msgs = (m: string[]) => sessionData('race', { drivers, results, raceControl: [...m, 'CHEQUERED FLAG'].map((message) => ({ date: '2027-03-14T15:20:00Z', category: 'SafetyCar', message })) });
     expect(answerFor(sc, { race: msgs(['VSC DEPLOYED', 'VSC ENDING']) })).toEqual(['vsc']);
     expect(answerFor(sc, { race: msgs(['VIRTUAL SAFETY CAR DEPLOYED']) })).toEqual(['vsc']);
     expect(answerFor(sc, { race: msgs(['VSC DEPLOYED', 'SAFETY CAR DEPLOYED']) })).toEqual(['both']);

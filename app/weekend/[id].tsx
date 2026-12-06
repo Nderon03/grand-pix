@@ -319,7 +319,7 @@ function HowItWorks() {
     ['hand-left-outline', c.primary, 'Pick', 'One tap saves. Nobody sees your picks until this section goes into Parc Fermé.'],
     ['trending-up-outline', c.primary, 'Bold Call', 'The fewer people who made your pick, the more it’s worth when it lands: ×1 if everyone had it, ×2.5 at 1 in 4, up to ×3. That’s a Send It.'],
     ['flash', c.push, 'Push Lap', 'One per section: ×2 if right, up to ×3 if hardly anyone else made that pick. A wrong Push costs points: more on a safe pick, as little as 5 on a long shot.'],
-    ['podium-outline', c.gold, 'Podium', 'Points for every driver you put on the podium, plus a bonus for the exact order.'],
+    ['podium-outline', c.gold, 'Podium', 'Points for every driver on the podium, more for the right place, and a bonus for the exact order.'],
   ];
   return (
     <Card style={{ gap: space(3.5) }}>
@@ -520,7 +520,7 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }} gap={3}>
         <View style={{ flex: 1, gap: 2 }}>
           <Strong style={{ fontSize: 15.5 }}>{q.prompt}</Strong>
-          {q.kind === 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>+{q.options[0]?.points} per driver on the podium · +{q.order_bonus} for the exact order</P> : null}
+          {q.kind === 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>{q.slot_bonus ? `+${(q.options[0]?.points ?? 0) + q.slot_bonus} right place · +${q.options[0]?.points} on the podium, wrong place · +${q.order_bonus} all three exact` : `+${q.options[0]?.points} per driver on the podium · +${q.order_bonus} for the exact order`}</P> : null}
           {q.multi_correct && q.kind !== 'podium' && !locked ? <P faint style={{ fontSize: 12.5 }}>Pick one. Right if they’re out, and more than one can be.</P> : null}
         </View>
         {isPush ? <Pill label="Push Lap" icon="flash" color={c.push} solid /> : null}
@@ -530,7 +530,7 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
       {results && breakdown.some((b) => b.void) && !voided ? <P muted style={{ fontSize: 13 }}>Your driver didn’t take part, so this pick doesn’t count{isPush ? ' and your Push Lap is refunded' : ''}.</P> : null}
 
       {q.kind === 'podium' ? (
-        <PodiumPicker q={q} picks={picks} locked={locked} results={results} teamOf={teamOf} teamIdOf={teamIdOf} state={state} onChoose={choose} onClear={(slot) => clear.mutate({ questionId: q.id, slot })} />
+        <PodiumPicker q={q} picks={picks} locked={locked} results={results} breakdown={breakdown} teamOf={teamOf} teamIdOf={teamIdOf} state={state} onChoose={choose} onClear={(slot) => clear.mutate({ questionId: q.id, slot })} />
       ) : yesNo || duel ? (
         <Row gap={2} style={{ alignItems: 'stretch' }}>
           {q.options.map((o, i) => (
@@ -601,8 +601,8 @@ function ChosenDriver({ label, teamId, sub, points, onChange }: { label: string;
 }
 
 /** P1 · P2 · P3: tap a step, type a driver. Picking a driver already on the podium moves them. */
-function PodiumPicker({ q, picks, locked, results, teamOf, teamIdOf, state, onChoose, onClear }: {
-  q: QuestionRow; picks: PickRow[]; locked: boolean; results: boolean; teamOf: (o: OptionRow) => string | undefined; teamIdOf: (o: OptionRow) => string | undefined;
+function PodiumPicker({ q, picks, locked, results, teamOf, teamIdOf, state, onChoose, onClear, breakdown }: {
+  q: QuestionRow; picks: PickRow[]; locked: boolean; results: boolean; breakdown?: Breakdown[]; teamOf: (o: OptionRow) => string | undefined; teamIdOf: (o: OptionRow) => string | undefined;
   state: (o: OptionRow) => OptState; onChoose: (o: OptionRow, slot: number) => void; onClear: (slot: number) => void;
 }) {
   const firstEmpty = [1, 2, 3].find((s) => !picks.some((p) => p.slot === s)) ?? 1;
@@ -645,10 +645,70 @@ function PodiumPicker({ q, picks, locked, results, teamOf, teamIdOf, state, onCh
           <DriverPicker key={slot} options={q.options} teamOf={teamOf} teamIdOf={teamIdOf} busy={false} onChoose={(o) => onChoose(o, slot)} />
         </View>
       ) : results ? (
-        <P muted style={{ fontSize: 13 }}>Podium: {q.correct_option_ids.map((id, i) => `P${i + 1} ${q.options.find((o) => o.id === id)?.label ?? ''}`).join(' · ')}</P>
+        <View style={{ gap: space(2) }}>
+          <P muted style={{ fontSize: 13 }}>Podium: {q.correct_option_ids.map((id, i) => `P${i + 1} ${q.options.find((o) => o.id === id)?.label ?? ''}`).join(' · ')}</P>
+          {breakdown?.length ? <PodiumWhy q={q} breakdown={breakdown} /> : null}
+        </View>
       ) : (
         <LockedDriverList q={q} state={state} showSplit picks={picks} teamIdOf={teamIdOf} />
       )}
+    </View>
+  );
+}
+
+/**
+ * "How you scored" on the podium, one tap open: each of your three picks (right place, on the
+ * podium in another place, or not on it), what it earned, and the exact-order bonus.
+ */
+export function PodiumWhy({ q, breakdown }: { q: QuestionRow; breakdown: Breakdown[] }) {
+  const [open, setOpen] = useState(false);
+  const base = q.options[0]?.points ?? 0;
+  const slotBonus = q.slot_bonus ?? 0;
+  const label = (id: string) => q.options.find((o) => o.id === id)?.label ?? '?';
+  const mine = [...breakdown].filter((b) => b.slot).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+  const exact = mine.length === q.picks_allowed && mine.every((b) => q.correct_option_ids[(b.slot ?? 0) - 1] === b.optionId && !b.void);
+  const boosted = mine.some((b) => b.correct && b.points > base + (b.slotBonus ?? 0));
+  const rows = mine.map((b) => {
+    const at = q.correct_option_ids.indexOf(b.optionId) + 1;
+    const what = b.void ? 'didn’t take part, doesn’t count' : at === b.slot ? 'right driver, right place' : at > 0 ? `on the podium, but finished P${at}` : 'not on the podium';
+    const tone = b.void ? c.faint : at === b.slot ? c.good : at > 0 ? c.gold : c.bad;
+    return { key: `${b.slot}`, text: `P${b.slot} ${label(b.optionId)}: ${what}`, pts: b.points, tone };
+  });
+  return (
+    <View style={{ gap: space(1.5) }}>
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel="How you scored on the podium" hitSlop={6}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', opacity: pressed ? 0.7 : 1 })}>
+        <Ionicons name="information-circle-outline" size={15} color={c.primary} />
+        <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: c.primary }}>How you scored</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={13} color={c.primary} />
+      </Pressable>
+      {open ? (
+        <View style={{ gap: 6, padding: space(3), borderRadius: radius.md, backgroundColor: c.surfaceAlt }}>
+          {rows.map((r) => (
+            <Row key={r.key} gap={2} style={{ justifyContent: 'space-between' }}>
+              <Row gap={2} style={{ flex: 1 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: r.tone }} />
+                <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, color: c.text }}>{r.text}</Text>
+              </Row>
+              <Mono size={13} color={r.pts > 0 ? c.good : c.faint}>{r.pts > 0 ? `+${r.pts}` : r.pts}</Mono>
+            </Row>
+          ))}
+          <Row gap={2} style={{ justifyContent: 'space-between' }}>
+            <Row gap={2} style={{ flex: 1 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: exact ? c.good : c.border }} />
+              <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, color: c.text }}>All three in the exact order{exact ? '' : ': not this time'}</Text>
+            </Row>
+            <Mono size={13} color={exact ? c.good : c.faint}>{exact ? `+${q.order_bonus}` : '0'}</Mono>
+          </Row>
+          <View style={{ height: 1, backgroundColor: c.border, marginVertical: 2 }} />
+          <Text style={{ fontFamily: font.body, fontSize: 12, color: c.muted }}>
+            {slotBonus
+              ? `Right driver, right place: ${base + slotBonus} pts. On the podium, wrong place: ${base}. Not on it: 0. All three exact: +${q.order_bonus} more.`
+              : `This race: ${base} pts for each driver on the podium, whatever the place, and +${q.order_bonus} for all three in the exact order. From next season the right place scores extra.`}
+            {boosted ? ' Picks few people made score more (Bold Call).' : ''}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
