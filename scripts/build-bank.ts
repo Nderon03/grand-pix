@@ -94,7 +94,7 @@ async function main() {
       const q: BankQuestion = { ...spec, answers: all };
       const v = await verifyQuestion(q, entities, get, SEASON);
       if (!v.ok) { dropped.push(`${spec.key}: checker disagrees (${JSON.stringify(v)})`); continue; }
-      if (answers.length < 3) { dropped.push(`${spec.key}: only ${answers.length} answer(s)`); continue; }
+      if (answers.length < 8) { dropped.push(`${spec.key}: only ${answers.length} answer(s)`); continue; }
       questions.push(q);
       console.log(`✓ ${spec.key.padEnd(26)} ${String(answers.length).padStart(3)} answers  (${fetched} pages fetched so far)`);
     } catch (e) {

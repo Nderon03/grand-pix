@@ -70,6 +70,21 @@ describe('OUTSIDE LINE', () => {
     await sql(`update ol_questions set active = true where key = 'champions'`);
   });
 
+  it('a question with fewer than 8 answers never makes the lap, even when it is next in line', async () => {
+    const day = 'ol_today_date() + 2';
+    await sql(`delete from ol_answers where day = ${day}`);
+    await sql(`delete from ol_days where day = ${day}`);
+    const { rows: [short] } = await sql(`select id from ol_questions where active and difficulty = 'easy' and cardinality(answers) < 8 limit 1`);
+    expect(short).toBeTruthy();
+    await sql(`update ol_questions set last_used = ol_today_date() where active`);
+    await sql(`update ol_questions set last_used = null where id = $1`, [short.id]); // first in the queue
+    await sql(`select ol_ensure_day(${day})`);
+    const { rows } = await sql(`select q.id, cardinality(q.answers) as n from ol_days d join ol_questions q on q.id = d.question_id where d.day = ${day}`);
+    expect(rows).toHaveLength(5);
+    expect(rows.map((r) => r.id)).not.toContain(short.id);
+    for (const r of rows) expect(r.n).toBeGreaterThanOrEqual(8);
+  });
+
   it('the Final Corner is worth double; the week table ranks your best days', async () => {
     const u = await user('ol5');
     const { answers } = await answersFor(5);
