@@ -119,6 +119,17 @@ describe('OpenF1', () => {
     expect(sessionData('race', { drivers, results: [{ driver_number: 16, position: null }] }).classification).toBeNull();
   });
 
+  it('reads "VSC DEPLOYED" as a virtual safety car (Abu Dhabi 2026)', () => {
+    const results = [{ driver_number: 16, position: 1 }];
+    const card = buildWeekendCard(weekend());
+    const sc = card.find((x) => x.kind === 'neutralisation' && x.section === 'race')!;
+    const msgs = (m: string[]) => sessionData('race', { drivers, results, raceControl: m.map((message) => ({ date: '2027-03-14T15:20:00Z', category: 'SafetyCar', message })) });
+    expect(answerFor(sc, { race: msgs(['VSC DEPLOYED', 'VSC ENDING']) })).toEqual(['vsc']);
+    expect(answerFor(sc, { race: msgs(['VIRTUAL SAFETY CAR DEPLOYED']) })).toEqual(['vsc']);
+    expect(answerFor(sc, { race: msgs(['VSC DEPLOYED', 'SAFETY CAR DEPLOYED']) })).toEqual(['both']);
+    expect(answerFor(sc, { race: msgs(['SAFETY CAR IN THIS LAP', 'VSC ENDING']) })).toEqual(['none']);
+  });
+
   it('qualifying durations become Q1/Q2/Q3; an unknown car means "can’t tell"', () => {
     const q = sessionData('qualifying', { drivers, results: [{ driver_number: 4, position: 1, duration: [91.2, 90.4, 89.9] }] });
     expect(q.classification![0]).toMatchObject({ q3Ms: 89_900 });

@@ -118,8 +118,9 @@ function raceControl(msgs: RaceControlMessage[] | null | undefined, test: (m: Ra
   if (!msgs) return null;
   return yn(msgs.some(test));
 }
+// race control writes the VSC both ways: "VIRTUAL SAFETY CAR DEPLOYED" and "VSC DEPLOYED"
 const isSafetyCar = (m: RaceControlMessage) => /safety car deployed/i.test(m.message) && !/virtual/i.test(m.message);
-const isVsc = (m: RaceControlMessage) => /virtual safety car deployed/i.test(m.message);
+const isVsc = (m: RaceControlMessage) => /(virtual safety car|\bvsc)\s+deployed/i.test(m.message);
 const isRed = (m: RaceControlMessage) => (m.flag ?? '').toUpperCase() === 'RED' || /red flag/i.test(m.message);
 
 /**
