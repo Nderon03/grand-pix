@@ -74,15 +74,24 @@ export function sessionData(kind: Section, input: {
   const race = kind === 'race' || kind === 'sprint';
   const laps = race && input.laps ? lapSummary(input.laps) : null;
   const rows: ClassifiedRow[] = [];
+  // OpenF1 gives retired cars no position: place them after the finishers, most laps first
+  // (DSQs last), as the official classification does
+  const placed = (r: Json) => Number.isFinite(Number(r.position)) && r.position !== null && Number(r.position) > 0;
+  const unplaced = input.results.filter((r) => !placed(r))
+    .sort((a, b) => Number(!!a.dsq) - Number(!!b.dsq) || Number(b.number_of_laps ?? 0) - Number(a.number_of_laps ?? 0));
+  const lastPlaced = Math.max(0, ...input.results.filter(placed).map((r) => Number(r.position)));
+  const positionOf = (r: Json) => (placed(r) ? Number(r.position) : r.dnf || r.dns || r.dsq ? lastPlaced + 1 + unplaced.indexOf(r) : NaN);
+  // no starting grid published (OpenF1 answers 404 for some races): say nothing about the grid
+  const hasGrid = !!input.grid?.length;
   for (const r of input.results) {
     const id = drivers.get(Number(r.driver_number));
     if (!id) return { classification: null }; // a driver we can't identify: let a person look
     const status: Status = r.dsq ? 'dsq' : r.dns ? 'dns' : r.dnf ? 'dnf' : 'finished';
-    const row: ClassifiedRow = { driverId: id, position: Number(r.position), status };
+    const row: ClassifiedRow = { driverId: id, position: positionOf(r), status };
     if (!Number.isFinite(row.position) || row.position <= 0) return { classification: null };
     if (race) {
       const g = input.grid?.find((x) => Number(x.driver_number) === Number(r.driver_number));
-      row.grid = g ? Number(g.position) : input.grid ? 0 : null; // on the results but not the grid = pit lane start
+      row.grid = g ? Number(g.position) : hasGrid ? 0 : null; // on the results but not the grid = pit lane start
       const l = laps?.get(Number(r.driver_number));
       row.bestLapMs = l?.bestMs ?? null;
       row.bestLapAt = l?.bestAt ?? null;

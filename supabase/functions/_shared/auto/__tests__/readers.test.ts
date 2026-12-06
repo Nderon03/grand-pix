@@ -98,6 +98,27 @@ describe('OpenF1', () => {
     expect(answerFor(q('wet_tyres'), { race: data })).toEqual(['yes']);
   });
 
+  it('retired cars without a position go after the finishers; no grid means no grid', () => {
+    const data = sessionData('race', {
+      drivers,
+      results: [{ driver_number: 16, position: 1 }, { driver_number: 99, position: null, dnf: true, number_of_laps: 0 }, { driver_number: 4, position: null, dnf: true, number_of_laps: 30 }],
+      grid: [],
+      raceControl: [{ date: '2027-03-14T15:20:00Z', category: 'Flag', flag: 'GREEN', message: 'GREEN LIGHT - PIT EXIT OPEN' }],
+      stints: [{ driver_number: 16, compound: 'MEDIUM', lap_start: 1, lap_end: 58 }],
+    });
+    const rows = data.classification!;
+    expect(rows.map((r) => [r.driverId, r.position, r.status])).toEqual([['d2', 1, 'finished'], ['d1', 2, 'dnf'], ['d3', 3, 'dnf']]);
+    expect(rows.every((r) => r.grid === null)).toBe(true);
+    const card = buildWeekendCard(weekend());
+    const q = (k: string) => card.find((x) => x.kind === k && x.section === 'race')!;
+    expect(answerFor(q('neutralisation'), { race: data })).toEqual(['none']);
+    expect(answerFor(q('red_flag'), { race: data })).toEqual(['no']);
+    expect(answerFor(q('wet_tyres'), { race: data })).toEqual(['no']);
+    expect(answerFor(q('biggest_climber'), { race: data })).toBeNull();
+    // a finisher without a position is still "can't tell"
+    expect(sessionData('race', { drivers, results: [{ driver_number: 16, position: null }] }).classification).toBeNull();
+  });
+
   it('qualifying durations become Q1/Q2/Q3; an unknown car means "can’t tell"', () => {
     const q = sessionData('qualifying', { drivers, results: [{ driver_number: 4, position: 1, duration: [91.2, 90.4, 89.9] }] });
     expect(q.classification![0]).toMatchObject({ q3Ms: 89_900 });
