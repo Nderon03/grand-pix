@@ -58,12 +58,27 @@ export async function formula1Link(db: Db, weekend: Row, year: number): Promise<
 }
 
 /** OpenF1 lists. OpenF1 answers 404 when a query has no rows yet (a session not run) — that's an empty list, not an error. */
+// OpenF1 allows 3 requests a second: space ours out (one every 400 ms) and, if it still says
+// "too many", wait and try again rather than lose the whole source for this run.
+let nextOpenF1 = 0;
+const OPENF1_GAP_MS = 400;
+async function openf1Turn() {
+  const now = Date.now();
+  const at = Math.max(now, nextOpenF1);
+  nextOpenF1 = at + OPENF1_GAP_MS;
+  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+}
 const list = async (url: string): Promise<Row[]> => {
-  try {
-    return (await fetchJson(url)) as unknown as Row[];
-  } catch (e) {
-    if (/HTTP 404/.test((e as Error).message)) return [];
-    throw e;
+  for (let attempt = 0; ; attempt++) {
+    await openf1Turn();
+    try {
+      return (await fetchJson(url)) as unknown as Row[];
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/HTTP 404/.test(msg)) return [];
+      if (/HTTP 429/.test(msg) && attempt < 2) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+      throw e;
+    }
   }
 };
 
