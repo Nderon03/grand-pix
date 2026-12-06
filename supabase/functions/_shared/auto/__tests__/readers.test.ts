@@ -128,6 +128,9 @@ describe('OpenF1', () => {
     expect(answerFor(sc, { race: msgs(['VIRTUAL SAFETY CAR DEPLOYED']) })).toEqual(['vsc']);
     expect(answerFor(sc, { race: msgs(['VSC DEPLOYED', 'SAFETY CAR DEPLOYED']) })).toEqual(['both']);
     expect(answerFor(sc, { race: msgs(['SAFETY CAR IN THIS LAP', 'VSC ENDING']) })).toEqual(['none']);
+    const red = card.find((x) => x.kind === 'red_flag' && x.section === 'race')!;
+    expect(answerFor(red, { race: msgs(['CHEQUERED FLAG']) })).toEqual(['no']); // "chequeRED FLAG" is not a red flag
+    expect(answerFor(red, { race: msgs(['RED FLAG', 'CHEQUERED FLAG']) })).toEqual(['yes']);
   });
 
   it('qualifying durations become Q1/Q2/Q3; an unknown car means "can’t tell"', () => {
