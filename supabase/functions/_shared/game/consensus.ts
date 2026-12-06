@@ -41,6 +41,9 @@ export type Resolution =
 
 export const MIN_AGREEING_SOURCES = 2;
 
+/** Sources that announce an admin-only answer officially (F1's own "voted Driver of the Day" headline). */
+export const ANNOUNCERS = ['f1news'];
+
 const keyOf = (a: ReportAnswer, ordered = false) =>
   a === null ? 'unknown' : a === 'void' ? 'void' : (ordered ? [...a] : [...a].sort()).join(',');
 const finalIds = (q: ResolvableQuestion, ids: string[]) => (q.ordered ? [...ids] : [...ids].sort());
@@ -67,7 +70,11 @@ export function resolveQuestion(q: ResolvableQuestion, reports: ResultReport[]):
   const suggestion = latest[0]?.answer;
 
   if (q.adminConfirmOnly) {
-    return { state: 'manual', reason: 'This question always needs an admin to confirm it', suggestion };
+    // F1's own announcement settles it; until then it waits (and goes to an admin if it never comes)
+    const said = latest.find((r) => ANNOUNCERS.includes(r.source) && Array.isArray(r.answer));
+    if (said && validAnswer(q, said.answer as string[])) return { state: 'settled', correctOptionIds: finalIds(q, said.answer as string[]), by: 'sources' };
+    if (said) return { state: 'manual', reason: 'F1 named a driver who isn\u2019t one of the options', suggestion: said.answer };
+    return { state: 'waiting', reason: 'Waiting for F1 to announce it' };
   }
   if (latest.some((r) => r.answer !== null && r.answer !== 'void' && !validAnswer(q, r.answer))) {
     return { state: 'manual', reason: 'A source gave an answer that is not one of the options', suggestion };

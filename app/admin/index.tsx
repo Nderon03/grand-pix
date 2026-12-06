@@ -86,7 +86,7 @@ function Queue() {
   return (
     <View style={{ gap: space(3) }}>
       <SectionHeader title="Results queue" action={<Mono size={12} color={items.length ? c.caution : c.faint}>{items.length} WAITING</Mono>} />
-      {items.length === 0 ? <P muted style={{ fontSize: 13.5 }}>Nothing needs you. Driver of the Day and anything the sources disagree on lands here.</P> : null}
+      {items.length === 0 ? <P muted style={{ fontSize: 13.5 }}>Nothing needs you. Anything the sources disagree on lands here, and Driver of the Day if F1 hasn't announced it within 2 hours.</P> : null}
       {items.map((it) => <QueueItem key={it.id} item={it} />)}
     </View>
   );

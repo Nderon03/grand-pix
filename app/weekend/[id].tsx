@@ -581,7 +581,7 @@ function QuestionBlock({ weekendId, q, picks, pushHere, locked, results, split, 
           <P style={{ color: c.push, fontSize: 13 }}>Send It. Only {Math.max(1, Math.round(Math.min(...breakdown.filter((b) => b.correct).map((b) => b.share)) * 100))}% picked this.</P>
         </Row>
       ) : null}
-      {q.admin_confirm_only && !locked ? <P faint style={{ fontSize: 12 }}>Announced by F1 after the race; confirmed by hand.</P> : null}
+      {q.admin_confirm_only && !locked ? <P faint style={{ fontSize: 12 }}>Settled from F1's own announcement after the race.</P> : null}
       <ErrorText error={submit.error ?? clear.error} />
     </View>
   );

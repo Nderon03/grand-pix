@@ -20,9 +20,12 @@ describe('consensus', () => {
     expect(resolveQuestion(pod, [R('openf1', ['a', 'b', 'c']), R('jolpica', ['b', 'a', 'c'])]).state).toBe('manual');
     expect(resolveQuestion(pod, [R('openf1', ['c', 'a', 'b']), R('jolpica', ['c', 'a', 'b'])])).toMatchObject({ correctOptionIds: ['c', 'a', 'b'] });
   });
-  it('Driver of the Day: always the admin, whose answer is final', () => {
+  it('Driver of the Day: only F1\u2019s own announcement or an admin, whose answer is final', () => {
     const dotd = { ...q, adminConfirmOnly: true, minSources: 1 };
-    expect(resolveQuestion(dotd, [R('openf1', ['a'])]).state).toBe('manual');
+    expect(resolveQuestion(dotd, [R('openf1', ['a'])]).state).toBe('waiting');
+    expect(resolveQuestion(dotd, [R('openf1', ['a']), R('f1news', ['c'])])).toMatchObject({ state: 'settled', correctOptionIds: ['c'], by: 'sources' });
+    expect(resolveQuestion(dotd, [R('f1news', ['zz'])]).state).toBe('manual');
+    expect(resolveQuestion(dotd, [R('f1news', ['c']), R('admin', ['b'], { isAdmin: true })])).toMatchObject({ correctOptionIds: ['b'], by: 'admin' });
     expect(resolveQuestion(dotd, [R('admin', ['b'], { isAdmin: true })])).toMatchObject({ state: 'settled', correctOptionIds: ['b'], by: 'admin' });
   });
 });

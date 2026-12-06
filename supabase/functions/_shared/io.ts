@@ -5,6 +5,7 @@ import { circuitLocation, forecastUrl, rainChance } from './auto/weather.ts';
 import { JOLPICA, distinctWinners, parseEntryFromResults, parseChampion, parseConstructors, parseDrivers, parseLapLeader, parseQualifying, parseRaceResults, parseSchedule, type EntryDriver, type PlannedWeekend } from './auto/jolpica.ts';
 import { OPENF1, driverMap, sectionOf, sessionData } from './auto/openf1.ts';
 import { F1_FASTEST, F1_GRID, F1_PAGE, f1Drivers, formula1Session, linkFor, pageUrl, raceLinks, readTable, seasonUrl } from './auto/formula1.ts';
+import { F1_NEWS, driverOfTheDay, parseFeed } from './auto/f1news.ts';
 import { bestMove, moveLine, withRound, type GroupTotals } from './auto/movement.ts';
 import { MESSAGES, cardDue, changedReports, collectDue, recheckDue, reminderDue, watchLists, type Form } from './auto/plan.ts';
 import { LIVE_LAP, buildSeasonQuestions, buildWeekendCard, scoringSection } from './game/templates.ts';
@@ -357,9 +358,18 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
       // nor does one whose data doesn't cover the question (no race control, no tyres, no grid yet…)
       return sourceCovers(def, src);
     });
+  // Driver of the Day: F1's official "voted Driver of the Day" headline, when it's unambiguous
+  const dotd = stored.filter((q) => q.def.kind === 'driver_of_the_day');
+  if (dotd.length) {
+    try {
+      const race = (sessions ?? []).find((s) => s.kind === 'race');
+      const named = driverOfTheDay(parseFeed(await fetchText(F1_NEWS)), entries.map((e) => ({ id: e.id, name: e.name })), race?.moved_start ?? race?.scheduled_start ?? session.scheduled_start, String(weekend.name ?? ''));
+      if (named) for (const q of dotd) if (q.optionIds[named.driverId]) fresh.push({ questionId: q.id, source: 'f1news', answer: [q.optionIds[named.driverId]], evidence: named.headline, createdAt: at });
+    } catch { /* the feed being down just means the admin confirms it */ }
+  }
   const { data: existing } = await db.from('result_reports').select('*').in('question_id', qids);
   const toWrite = changedReports((existing ?? []).map((e) => ({ questionId: e.question_id, source: e.source, answer: e.answer, createdAt: e.created_at })), fresh);
-  if (toWrite.length) await db.from('result_reports').insert(toWrite.map((r) => ({ question_id: r.questionId, source: r.source, answer: r.answer })));
+  if (toWrite.length) await db.from('result_reports').insert(toWrite.map((r) => ({ question_id: r.questionId, source: r.source, answer: r.answer, evidence: r.evidence ?? null })));
   await db.from('sessions').update({ last_checked_at: at }).eq('id', session.id);
   if (opts.recheck && !toWrite.length) return 'no change';
 
@@ -383,18 +393,21 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   // the admin queue: anything a source can't settle, and anything still waiting 6 hours on (e.g.
   // Sprint Qualifying, which only one source covers) — with what the sources said, for one tap
   const late = now > Date.parse(session.ends_at) + 6 * 3_600_000;
+  // Driver of the Day: F1 usually announces it within the hour; after 2 hours, ask an admin
+  const announceLate = now > Date.parse(session.ends_at) + 2 * 3_600_000;
+  const lateFor = (id: string) => (stored.find((q) => q.id === id)?.def.adminConfirmOnly ? announceLate : late);
   for (const o of out.outcomes) {
-    const manual = o.state === 'manual' || (o.state === 'waiting' && late);
+    const manual = o.state === 'manual' || (o.state === 'waiting' && lateFor(o.id));
     const said = reports.filter((r) => r.questionId === o.id && !r.isAdmin && r.answer !== null).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]?.answer;
     await db.from('questions').update({
       needs_admin: manual,
-      needs_reason: manual ? (o.state === 'waiting' ? `${o.reason ?? 'Waiting'} after 6 hours` : o.reason ?? null) : null,
+      needs_reason: manual ? (o.state === 'waiting' ? `${o.reason ?? 'Waiting'} after ${stored.find((q) => q.id === o.id)?.def.adminConfirmOnly ? 2 : 6} hours` : o.reason ?? null) : null,
       suggestion: manual ? (o.suggestion ?? said ?? null) : null,
     }).eq('id', o.id);
   }
   await db.from('sessions').update({ settle_note: out.blocked }).eq('id', session.id);
   if (!out.complete) {
-    if (out.outcomes.some((o) => o.state === 'manual' || (o.state === 'waiting' && late))) {
+    if (out.outcomes.some((o) => o.state === 'manual' || (o.state === 'waiting' && lateFor(o.id)))) {
       await notifyAdminsOnce(db, `queue:${session.id}`, 'Results need a look', `${weekend.name} · ${SECTION_LABEL[session.kind as Section]}: ${out.blocked}`);
     }
     return out.blocked ?? 'waiting';
