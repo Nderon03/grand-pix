@@ -47,7 +47,7 @@ const queryClient: QueryClient = new QueryClient({
 function Gate() {
   const { session, initialising, userId } = useAuth();
   const segments = useSegments();
-  const open = ['sign-in', 'sign-up', 'forgot-password', 'reset-password', 'join', 'about'].includes(segments[0] ?? '');
+  const open = ['sign-in', 'sign-up', 'forgot-password', 'reset-password', 'join', 'about', 'blitz'].includes(segments[0] ?? '');
 
   useEffect(() => {
     if (initialising) return;
