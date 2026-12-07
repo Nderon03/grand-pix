@@ -5,6 +5,9 @@
  */
 import { ME, db, newId } from './store';
 import { olEntities, olRpc } from './outsideline';
+import { blitzDemoRpc, type DemoBlitzBank } from '@/blitz/demo';
+import { ENTITIES, QUESTIONS } from '@/outsideline/bank';
+import { aliasesFor, norm } from '@/outsideline/logic';
 import { weekOf } from '../lib/battles';
 
 type Row = Record<string, unknown>;
@@ -95,6 +98,7 @@ export async function demoQuery(b: Builder): Promise<unknown> {
 export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 150));
   if (fn.startsWith('ol_')) return olRpc(fn, a);
+  if (fn.startsWith('blitz_')) return blitzDemoRpc(blitzBank(), fn, a);
   switch (fn) {
     case 'friend_request':
     case 'friend_respond':
@@ -221,4 +225,27 @@ export async function demoRpc(fn: string, a: Record<string, unknown>): Promise<u
     default:
       return fail(`Not available in the demo (${fn})`);
   }
+}
+
+// BLITZ in the demo: the real Outside Line bank, against the demo friends
+let bank: DemoBlitzBank | null = null;
+function blitzBank(): DemoBlitzBank {
+  if (bank) return bank;
+  const byId = new Map(ENTITIES.map((e) => [e.id, e]));
+  const typed = new Map<string, string>();
+  for (const e of ENTITIES) for (const al of aliasesFor(e, ENTITIES)) if (!typed.has(`${e.kind}:${al}`)) typed.set(`${e.kind}:${al}`, e.id);
+  const kindOf = new Map(QUESTIONS.map((q) => [q.key, q.kind]));
+  const friends = db.profiles.filter((p) => p.id !== ME).slice(0, 4).map((p) => ({ id: p.id as string, name: p.display_name as string }));
+  bank = {
+    questions: QUESTIONS.filter((q) => q.answers.length >= 12).map((q) => ({ id: q.key, prompt: q.prompt, answers: q.answers })),
+    match: (q, t) => {
+      const kind = kindOf.get((bank!.questions.find((x) => x.answers === q.answers)?.id) ?? '') ?? 'driver';
+      const id = typed.get(`${kind}:${norm(t)}`);
+      return id ? { id, name: byId.get(id)!.name } : null;
+    },
+    nameOf: (id) => byId.get(id)?.name ?? id,
+    me: ME,
+    friends,
+  };
+  return bank;
 }

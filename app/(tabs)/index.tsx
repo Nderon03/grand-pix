@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BlitzPromo } from '@/blitz/BlitzPromo';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -72,6 +73,7 @@ export default function Home() {
       <UnlockMoment />
       <WeekWin />
       <OutsideLinePromo />
+      <BlitzPromo />
       <SeasonPicksPromo seasonId={season.data?.id} now={now} />
       <NextSeason />
 

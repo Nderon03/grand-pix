@@ -54,7 +54,7 @@ function Gate() {
     if (!session && !open) router.replace('/sign-in');
     if (session && (segments[0] === 'sign-in' || segments[0] === 'sign-up' || segments[0] === 'forgot-password')) {
       // came from an invite link → go back to it
-      takePendingInvite().then((code) => router.replace(code ? `/join/${code}` : '/'));
+      takePendingInvite().then((code) => router.replace(code ? (code.startsWith('blitz/') ? `/${code}` : `/join/${code}`) : '/'));
     }
   }, [session, initialising, open, segments]);
 
@@ -96,6 +96,8 @@ function Gate() {
       <Stack.Screen name="join/[code]" options={{ title: 'Join group', headerLeft: () => <BackHome fallback="/groups" /> }} />
       <Stack.Screen name="friends" options={{ title: 'Friends', headerLeft: () => <BackHome fallback="/groups" /> }} />
       <Stack.Screen name="survivor" options={{ title: 'Survivor', headerLeft: () => <BackHome fallback="/" /> }} />
+      <Stack.Screen name="blitz/index" options={{ title: 'Blitz', headerLeft: () => <BackHome fallback="/" /> }} />
+      <Stack.Screen name="blitz/[code]" options={{ title: 'Blitz', headerLeft: () => <BackHome fallback="/blitz" /> }} />
       <Stack.Screen name="driver/[id]" options={{ title: '', headerLeft: () => <BackHome fallback="/" /> }} />
       <Stack.Screen name="admin/index" options={{ title: 'Race control', headerLeft: () => <BackHome fallback="/me" /> }} />
     </Stack>
