@@ -107,6 +107,9 @@ async function tokensFor(db: Db, userIds: string[] | null): Promise<string[]> {
   return (data ?? []).map((p) => p.push_token as string);
 }
 
+/** A race not settled this long after the scheduled end tells the admin. */
+export const RACE_ALERT_HOURS = 4;
+
 export async function notifyAdminsOnce(db: Db, key: string, title: string, body: string) {
   if (!(await once(db, key))) return;
   const { data } = await db.from('profiles').select('push_token').eq('is_admin', true).not('push_token', 'is', null);
@@ -428,6 +431,12 @@ export async function settleSession(db: Db, weekend: Row, session: Row, year: nu
   }
   await db.from('sessions').update({ settle_note: out.blocked }).eq('id', session.id);
   if (!out.complete) {
+    // the race itself still not settled 4 hours after the flag: tell the admin what's holding it up
+    if (session.kind === 'race' && now > Date.parse(session.ends_at) + RACE_ALERT_HOURS * 3_600_000) {
+      const open = out.outcomes.filter((o) => o.state === 'waiting' || o.state === 'manual');
+      const names = open.slice(0, 3).map((o) => stored.find((q) => q.id === o.id)?.def.prompt).filter(Boolean).join('; ');
+      await notifyAdminsOnce(db, `race-unsettled:${session.id}`, `${weekend.name}: race not settled ${RACE_ALERT_HOURS} hours on`, `${open.length} result(s) still open${names ? `: ${names}${open.length > 3 ? ` and ${open.length - 3} more` : ''}` : ''}. ${out.blocked ?? ''} Tap Admin to settle it by hand.`.trim());
+    }
     if (out.outcomes.some((o) => o.state === 'manual' || (o.state === 'waiting' && lateFor(o.id)))) {
       await notifyAdminsOnce(db, `queue:${session.id}`, 'Results need a look', `${weekend.name} · ${SECTION_LABEL[session.kind as Section]}: ${out.blocked}`);
     }
